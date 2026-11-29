@@ -136,9 +136,9 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
         aria-modal="true"
         aria-labelledby="loss-ledger-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 my-auto text-gray-900 dark:text-slate-100 focus:outline-none"
+        className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden my-auto text-gray-900 dark:text-slate-100 focus:outline-none"
       >
-        <div className="flex justify-between items-start sm:items-center gap-2 pb-4 border-b border-gray-200 dark:border-slate-800">
+        <div className="shrink-0 flex justify-between items-start sm:items-center gap-2 p-4 sm:p-6 pb-4 border-b border-gray-200 dark:border-slate-800">
           <div className="min-w-0">
             <h2 id="loss-ledger-modal-title" className="text-lg sm:text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2 break-words">
               <span>📋 Carry-Forward Capital Loss Ledger</span>
@@ -156,8 +156,9 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
           </button>
         </div>
 
-        {/* Existing Entries Table */}
-        <div className="my-6">
+        <div className="overflow-y-auto p-4 sm:p-6 pt-4">
+          {/* Existing Entries Table */}
+          <div className="mb-6">
           <h3 className="text-sm font-semibold text-gray-800 dark:text-slate-300 mb-3">
             Brought-Forward Loss Records
           </h3>
@@ -339,6 +340,7 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
             </button>
           </div>
         </form>
+        </div>
       </div>
     </div>
   );
