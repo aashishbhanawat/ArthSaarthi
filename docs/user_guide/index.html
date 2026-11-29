@@ -16,24 +16,22 @@
       <p class="version">User Handbook v1.5.0</p>
       <nav>
         <ul>
-          <li><a href="#getting-started">01. Getting Started</a></li>
-          <li><a href="#dashboard">02. Dashboard</a></li>
-          <li><a href="#portfolios">03. Portfolios and Holdings</a></li>
-          <li><a href="#transactions">04. Transactions</a></li>
-          <li><a href="#asset-types">05. Asset Types</a></li>
-          <li><a href="#employee-plans">06. Employee Awards</a></li>
-          <li><a href="#import">07. Import Transactions</a></li>
-          <li><a href="#goals">08. Goals</a></li>
-          <li><a href="#market-research">09. Research &amp; News</a></li>
-          <li><a href="#watchlists">10. Watchlists</a></li>
-          <li><a href="#tax-readiness">11. Income &amp; Tax Hub</a></li>
-          <li><a href="#capital-gains">12. Capital Gains and Tax Reports</a></li>
-          <li><a href="#profile">13. Profile &amp; Settings</a></li>
-          <li><a href="#admin">14. Administration</a></li>
-          <li><a href="#getting-help">15. Help and Release Highlights</a></li>
+          <li><a href="#getting-started">Getting Started</a></li>
+          <li><a href="#dashboard">Dashboard</a></li>
+          <li><a href="#portfolios">Portfolios and Holdings</a></li>
+          <li><a href="#transactions">Transactions</a></li>
+          <li><a href="#asset-types">Asset Types</a></li>
+          <li><a href="#employee-plans">Employee Awards</a></li>
+          <li><a href="#import">Import Transactions</a></li>
+          <li><a href="#goals">Goals</a></li>
+          <li><a href="#market-research">Research &amp; News</a></li>
+          <li><a href="#watchlists">Watchlists</a></li>
+          <li><a href="#tax-readiness">Income &amp; Tax Hub</a></li>
+          <li><a href="#capital-gains">Capital Gains and Tax Reports</a></li>
+          <li><a href="#profile">Profile &amp; Settings</a></li>
+          <li><a href="#admin">Administration</a></li>
+          <li><a href="#getting-help">Help and Release Highlights</a></li>
           <li><a href="#glossary">Glossary</a></li>
-          <li><a href="#help-link-map">A. Existing Help Links For Web Publication</a></li>
-          <li><a href="#demo-fixture">B. Demo Fixture and Screenshot Placements</a></li>
         </ul>
       </nav>
     </aside>
@@ -42,7 +40,14 @@
     <main class="main-content">
 <section class="section">
 <h2 id="getting-started">01. Getting Started</h2>
-<p>In Server Mode, sign in with the email and password for your account. If you do not have one, contact your administrator. A fresh installation may use a first-user setup flow. Desktop Mode is intended for a single user. Expect fewer account-management controls in Desktop Mode. The steps in this handbook were checked against the server web interface. Availability and layout on Desktop and Android can differ.</p>
+<p>In <strong>Server Mode</strong>, sign in with the email and password for your account (a fresh installation uses a first-user admin setup flow). <strong>Desktop Mode</strong> is designed for single-user local tracking. Availability and layout on Desktop and Android can differ.</p>
+<table>
+<thead><tr><th>Mode</th><th>Use Case</th><th>Storage</th><th>Account Management</th></tr></thead>
+<tbody>
+<tr><td><strong>Desktop</strong></td><td>Personal single-user tracking</td><td>Local encrypted SQLite</td><td>Single local user (User Management hidden)</td></tr>
+<tr><td><strong>Server</strong></td><td>Self-hosted multi-user access</td><td>PostgreSQL + Redis</td><td>Full Admin &amp; User Management</td></tr>
+</tbody>
+</table>
 <ol>
 <li>Open Portfolios → Create New Portfolio. Name it, for example, Demo Investing. Select Create, then open the portfolio.</li>
 <li>Select Add Transaction to record a trade or deposit. For a statement, open Import, select the portfolio and statement type, preview the rows, and commit the selected transactions.</li>
@@ -413,7 +418,14 @@
 <li>Audio estimate looks wrong → open official audio, the filing or transcript, and compare the issuer and exact figures.</li>
 <li>Missing feature → check release, permissions and deployment mode.</li>
 </ul>
-<p>Version 1.5 highlights include Research &amp; News, Concall Intelligence, broker integrations, administered background jobs, activity receipts, and the reorganized menu. Keep release notes separate from the steps above so users can find a workflow even if they do not know its version.</p>
+<h3 id="what-s-new-in-v1-5-0">What&#x27;s New in v1.5.0</h3>
+<ul>
+<li><strong>Research &amp; News &amp; Concall Intelligence:</strong> Portfolio-filtered news, broker targets, quarterly results, background <strong>Sync Now</strong> with provider status, and on-device <strong>Faster-Whisper + FinBERT</strong> concall analysis.</li>
+<li><strong>Tax &amp; Income Hub + Capital Gains:</strong> Unified <strong>Income &amp; TDS Ledger</strong>, <strong>Chapter VI-A Deductions</strong>, <strong>Old vs. New Regime</strong> comparison, <strong>Carry-Forward Capital Loss Ledger</strong>, <strong>Tax-Loss Harvesting</strong>, <strong>Schedule CG</strong>, <strong>Schedule FA</strong>, and <strong>Dividend Report</strong>.</li>
+<li><strong>Corporate Actions &amp; Employee Plans:</strong> Full support for <strong>Demerger/Spin-off</strong>, <strong>Merger/Amalgamation</strong>, <strong>Ticker Rename</strong>, <strong>RSU Vests</strong>, <strong>ESPP Purchases</strong>, and <strong>Automated Activity Receipts</strong>.</li>
+<li><strong>Broker Sync &amp; Admin Tools:</strong> <strong>ICICI Breeze</strong> direct sync, <strong>Asset Master Sync</strong>, <strong>FMV 2018 Management</strong>, <strong>Symbol Aliases</strong>, and <strong>Automated Tasks</strong> scheduling.</li>
+<li><strong>Themes, Privacy &amp; Accessibility:</strong> Light / Auto / Dark themes, <strong>Privacy Mode</strong> chart &amp; KPI masking, and full keyboard navigation (<code>Escape</code> to close dialogs, arrow keys for Dashboard range tabs).</li>
+</ul>
 </section>
 <section class="section">
 <h2 id="glossary">Glossary</h2>
@@ -431,31 +443,6 @@
 <tr><td><strong>ISIN</strong></td><td>A security identifier useful when two names or ticker strings look similar.</td></tr>
 </tbody>
 </table>
-</section>
-<section class="section">
-<h2 id="help-link-map">A. Existing Help Links For Web Publication</h2>
-<p>The published base URL is <code>/user_guide/index.html</code>. The explicit IDs in this Markdown file correspond to existing browser fragments. When publishing HTML, keep each identifier as an element id at its destination. If navigation is split into multiple pages, retain those IDs at the old URL and link or route each fragment to its new chapter. Preserve unique targets and test the application&#x27;s Help for this section links after publishing.</p>
-<ul>
-<li>01  getting-started</li>
-<li>02  dashboard, privacy-mode, dashboard-summary-cards, dashboard-portfolio-history, dashboard-asset-allocation, dashboard-top-movers</li>
-<li>03  portfolios, managing-portfolios, creating-portfolio, deleting-portfolio</li>
-<li>04  transactions, managing-transactions, adding-transaction</li>
-<li>05  asset-types, tracking-fixed-deposits, tracking-recurring-deposits, tracking-ppf</li>
-<li>06  employee-plans, espp-rsu</li>
-<li>07  import, importing-transactions</li>
-<li>08  goals, managing-goals</li>
-<li>09  market-research</li>
-<li>10  watchlists</li>
-<li>11  tax-readiness (cross-link to 12)</li>
-<li>13  profile, backup-restore</li>
-<li>14  admin, user-management, interest-rates, system-maintenance</li>
-<li>15  getting-help, whats-new</li>
-</ul>
-</section>
-<section class="section">
-<h2 id="demo-fixture">B. Demo Fixture and Screenshot Placements</h2>
-<p><a href="assets/Handbook_Demo_Equity_Tradebook.csv">Handbook_Demo_Equity_Tradebook.csv</a> uses the Zerodha equity export header with three entirely invented trade rows. The public tickers and ISINs identify INFY and TCS. Dates, share counts, prices, trade references and order references are demo values. The revised fixture was previewed and reconciled with matching rows in the standard Handbook Demo account. With those rows present, the app flagged all three as potential duplicates.</p>
-<p>The 21 linked screenshots were captured in Light mode in the standard demo account. The first import preview uses an empty demo portfolio. The duplicate preview uses the demo portfolio with the three trades already recorded. The deposit, goal, income, deduction, and loss entries are synthetic. Public quotes and news may change independently of the example data.</p>
 </section>
     </main>
   </div>

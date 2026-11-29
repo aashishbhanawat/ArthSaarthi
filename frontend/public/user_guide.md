@@ -28,19 +28,17 @@ statements and filings before relying on them for reporting.
 - [Administration](#admin)
 - [Help, troubleshooting, and release highlights](#getting-help)
 - [Glossary](#glossary)
-- [Existing help link targets for web publication](#help-link-map)
-- [Demo fixture and screenshots](#demo-fixture)
 
 <a id="getting-started"></a>
 
 ## 01. Getting Started
 
-In Server Mode, sign in with the email and password for your account. If
-you do not have one, contact your administrator. A fresh installation may
-use a first-user setup flow. Desktop Mode is intended for a single user.
-Expect fewer account-management controls in Desktop Mode. The steps in
-this handbook were checked against the server web interface. Availability
-and layout on Desktop and Android can differ.
+In **Server Mode**, sign in with the email and password for your account (a fresh installation uses a first-user admin setup flow). **Desktop Mode** is designed for single-user local tracking. Availability and layout on Desktop and Android can differ.
+
+| Mode | Use Case | Storage | Account Management |
+| --- | --- | --- | --- |
+| **Desktop** | Personal single-user tracking | Local encrypted SQLite | Single local user (User Management hidden) |
+| **Server** | Self-hosted multi-user access | PostgreSQL + Redis | Full Admin & User Management |
 
 1. Open Portfolios → Create New Portfolio. Name it, for example, Demo
    Investing. Select Create, then open the portfolio.
@@ -765,10 +763,13 @@ credentials, tax identifiers, or original personal statements.
   transcript, and compare the issuer and exact figures.
 - Missing feature → check release, permissions and deployment mode.
 
-Version 1.5 highlights include Research & News, Concall Intelligence,
-broker integrations, administered background jobs, activity receipts,
-and the reorganized menu. Keep release notes separate from the steps
-above so users can find a workflow even if they do not know its version.
+### What's New in v1.5.0
+
+- **Research & News & Concall Intelligence:** Portfolio-filtered news, broker targets, quarterly results, background **Sync Now** with provider status, and on-device **Faster-Whisper + FinBERT** concall analysis.
+- **Tax & Income Hub + Capital Gains:** Unified **Income & TDS Ledger**, **Chapter VI-A Deductions**, **Old vs. New Regime** comparison, **Carry-Forward Capital Loss Ledger**, **Tax-Loss Harvesting**, **Schedule CG**, **Schedule FA**, and **Dividend Report**.
+- **Corporate Actions & Employee Plans:** Full support for **Demerger/Spin-off**, **Merger/Amalgamation**, **Ticker Rename**, **RSU Vests**, **ESPP Purchases**, and **Automated Activity Receipts**.
+- **Broker Sync & Admin Tools:** **ICICI Breeze** direct sync, **Asset Master Sync**, **FMV 2018 Management**, **Symbol Aliases**, and **Automated Tasks** scheduling.
+- **Themes, Privacy & Accessibility:** Light / Auto / Dark themes, **Privacy Mode** chart & KPI masking, and full keyboard navigation (`Escape` to close dialogs, arrow keys for Dashboard range tabs).
 
 <a id="glossary"></a>
 
@@ -785,50 +786,3 @@ above so users can find a workflow even if they do not know its version.
 | **STCG / LTCG** | Short-term and long-term capital gains. Check the report's year and category for each lot. |
 | **FMV** | Fair market value. Award-entry FMV and the FMV 2018 reference used for certain tax calculations have distinct purposes. |
 | **ISIN** | A security identifier useful when two names or ticker strings look similar. |
-
-<a id="help-link-map"></a>
-
-## A. Existing Help Links For Web Publication
-
-The published base URL is `/user_guide/index.html`. The explicit IDs in this Markdown file correspond to existing browser
-fragments. When publishing HTML,
-keep each identifier as an element id at its destination. If navigation
-is split into multiple pages, retain those IDs at the old URL and link
-or route each fragment to its new chapter. Preserve unique targets and
-test the application's Help for this section links after publishing.
-
-- 01  getting-started
-- 02  dashboard, privacy-mode, dashboard-summary-cards,
-      dashboard-portfolio-history, dashboard-asset-allocation,
-      dashboard-top-movers
-- 03  portfolios, managing-portfolios, creating-portfolio, deleting-portfolio
-- 04  transactions, managing-transactions, adding-transaction
-- 05  asset-types, tracking-fixed-deposits, tracking-recurring-deposits,
-      tracking-ppf
-- 06  employee-plans, espp-rsu
-- 07  import, importing-transactions
-- 08  goals, managing-goals
-- 09  market-research
-- 10  watchlists
-- 11  tax-readiness (cross-link to 12)
-- 13  profile, backup-restore
-- 14  admin, user-management, interest-rates, system-maintenance
-- 15  getting-help, whats-new
-
-<a id="demo-fixture"></a>
-
-## B. Demo Fixture and Screenshot Placements
-
-[Handbook_Demo_Equity_Tradebook.csv](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv) uses the Zerodha equity export header
-with three entirely invented trade rows. The public tickers and ISINs
-identify INFY and TCS. Dates, share counts, prices, trade references and
-order references are demo values. The revised fixture was previewed
-and reconciled with matching rows in the standard Handbook Demo account.
-With those rows present, the app flagged all three as potential duplicates.
-
-The 21 linked screenshots were captured in Light mode in the standard
-demo account. The first import preview uses an empty demo portfolio.
-The duplicate preview uses the demo portfolio with the three trades
-already recorded.
-The deposit, goal, income, deduction, and loss entries are synthetic.
-Public quotes and news may change independently of the example data.
