@@ -97,9 +97,12 @@ const DataImportPage: React.FC = () => {
     };
 
     // Check if error is not PASSWORD_REQUIRED (to show normal error message)
-    const isNonPasswordError = activeMutation.isError &&
-        !((activeMutation.error as AxiosError<{ detail: string }>)
-            .response?.data?.detail === 'PASSWORD_REQUIRED');
+    const uploadErrorDetail = (
+        activeMutation.error as AxiosError<{ detail?: string }> | null
+    )?.response?.data?.detail;
+    const isNonPasswordError =
+        activeMutation.isError && uploadErrorDetail !== 'PASSWORD_REQUIRED';
+    const uploadErrorMessage = uploadErrorDetail || activeMutation.error?.message;
 
     return (
         <div>
@@ -203,7 +206,7 @@ const DataImportPage: React.FC = () => {
 
                         {isNonPasswordError && (
                             <div className="alert alert-error mt-4">
-                                Error: {activeMutation.error.message}
+                                Error: {uploadErrorMessage}
                             </div>
                         )}
                     </div>

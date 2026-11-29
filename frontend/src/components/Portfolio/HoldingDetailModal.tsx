@@ -224,13 +224,23 @@ const HoldingDetailModal: React.FC<HoldingDetailModalProps> = ({ holding, portfo
                         </p>
                     </div>
                     <div data-testid="summary-xirr-current">
-                        <p className="text-sm text-gray-500 dark:text-gray-400">XIRR (Current)</p>
+                        <p
+                            className="text-sm text-gray-500 dark:text-gray-400"
+                            title="Annualized return using gross cash flows (excluding trade fees)"
+                        >
+                            XIRR (Current)
+                        </p>
                         <p className="font-semibold dark:text-gray-100">
                             {isLoadingAnalytics ? '...' : isErrorAnalytics ? 'N/A' : `${((analytics?.xirr_current ?? 0) * 100).toFixed(2)}%`}
                         </p>
                     </div>
                     <div data-testid="summary-xirr-historical">
-                        <p className="text-sm text-gray-500 dark:text-gray-400">XIRR (Historical)</p>
+                        <p
+                            className="text-sm text-gray-500 dark:text-gray-400"
+                            title="Annualized return using gross cash flows (excluding trade fees)"
+                        >
+                            XIRR (Historical)
+                        </p>
                         <p className="font-semibold dark:text-gray-100">
                             {isLoadingAnalytics ? '...' : isErrorAnalytics ? 'N/A' : `${((analytics?.xirr_historical ?? 0) * 100).toFixed(2)}%`}
                         </p>

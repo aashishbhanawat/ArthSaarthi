@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-11-26
+**Last Updated:** 2026-11-28
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`) Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
+*   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`) + Server-Side Logout Invalidation Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Resolved all valid defects from the v1.5.0 Final QA Report (`fix/v1.5.0-qa-blockers`): fixed tz-aware `record_date` crash in `handle_merger` after demerger, paginated synthetic FD entries alongside DB transactions (`transactions.py`), capped future Payout FD synthetic dividends in `BenchmarkService` (`benchmark_service.py`) + kept `BenchmarkComparison.tsx` selector mounted on errors, improved import parsing HTTP 400 messages, and fixed MF `ISIN:...` / `isin2` commit and duplicate detection. Verified with backend pytest suites (`13/13` analytics, `17/17` corporate actions, `6/6` transactions, `16/16` import sessions) and `58/58` frontend suites (`224/224` tests).
+**Latest Achievement:** Surfaced backend `detail` errors on import upload (`DataImportPage.tsx`, `icici_parser.py`, `icici_portfolio_parser.py`) and documented gross XIRR (excluding trade fees) in `AnalyticsCard.tsx` and `HoldingDetailModal.tsx`, building on the server-side JWT revocation on logout (`POST /api/v1/auth/logout`) and all v1.5.0 QA fixes (`#624`–`#629`). Verified with `20/20` backend parser/import tests and `59/59` frontend Jest suites (`227/227` tests).
 
 ## 2. Test Suite Status
 

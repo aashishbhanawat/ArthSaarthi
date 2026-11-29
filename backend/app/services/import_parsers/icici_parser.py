@@ -48,8 +48,12 @@ class IciciParser(BaseParser):
                 df.columns.tolist(),
             )
             # Attempt to proceed if at least the core columns are present
-            if not all(col in df.columns for col in column_map.keys()):
-                return []
+            missing_core = [col for col in column_map.keys() if col not in df.columns]
+            if missing_core:
+                raise ValueError(
+                    "ICICI Tradebook is missing required columns: "
+                    f"{', '.join(missing_core)}. Found: {', '.join(map(str, df.columns.tolist()))}"
+                )
 
         # Rename core columns
         df_renamed = df.rename(columns=column_map)

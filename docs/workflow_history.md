@@ -1,3 +1,13 @@
+## 2026-11-29: Surface Import 400 Details in UI & Label Gross XIRR Convention
+
+**Task:** Address remaining UX gaps from the 28 Nov 2026 v1.5.0 QA Report:
+1. **Import Error Surfacing (`DataImportPage.tsx`, `icici_parser.py`, `icici_portfolio_parser.py`):** Displayed `response.data.detail` (falling back to `error.message`) in `DataImportPage.tsx` instead of Axios's generic `"Request failed with status code 400"`, and raised `ValueError` with missing vs. found column names in `IciciParser` and `IciciPortfolioParser` when required columns are absent.
+2. **Gross XIRR Labeling (`AnalyticsCard.tsx`, `HoldingDetailModal.tsx`):** Added gross cash-flow tooltips (`"Annualized return ... (excluding trade fees)"`) and `"Excludes trade fees"` helper text while preserving existing `XIRR` label text.
+
+**Verification:** `test_icici_portfolio_parser.py` + `test_import_sessions.py` (`20/20` passing), `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
 ## 2026-11-27: Cap Payout FD Synthetic Dividends to Today in BenchmarkService
 
 **Task:** Fix HTTP 500 `ValidationError: Transaction date cannot be in the future` in `GET /portfolios/{id}/benchmark-comparison`:
@@ -4114,6 +4124,32 @@ Resolved all security vulnerabilities related to `tar`, `minimatch`, `rollup`, a
 
 ### Outcome
 **Success.** Backend pytest passed on PostgreSQL (6/6) and SQLite (6/6). Frontend TypeScript compilation and ESLint: 0 errors; Unit test suite: 55/55 passed (215 tests). Model download is completely optional and non-blocking, preserving universal compatibility across Android, Desktop, and Server.
+
+---
+
+## 2026-11-28: Server-Side Logout Invalidation (P1 QA Blocker)
+
+### Summary
+Implemented server-side JWT revocation on logout and cross-tab session invalidation so that logging out in one tab immediately rejects subsequent protected API requests from any other tab or client using the same token.
+
+### Changes
+- **Backend Token Revocation (`revoked_token.py`, `n14a6b7c8d9e_add_revoked_tokens_table.py`, `security.py`, `token.py`):**
+  - Added `jti` (UUID) claim to `create_access_token` and `jti`/`exp` fields to `TokenPayload`.
+  - Added `RevokedToken` SQLAlchemy model and Alembic migration (`n14a6b7c8d9e`) for the `revoked_tokens` table.
+- **Logout Endpoint & Dependency Check (`auth.py`, `dependencies.py`):**
+  - Added `POST /api/v1/auth/logout` to record the token's `jti` in `revoked_tokens`, opportunistically prune expired entries, and log `USER_LOGOUT` in `AuditLog`.
+  - Updated `get_current_user` in `dependencies.py` to reject revoked `jti` tokens with `401 Unauthorized`.
+- **Frontend Auth Context (`AuthContext.tsx`):**
+  - Updated `logout()` to call `POST /api/v1/auth/logout` before clearing local auth state and redirecting to `#/login`.
+  - Separated `clearLocalAuth()` for 403 interceptor / `fetchUserData` fallback (preventing recursive `/logout` calls) and added a `window` `storage` event listener for cross-tab logout.
+- **Tests:**
+  - Added `test_logout_revokes_token_and_rejects_subsequent_requests` in `backend/app/tests/api/v1/test_auth.py`.
+  - Added `frontend/src/__tests__/context/AuthContextLogout.test.tsx`.
+
+### Verification
+- Backend `test_auth.py`: 22/22 passed on PostgreSQL and SQLite.
+- Alembic migration (`upgrade head` -> `downgrade m13f5g6h7i8j` -> `upgrade head`): clean.
+- Frontend Jest auth tests: 3 suites, 9/9 passed; ESLint: 0 errors.
 
 
 
