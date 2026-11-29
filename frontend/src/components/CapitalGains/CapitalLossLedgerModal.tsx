@@ -126,7 +126,7 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
       onClick={onClose}
     >
       <div
@@ -136,11 +136,11 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
         aria-modal="true"
         aria-labelledby="loss-ledger-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-4xl p-6 text-gray-900 dark:text-slate-100 focus:outline-none"
+        className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-4 sm:p-6 my-auto text-gray-900 dark:text-slate-100 focus:outline-none"
       >
-        <div className="flex justify-between items-center pb-4 border-b border-gray-200 dark:border-slate-800">
-          <div>
-            <h2 id="loss-ledger-modal-title" className="text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2">
+        <div className="flex justify-between items-start sm:items-center gap-2 pb-4 border-b border-gray-200 dark:border-slate-800">
+          <div className="min-w-0">
+            <h2 id="loss-ledger-modal-title" className="text-lg sm:text-xl font-bold text-gray-900 dark:text-slate-100 flex items-center gap-2 break-words">
               <span>📋 Carry-Forward Capital Loss Ledger</span>
             </h2>
             <p className="text-xs text-gray-600 dark:text-slate-400 mt-1">
@@ -150,7 +150,7 @@ export const CapitalLossLedgerModal: React.FC<CapitalLossLedgerModalProps> = ({
           <button
             onClick={onClose}
             aria-label="Close"
-            className="text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200 text-lg p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
+            className="shrink-0 text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-200 text-lg p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition"
           >
             <XMarkIcon className="h-6 w-6" aria-hidden="true" />
           </button>

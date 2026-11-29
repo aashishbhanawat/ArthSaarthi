@@ -6,7 +6,7 @@
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Resolved all 4 P2 cross-page Light/Dark theme & contrast findings (`CapitalGainsNetSummaryCard.tsx`, `TaxLossHarvestingCard.tsx`, `CapitalLossLedgerModal.tsx` light surfaces + dialog semantics/`Escape`/focus trap, `BenchmarkComparison.tsx` Alpha Dark-mode card contrast, and `>= 4.5:1` green text/button contrast across `CapitalGainsPage.tsx` and Capital Gains cards), alongside all prior UI/a11y QA retest fixes. Verified with `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests).
+**Latest Achievement:** Resolved all 4 P2 cross-page Light/Dark theme & contrast findings plus the P3 `320 × 733` Loss Ledger header clipping (`CapitalGainsNetSummaryCard.tsx`, `TaxLossHarvestingCard.tsx`, `CapitalLossLedgerModal.tsx` light surfaces + dialog semantics/`Escape`/focus trap/`max-h-[92vh]` scrollable layout, `BenchmarkComparison.tsx` Alpha Dark-mode card contrast, and `>= 4.5:1` green text/button contrast across `CapitalGainsPage.tsx` and Capital Gains cards). Verified with `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests).
 
 ## 2. Test Suite Status
 
