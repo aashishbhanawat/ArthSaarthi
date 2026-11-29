@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useContext, useRef } from 'react';
 import { useDashboardHistory } from '../../hooks/useDashboard';
+import { PrivacyContext } from '../../context/PrivacyContext';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -35,6 +36,8 @@ interface PortfolioHistoryChartProps {
 
 const PortfolioHistoryChart: React.FC<PortfolioHistoryChartProps> = ({ hideTitle = false }) => {
   const [range, setRange] = useState('30d');
+  const isPrivacyMode = useContext(PrivacyContext)?.isPrivacyMode ?? false;
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
   );
@@ -92,18 +95,41 @@ const PortfolioHistoryChart: React.FC<PortfolioHistoryChartProps> = ({ hideTitle
 
   const latestPoint = data?.history?.[data.history.length - 1];
 
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (index + 1) % RANGES.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + RANGES.length) % RANGES.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = RANGES.length - 1;
+    }
+    if (nextIndex !== null) {
+      e.preventDefault();
+      setRange(RANGES[nextIndex].value);
+      tabRefs.current[nextIndex]?.focus();
+    }
+  };
+
   return (
     <div className={hideTitle ? '' : 'card'}>
       <div className={`flex flex-wrap ${hideTitle ? 'justify-end' : 'justify-between'} items-center gap-2 mb-4`}>
         {!hideTitle && <h2 className="text-xl font-semibold dark:text-white">Portfolio History</h2>}
         <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Portfolio history range">
-          {RANGES.map((r) => (
+          {RANGES.map((r, index) => (
             <button
               key={r.value}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
               onClick={() => setRange(r.value)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
               type="button"
               role="tab"
               aria-selected={range === r.value}
+              tabIndex={range === r.value ? 0 : -1}
               className={`px-2.5 sm:px-3 py-1 text-xs sm:text-sm rounded-md transition-colors ${range === r.value
                 ? 'bg-blue-600 text-white'
                 : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
@@ -126,7 +152,9 @@ const PortfolioHistoryChart: React.FC<PortfolioHistoryChartProps> = ({ hideTitle
             />
             {latestPoint && (
               <p className="sr-only">
-                Portfolio history ({data.history.length} points); latest value {latestPoint.value} on {latestPoint.date}.
+                {isPrivacyMode
+                  ? `Portfolio history (${data.history.length} points); values hidden in privacy mode.`
+                  : `Portfolio history (${data.history.length} points); latest value ${latestPoint.value} on ${latestPoint.date}.`}
               </p>
             )}
           </>

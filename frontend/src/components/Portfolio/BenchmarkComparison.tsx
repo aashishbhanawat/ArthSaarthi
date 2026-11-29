@@ -185,6 +185,7 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                 </div>
                 <div className="mt-4 sm:mt-0 flex flex-col items-end space-y-2">
                     <select
+                        aria-label="Select benchmark"
                         value={benchmarkMode === 'hybrid' ? hybridPreset! : benchmarkMode === 'category' ? 'CATEGORY' : benchmarkTicker}
                         onChange={handleSelectionChange}
                         className="block w-64 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
@@ -293,7 +294,11 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                     </div>
 
                     <div className="h-96 w-full">
-                        <Line options={CHART_OPTIONS} data={chartDataObj} />
+                        <Line
+                            options={CHART_OPTIONS}
+                            data={chartDataObj}
+                            aria-label={`${benchmarkLabel} comparison line chart`}
+                        />
                     </div>
                 </>
             ))}

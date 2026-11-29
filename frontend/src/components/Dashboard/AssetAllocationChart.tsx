@@ -1,5 +1,6 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useContext } from 'react';
 import { useDashboardAllocation } from '../../hooks/useDashboard';
+import { PrivacyContext } from '../../context/PrivacyContext';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 
@@ -22,6 +23,7 @@ interface AssetAllocationChartProps {
 }
 
 const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle = false }) => {
+  const isPrivacyMode = useContext(PrivacyContext)?.isPrivacyMode ?? false;
   const [isDark, setIsDark] = useState(() =>
     typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
   );
@@ -96,7 +98,10 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
             />
             <p className="sr-only">
               Top asset allocations (out of {chartSlices.length} chart groups):{' '}
-              {chartSlices.slice(0, 5).map((item) => `${item.ticker} (${item.value})`).join(', ')}.
+              {chartSlices
+                .slice(0, 5)
+                .map((item) => (isPrivacyMode ? `${item.ticker} (hidden)` : `${item.ticker} (${item.value})`))
+                .join(', ')}.
             </p>
           </>
         )}

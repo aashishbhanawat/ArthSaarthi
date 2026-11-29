@@ -75,7 +75,7 @@ const DiversificationPieChart: React.FC<DiversificationPieChartProps> = ({ title
         <div className="card">
             <h3 className="text-lg font-semibold mb-3">{title}</h3>
             <div className="h-48">
-                <Pie options={options} data={chartData} />
+                <Pie options={options} data={chartData} aria-label={`${title} pie chart`} />
             </div>
         </div>
     );

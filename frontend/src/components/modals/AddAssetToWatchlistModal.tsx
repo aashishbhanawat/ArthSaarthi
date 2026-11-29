@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAssetSearch } from '../../hooks/useAssets';
 import { AssetSearchResult, lookupAsset } from '../../services/portfolioApi';
 import { XMarkIcon } from '@heroicons/react/24/solid';
@@ -18,8 +18,22 @@ const AddAssetToWatchlistModal: React.FC<AddAssetToWatchlistModalProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedAsset, setSelectedAsset] = useState<AssetSearchResult | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const debouncedSearchTerm = useDebounce(searchTerm, 300);
   const { data: searchResults, isLoading } = useAssetSearch(debouncedSearchTerm);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    searchInputRef.current?.focus();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -68,7 +82,7 @@ const AddAssetToWatchlistModal: React.FC<AddAssetToWatchlistModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" role="dialog" aria-labelledby="add-asset-modal-title" onClick={onClose}>
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="add-asset-modal-title" onClick={onClose}>
       <div className="modal-content max-w-md p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-center mb-4">
           <h3 id="add-asset-modal-title" className="text-2xl font-bold">Add Asset to Watchlist</h3>
@@ -87,6 +101,7 @@ const AddAssetToWatchlistModal: React.FC<AddAssetToWatchlistModalProps> = ({
           </label>
           <div className="relative w-full">
             <input
+              ref={searchInputRef}
               id="asset-search-input"
               type="text"
               placeholder="Search for assets..."

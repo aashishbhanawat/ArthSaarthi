@@ -932,7 +932,9 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
             return;
         }
 
-        previousFocusRef.current = document.activeElement as HTMLElement | null;
+        if (!previousFocusRef.current && dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+            previousFocusRef.current = document.activeElement as HTMLElement | null;
+        }
         dialogRef.current?.focus();
 
         const handleKeyDown = (e: KeyboardEvent) => {

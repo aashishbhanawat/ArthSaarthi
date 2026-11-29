@@ -1,3 +1,16 @@
+## 2026-11-29: Fix Remaining UI/A11y QA Retest Items (StrictMode Focus Restore, Privacy Summaries, Chart Labels, Dialog Escape, Range Tab Arrows)
+
+**Task:** Resolved all 5 remaining items from the live UI/a11y QA retest:
+1. **Transaction Dialog Focus Restoration (`TransactionFormModal.tsx`):** Guarded `previousFocusRef.current` capture against React 18 `StrictMode` double-invocation (`if (!previousFocusRef.current && dialogRef.current && !dialogRef.current.contains(document.activeElement))`) so focus restores reliably to the `Add Transaction` trigger button on Escape/Cancel.
+2. **Dashboard Privacy Mode Summaries (`PrivacyContext.tsx`, `PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Exported `PrivacyContext` and masked `sr-only` chart summaries when `isPrivacyMode` is enabled.
+3. **Portfolio Visualization Accessible Names (`DiversificationCharts.tsx`, `BenchmarkComparison.tsx`):** Added descriptive `aria-label` attributes to all 6 diversification `<Pie>` canvases, the benchmark `<Line>` canvas, and the benchmark `<select>` (`"Select benchmark"`).
+4. **Dialog Escape & Initial Focus (`AddAssetToWatchlistModal.tsx`, `CreatePortfolioModal.tsx`, `GoalFormModal.tsx`):** Added `Escape` key closing across all 3 dialogs, plus `aria-modal="true"` and initial focus on `#asset-search-input` in `AddAssetToWatchlistModal.tsx`.
+5. **Dashboard Range Tabs Arrow Navigation (`PortfolioHistoryChart.tsx`):** Added `ArrowLeft`, `ArrowRight`, `Home`, and `End` keyboard navigation with roving `tabIndex` across the `7D, 30D, 1Y, All` range tabs.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all 9 modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
 ## 2026-11-29: Polish Remaining Partial UI QA Findings (Allocation Top-12 Grouping, Modal Focus Restore, Watchlists H1)
 
 **Task:** Fixed the 3 partial items from the live UI retest:

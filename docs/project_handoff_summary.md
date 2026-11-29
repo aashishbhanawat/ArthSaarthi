@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-11-28
+**Last Updated:** 2026-11-29
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`) + Server-Side Logout Invalidation Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
+*   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Resolved all visual/responsive/a11y QA findings including the 3 partial retest items (Top-12 + `"Other (N)"` grouping and non-zero `sr-only` summary in `AssetAllocationChart.tsx`, `requestAnimationFrame` focus restoration in `TransactionFormModal.tsx`, and top-level `<h1>Watchlists</h1>` in `WatchlistsPage.tsx`), alongside import 400 error surfacing, Gross XIRR tooltips, and all v1.5.0 QA blockers. Verified with `59/59` frontend Jest suites (`227/227` tests) and `npx tsc --noEmit`.
+**Latest Achievement:** Resolved the final 5 live UI/a11y QA retest items: StrictMode-safe trigger focus restoration in `TransactionFormModal.tsx`, `sr-only` privacy-mode masking in `PortfolioHistoryChart.tsx` and `AssetAllocationChart.tsx` (via exported `PrivacyContext`), `aria-label` names on `DiversificationCharts.tsx` and `BenchmarkComparison.tsx`, `Escape`/initial-focus handling across `AddAssetToWatchlistModal.tsx`, `CreatePortfolioModal.tsx`, and `GoalFormModal.tsx`, and `ArrowLeft`/`ArrowRight`/`Home`/`End` roving-tabindex navigation on Dashboard range tabs. Verified with `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests).
 
 ## 2. Test Suite Status
 

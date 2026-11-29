@@ -7,7 +7,8 @@ interface PrivacyContextState {
 }
 
 // Create the context with a default value
-const PrivacyContext = createContext<PrivacyContextState | undefined>(undefined);
+// eslint-disable-next-line react-refresh/only-export-components
+export const PrivacyContext = createContext<PrivacyContextState | undefined>(undefined);
 
 // Define the props for the provider
 interface PrivacyProviderProps {
