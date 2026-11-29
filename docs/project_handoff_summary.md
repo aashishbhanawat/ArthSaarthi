@@ -6,7 +6,7 @@
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`) + Server-Side Logout Invalidation Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Surfaced backend `detail` errors on import upload (`DataImportPage.tsx`, `icici_parser.py`, `icici_portfolio_parser.py`) and documented gross XIRR (excluding trade fees) in `AnalyticsCard.tsx` and `HoldingDetailModal.tsx`, building on the server-side JWT revocation on logout (`POST /api/v1/auth/logout`) and all v1.5.0 QA fixes (`#624`–`#629`). Verified with `20/20` backend parser/import tests and `59/59` frontend Jest suites (`227/227` tests).
+**Latest Achievement:** Resolved all 5 visual/responsive/a11y QA findings (dark-mode chart legibility + bottom non-clipping Asset Allocation legend + `aria-label`/`sr-only` chart names, removed duplicate Dashboard chart headings, 320px wrapping on portfolio header & Dashboard ranges, keyboard focus trap/Escape/restore in `TransactionFormModal.tsx`, and standardized `text-3xl font-bold` page `<h1>` headings), alongside import 400 error surfacing, Gross XIRR tooltips, and all v1.5.0 QA blockers. Verified with `59/59` frontend Jest suites (`227/227` tests) and `npx tsc --noEmit`.
 
 ## 2. Test Suite Status
 

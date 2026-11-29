@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useDashboardAllocation } from '../../hooks/useDashboard';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
@@ -17,21 +17,44 @@ const generateColors = (numColors: number) => {
   return colors;
 };
 
-const AssetAllocationChart: React.FC = () => {
+interface AssetAllocationChartProps {
+  hideTitle?: boolean;
+}
+
+const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle = false }) => {
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
   const { data, isLoading, isError, error } = useDashboardAllocation();
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const el = document.documentElement;
+    const observer = new MutationObserver(() => {
+      setIsDark(el.classList.contains('dark'));
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   const options = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        position: 'top' as const,
+        position: 'bottom' as const,
+        labels: {
+          color: isDark ? '#e5e7eb' : '#374151',
+          boxWidth: 10,
+          padding: 10,
+          font: { size: 11 },
+        },
       },
       title: {
         display: false,
       },
     },
-  }), []);
+  }), [isDark]);
 
   const chartData = useMemo(() => ({
     labels: data?.allocation.map((item) => item.ticker) || [],
@@ -40,19 +63,31 @@ const AssetAllocationChart: React.FC = () => {
         label: 'Value',
         data: data?.allocation.map((item) => item.value) || [],
         backgroundColor: generateColors(data?.allocation.length || 0),
-        borderColor: 'rgba(255, 255, 255, 0.8)',
+        borderColor: isDark ? 'rgba(31, 41, 55, 0.9)' : 'rgba(255, 255, 255, 0.8)',
         borderWidth: 1,
       },
     ],
-  }), [data]);
+  }), [data, isDark]);
 
   return (
-    <div className="card">
-      <h2 className="text-xl font-semibold mb-4">Asset Allocation</h2>
-      <div className="h-64">
+    <div className={hideTitle ? '' : 'card'}>
+      {!hideTitle && <h2 className="text-xl font-semibold mb-4 dark:text-white">Asset Allocation</h2>}
+      <div className="h-80 sm:h-96">
         {isLoading && <p>Loading chart data...</p>}
         {isError && <p className="text-red-500">Error: {error.message}</p>}
-        {data && <Pie options={options} data={chartData} />}
+        {data && (
+          <>
+            <Pie
+              options={options}
+              data={chartData}
+              aria-label="Asset Allocation pie chart"
+            />
+            <p className="sr-only">
+              Asset allocation across {data.allocation.length} holdings:{' '}
+              {data.allocation.slice(0, 5).map((item) => `${item.ticker} (${item.value})`).join(', ')}.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

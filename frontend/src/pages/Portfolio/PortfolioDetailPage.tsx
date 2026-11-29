@@ -135,9 +135,9 @@ const PortfolioDetailPage: React.FC = () => {
                 <Link to="/portfolios" className="text-blue-600 hover:underline text-sm dark:text-blue-400">
                     &larr; Back to Portfolios
                 </Link>
-                <div className="flex justify-between items-center mt-2">
-                    <h1 className="text-3xl font-bold">{portfolio.name}</h1>
-                    <div className="flex space-x-2">
+                <div className="flex flex-wrap items-start sm:items-center justify-between gap-3 mt-2">
+                    <h1 className="text-3xl font-bold min-w-0 break-words">{portfolio.name}</h1>
+                    <div className="flex flex-wrap items-center gap-2">
                         <Link to={`/transactions?portfolio_id=${portfolio.id}`} className="btn btn-secondary">
                             View History
                         </Link>

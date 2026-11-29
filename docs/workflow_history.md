@@ -1,3 +1,16 @@
+## 2026-11-29: Resolve Visual, Responsive, and Accessibility UI QA Findings
+
+**Task:** Fixed all 5 open UI/UX findings from the 29 Nov 2026 visual and responsive QA report:
+1. **Dashboard Chart Readability & Accessible Names (`PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Added reactive dark/light theme tick, grid, and legend text colors (`MutationObserver` on `document.documentElement.classList`), moved Asset Allocation legend to `position: 'bottom'` in a taller `h-80 sm:h-96` container, and added `aria-label` + `sr-only` summaries on both chart canvases.
+2. **Duplicate Chart Headings (`DashboardPage.tsx`, `PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Passed `hideTitle` from `DashboardPage.tsx` so each card renders a single `<h2>` and no nested `.card`.
+3. **320px Narrow-Screen Overflow (`PortfolioDetailPage.tsx`, `PortfolioHistoryChart.tsx`):** Added `flex-wrap`, `min-w-0 break-words`, and responsive button padding/gaps on portfolio header actions and Dashboard range tabs.
+4. **Modal Keyboard Focus (`TransactionFormModal.tsx`):** Added synchronous dialog focus on open, `Tab`/`Shift+Tab` focus trapping, `Escape` to close, and focus restoration to the trigger on close.
+5. **Heading Hierarchy (`IncomePage.tsx`, `WatchlistsPage.tsx`, `SystemMaintenancePage.tsx`):** Standardized main `<h1>` titles to `text-3xl font-bold`.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
 ## 2026-11-29: Surface Import 400 Details in UI & Label Gross XIRR Convention
 
 **Task:** Address remaining UX gaps from the 28 Nov 2026 v1.5.0 QA Report:

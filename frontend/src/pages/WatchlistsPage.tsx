@@ -35,7 +35,7 @@ const WatchlistsPage: React.FC = () => {
           {selectedWatchlistId ? (
             <div className="bg-base-100 p-4 rounded-lg shadow">
               <div className="flex justify-between items-center mb-4">
-                <h1 className="text-2xl font-bold">
+                <h1 className="text-3xl font-bold">
                   {selectedWatchlist ? selectedWatchlist.name : 'Loading...'}
                 </h1>
                 <button

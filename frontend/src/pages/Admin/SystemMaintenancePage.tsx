@@ -11,7 +11,7 @@ import { AIModelManagementCard } from '../../components/Admin/AIModelManagementC
 const SystemMaintenancePage: React.FC = () => {
     return (
         <div className="container mx-auto px-4 py-6">
-            <h1 className="page-title mb-6">System Maintenance</h1>
+            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6">System Maintenance</h1>
 
             <div className="grid gap-6 md:grid-cols-1">
                 <AssetSyncCard />

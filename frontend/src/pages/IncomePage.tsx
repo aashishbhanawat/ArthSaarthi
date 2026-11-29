@@ -143,7 +143,7 @@ export const IncomePage: React.FC<IncomePageProps> = ({ initialTab = 'income' })
           {/* Header */}
           <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+              <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
                 Income & TDS Data Management
               </h1>
               <p className="text-sm text-slate-600 dark:text-slate-400">
