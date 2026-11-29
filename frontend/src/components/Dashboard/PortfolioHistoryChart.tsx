@@ -145,11 +145,21 @@ const PortfolioHistoryChart: React.FC<PortfolioHistoryChartProps> = ({ hideTitle
         {isError && <p className="text-red-500">Error: {error.message}</p>}
         {data && (
           <>
-            <Line
-              options={options}
-              data={chartData}
-              aria-label={`Portfolio History line chart (${range.toUpperCase()})`}
-            />
+            {isPrivacyMode ? (
+              <div
+                className="h-full flex items-center justify-center rounded-md border border-dashed border-gray-300 dark:border-gray-600 text-sm text-gray-500 dark:text-gray-400"
+                role="img"
+                aria-label={`Portfolio History line chart (${range.toUpperCase()}) hidden in privacy mode`}
+              >
+                Portfolio history hidden in privacy mode (••••••)
+              </div>
+            ) : (
+              <Line
+                options={options}
+                data={chartData}
+                aria-label={`Portfolio History line chart (${range.toUpperCase()})`}
+              />
+            )}
             {latestPoint && (
               <p className="sr-only">
                 {isPrivacyMode

@@ -55,8 +55,14 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
       title: {
         display: false,
       },
+      tooltip: {
+        callbacks: {
+          label: (ctx: { label?: string; parsed?: number }) =>
+            isPrivacyMode ? `${ctx.label || ''}: ••••••` : `${ctx.label || ''}: ${ctx.parsed ?? ''}`,
+        },
+      },
     },
-  }), [isDark]);
+  }), [isDark, isPrivacyMode]);
 
   const chartSlices = useMemo(() => {
     const nonZero = (data?.allocation || [])

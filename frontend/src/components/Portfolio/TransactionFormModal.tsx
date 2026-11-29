@@ -921,21 +921,13 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
     onCloseRef.current = onClose;
 
     useEffect(() => {
-        if (!isOpen) {
-            const targetToRestore = previousFocusRef.current;
-            previousFocusRef.current = null;
-            if (targetToRestore && typeof targetToRestore.focus === 'function') {
-                window.requestAnimationFrame(() => {
-                    targetToRestore.focus();
-                });
-            }
-            return;
-        }
+        if (!isOpen) return;
 
-        if (!previousFocusRef.current && dialogRef.current && !dialogRef.current.contains(document.activeElement)) {
+        const dialogNode = dialogRef.current;
+        if (!previousFocusRef.current && dialogNode && !dialogNode.contains(document.activeElement)) {
             previousFocusRef.current = document.activeElement as HTMLElement | null;
         }
-        dialogRef.current?.focus();
+        dialogNode?.focus();
 
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
@@ -969,6 +961,14 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
         document.addEventListener('keydown', handleKeyDown);
         return () => {
             document.removeEventListener('keydown', handleKeyDown);
+            const targetToRestore = previousFocusRef.current;
+            window.requestAnimationFrame(() => {
+                // Only restore when the dialog is actually closed/unmounted (not during StrictMode remount).
+                if (!dialogNode?.isConnected && targetToRestore && typeof targetToRestore.focus === 'function') {
+                    previousFocusRef.current = null;
+                    targetToRestore.focus();
+                }
+            });
         };
     }, [isOpen]);
 
