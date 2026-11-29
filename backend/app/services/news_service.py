@@ -126,6 +126,7 @@ GENERIC_NAME_BLACKLIST = {
     "chemicals", "petrochemicals", "securities", "capital", "ventures",
     "commercial", "industrial", "financial services", "financial",
     "stock", "equity", "share", "shares", "oil and gas", "oil & gas",
+    "shipping", "oil",
 }
 
 
@@ -283,9 +284,9 @@ def extract_quarter_from_text(text: str) -> Optional[str]:
         except (ValueError, TypeError):
             pass
 
-    # B: Word date: ended 30th September, 2026
+    # B: Word date: ended 30th September, 2026 (require 4-digit year so day-of-month like "September 30" is not parsed as year)
     word_date_match = re.search(
-        r"(?:quarter|half\s*year|year)\s*ended\s*[-–—:]?\s*(?:on\s*)?(?:([0-3]?[0-9])(?:st|nd|rd|th)?\s+)?([A-Za-z]+)[,\s]+(\d{2,4})",
+        r"(?:quarter|half\s*year|year)\s*ended\s*[-–—:]?\s*(?:on\s*)?(?:([0-3]?[0-9])(?:st|nd|rd|th)?\s+)?([A-Za-z]+)[,\s]+((?:19|20)\d{2})\b",
         text,
         re.IGNORECASE,
     )
@@ -301,7 +302,7 @@ def extract_quarter_from_text(text: str) -> Optional[str]:
 
     # C: Inverted word date: ended September 30, 2026
     inv_date_match = re.search(
-        r"(?:quarter|half\s*year|year)\s*ended\s*[-–—:]?\s*(?:on\s*)?([A-Za-z]+)\s+([0-3]?[0-9])(?:st|nd|rd|th)?[,\s]+(\d{2,4})",
+        r"(?:quarter|half\s*year|year)\s*ended\s*[-–—:]?\s*(?:on\s*)?([A-Za-z]+)\s+([0-3]?[0-9])(?:st|nd|rd|th)?[,\s]+((?:19|20)\d{2})\b",
         text,
         re.IGNORECASE,
     )
@@ -586,6 +587,8 @@ class MarketNewsService:
     def __init__(self, client: Optional[httpx.Client] = None, timeout: float = 12.0):
         self.client = client
         self.timeout = timeout
+        self.last_provider_results: List[Dict[str, Any]] = []
+        self._last_fetch_status: Optional[Tuple[str, Optional[str]]] = None
 
     def _get_client(self) -> httpx.Client:
         if self.client:
@@ -684,6 +687,14 @@ class MarketNewsService:
             elif clean_ticker == "HGS":
                 mappings["Hinduja Global Solutions"] = "HGS"
                 mappings.pop("HGS India", None)
+            elif clean_ticker == "SCI":
+                mappings["Shipping Corporation of India"] = "SCI"
+                mappings["Shipping Corp"] = "SCI"
+                mappings.pop("Shipping", None)
+            elif clean_ticker == "OIL":
+                mappings["Oil India"] = "OIL"
+                mappings["Oil India Limited"] = "OIL"
+                mappings.pop("Oil", None)
 
         return mappings
 
@@ -708,17 +719,29 @@ class MarketNewsService:
         candidates = matcher.extract_keywords(text)
         return [sym for sym in candidates if relevance_filter.validate_ticker(sym, text)]
 
-    def fetch_feed_items(self, feed_url: str, source: str, category: str) -> List[Dict[str, Any]]:
-        """Fetches and parses a single RSS feed endpoint."""
+    def fetch_feed_items_with_status(
+        self, feed_url: str, source: str, category: str
+    ) -> Tuple[List[Dict[str, Any]], str, Optional[str]]:
+        """Fetches and parses a single RSS feed endpoint and reports provider status."""
         client = self._get_client()
         try:
             resp = client.get(feed_url)
             if resp.status_code == 200:
-                return parse_rss_xml(resp.text, default_source=source, default_category=category)
+                items = parse_rss_xml(resp.text, default_source=source, default_category=category)
+                status = "ok" if items else "empty"
+                return items, status, None
+            err = f"HTTP {resp.status_code}"
             logger.warning("Feed %s returned status %d", feed_url, resp.status_code)
+            return [], "failed", err
         except Exception as e:
             logger.warning("Error fetching feed %s: %s", feed_url, e)
-        return []
+            return [], "failed", str(e)
+
+    def fetch_feed_items(self, feed_url: str, source: str, category: str) -> List[Dict[str, Any]]:
+        """Fetches and parses a single RSS feed endpoint."""
+        items, status, err = self.fetch_feed_items_with_status(feed_url, source, category)
+        self._last_fetch_status = (status, err)
+        return items
 
     def _clean_search_term(self, symbol: str, company_name: Optional[str] = None) -> str:
         """Resolves a clean company name or ticker symbol for targeted RSS search queries."""
@@ -858,25 +881,70 @@ class MarketNewsService:
             if sym not in symbol_to_name and len(kw) > len(sym) and kw.lower() not in GENERIC_NAME_BLACKLIST:
                 symbol_to_name[sym] = kw
 
+        provider_results: List[Dict[str, Any]] = []
+
         # 1. Fetch from standard RSS feeds (Macro, Broker Reports, Concalls, Results)
         for cfg in FEED_CONFIGS:
+            self._last_fetch_status = None
             items = self.fetch_feed_items(cfg["url"], cfg["source"], cfg["category"])
+            status, err = self._last_fetch_status or ("ok" if items else "empty", None)
             max_items = cfg.get("max_items")
             if max_items and len(items) > max_items:
                 items = items[:max_items]
+            provider_results.append({
+                "name": f"{cfg['source']} ({cfg['category']})",
+                "status": status,
+                "articles_fetched": len(items),
+                "error": err,
+            })
             raw_items.extend(items)
 
         # 2. Fetch targeted news, broker research, and Yahoo Finance RSS for up to N active portfolio symbols
         targeted_syms = list(active_symbols)[:max_targeted_symbols]
         targeted_count = 0
+        gn_news_count = 0
+        gn_research_count = 0
         for sym in targeted_syms:
             c_name = symbol_to_name.get(sym)
-            raw_items.extend(self.fetch_google_news_for_symbol(sym, company_name=c_name))
-            raw_items.extend(self.fetch_broker_research_for_symbol(sym, company_name=c_name))
+            gn_items = self.fetch_google_news_for_symbol(sym, company_name=c_name)
+            br_items = self.fetch_broker_research_for_symbol(sym, company_name=c_name)
+            gn_news_count += len(gn_items)
+            gn_research_count += len(br_items)
+            raw_items.extend(gn_items)
+            raw_items.extend(br_items)
             targeted_count += 1
 
+        provider_results.append({
+            "name": "Google News Targeted",
+            "status": "skipped" if not targeted_syms else ("ok" if gn_news_count else "empty"),
+            "articles_fetched": gn_news_count,
+            "error": None,
+        })
+        provider_results.append({
+            "name": "Google News Research",
+            "status": "skipped" if not targeted_syms else ("ok" if gn_research_count else "empty"),
+            "articles_fetched": gn_research_count,
+            "error": None,
+        })
+
         if targeted_syms:
-            raw_items.extend(self.fetch_yahoo_finance_rss(targeted_syms))
+            yf_items = self.fetch_yahoo_finance_rss(targeted_syms)
+            provider_results.append({
+                "name": "Yahoo Finance RSS",
+                "status": "ok" if yf_items else "empty",
+                "articles_fetched": len(yf_items),
+                "error": None,
+            })
+            raw_items.extend(yf_items)
+        else:
+            provider_results.append({
+                "name": "Yahoo Finance RSS",
+                "status": "skipped",
+                "articles_fetched": 0,
+                "error": None,
+            })
+
+        self.last_provider_results = provider_results
 
         logger.info(
             "Fetched %d raw articles (from general feeds + %d targeted symbols)",
@@ -914,6 +982,25 @@ class MarketNewsService:
             # Match symbols
             full_text = f"{title} {summary}"
             matched_syms = self.match_symbols(full_text, symbol_mappings)
+
+            # Demote general market / pre-market wrap stories misclassified as BROKER_REPORT
+            if category == "BROKER_REPORT":
+                is_general_market = bool(
+                    re.search(
+                        r"\b(?:pre-?market|gift\s*nifty|global\s*markets?|market\s*wrap|closing\s*bell|opening\s*bell|sensex\s+today|nifty\s+today)\b",
+                        full_text,
+                        re.IGNORECASE,
+                    )
+                )
+                has_broker_call = bool(
+                    re.search(
+                        r"\b(?:target\s*price|buy|sell|hold|accumulate|reduce|upside|downside|initiate|coverage|upgrade|downgrade|brokerage|research\s*report|fair\s*value)\b",
+                        full_text,
+                        re.IGNORECASE,
+                    )
+                )
+                if is_general_market and not has_broker_call:
+                    category = "NEWS"
 
             # Auto-detect concall transcripts and financial results from announcements / official feeds
             if (

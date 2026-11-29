@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import logging
 import threading
 from typing import List, Optional
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import models
 from app.core.dependencies import get_current_active_user
 from app.crud.crud_news import market_news
-from app.db.session import get_db
+from app.db.session import SessionLocal, get_db
 from app.ml.concall_analyzer import concall_analyzer
 from app.ml.whisper_engine import whisper_engine
 from app.models.asset import Asset
@@ -20,6 +21,8 @@ from app.schemas.market_news import (
     ConcallAnalysisRequest,
     ConcallAnalysisResponse,
     NewsRefreshResponse,
+    NewsRefreshStatusResponse,
+    ProviderSyncResult,
     ResearchFeedResponse,
     ResearchFeedSummary,
 )
@@ -32,6 +35,18 @@ router = APIRouter()
 _concall_lock = threading.Lock()
 _in_flight_concalls: set[str] = set()
 _recent_concall_cache: dict[str, dict] = {}
+
+_refresh_lock = threading.Lock()
+_refresh_state: dict = {
+    "status": "idle",
+    "started_at": None,
+    "finished_at": None,
+    "message": "",
+    "articles_fetched": 0,
+    "articles_inserted": 0,
+    "providers": [],
+    "error": None,
+}
 
 
 def _get_user_tracked_symbols(db: Session, user_id) -> List[str]:
@@ -137,25 +152,100 @@ def get_research_summary(
     return ResearchFeedSummary(**summary_data)
 
 
+def _run_background_news_refresh() -> None:
+    db = SessionLocal()
+    try:
+        fetched, saved = news_service.sync_all_feeds(db)
+        providers = list(getattr(news_service, "last_provider_results", []) or [])
+        with _refresh_lock:
+            _refresh_state.update({
+                "status": "completed",
+                "finished_at": datetime.now(timezone.utc),
+                "message": f"Feed synchronization complete: {fetched} fetched, {saved} saved/updated.",
+                "articles_fetched": fetched,
+                "articles_inserted": saved,
+                "providers": providers,
+                "error": None,
+            })
+    except Exception as exc:
+        logger.exception("Background news refresh failed")
+        with _refresh_lock:
+            _refresh_state.update({
+                "status": "failed",
+                "finished_at": datetime.now(timezone.utc),
+                "message": "Feed synchronization failed.",
+                "error": str(exc),
+            })
+    finally:
+        db.close()
+
+
 @router.post(
     "/refresh",
     response_model=NewsRefreshResponse,
     summary="Trigger immediate synchronization of market research feeds",
 )
 def trigger_news_refresh(
+    async_mode: bool = Query(False, description="Run synchronization in background to avoid gateway timeouts"),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_active_user),
 ) -> NewsRefreshResponse:
     """
     Manually triggers feed synchronization across all configured sources.
     """
+    if async_mode:
+        with _refresh_lock:
+            if _refresh_state["status"] == "running":
+                return NewsRefreshResponse(
+                    message="Feed synchronization is already running in the background.",
+                    articles_fetched=0,
+                    articles_inserted=0,
+                    status="running",
+                )
+            _refresh_state.update({
+                "status": "running",
+                "started_at": datetime.now(timezone.utc),
+                "finished_at": None,
+                "message": "Feed synchronization started in background.",
+                "articles_fetched": 0,
+                "articles_inserted": 0,
+                "providers": [],
+                "error": None,
+            })
+        thread = threading.Thread(target=_run_background_news_refresh, daemon=True)
+        thread.start()
+        return NewsRefreshResponse(
+            message="Feed synchronization started in background.",
+            articles_fetched=0,
+            articles_inserted=0,
+            status="running",
+        )
+
     fetched, saved = news_service.sync_all_feeds(db)
+    providers = [
+        ProviderSyncResult(**p)
+        for p in (getattr(news_service, "last_provider_results", []) or [])
+    ]
     return NewsRefreshResponse(
         message=f"Feed synchronization complete: {fetched} fetched, {saved} saved/updated.",
         articles_fetched=fetched,
         articles_inserted=saved,
         status="success",
+        providers=providers,
     )
+
+
+@router.get(
+    "/refresh/status",
+    response_model=NewsRefreshStatusResponse,
+    summary="Get status of background market research feed synchronization",
+)
+def get_news_refresh_status(
+    current_user: models.User = Depends(get_current_active_user),
+) -> NewsRefreshStatusResponse:
+    with _refresh_lock:
+        snapshot = dict(_refresh_state)
+    return NewsRefreshStatusResponse(**snapshot)
 
 
 def _find_matching_pdf_transcript(db: Session, article: MarketNewsArticle) -> Optional[str]:

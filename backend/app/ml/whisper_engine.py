@@ -23,6 +23,7 @@ FINANCIAL_WHISPER_PROMPT = (
 # Post-ASR phonetic corrections for common Whisper distortions on Indian accents
 ASR_CORRECTIONS = [
     # Indian numbering & crore phonetics: "171 corona" -> "171 crores", "9.6 store" -> "9.6 crores", "24,801 crew" -> "24,801 crores", "25.2 per hour" -> "25.2 crore"
+    (r"\b(\d)00\.(\d{2}\.\d+)\b", r"\1\2"),
     (r"(\b\d+(?:,\d+)*(?:\.\d+)?)\s*(?:corona|coronas|store|stores|grower|crew|crews|through)\b", r"\1 crores"),
     (r"\b24,800\s+and\s+one\s+(?:crew|crews|crore|crores)\b", "24,801 crores"),
     (r"(\b\d+(?:,\d+)*(?:\.\d+)?)\s*(?:per\s+hour|per\s+or)\b", r"\1 crore"),

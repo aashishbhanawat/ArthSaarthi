@@ -1,3 +1,17 @@
+## 2026-11-29: Fix Research & News Sync Timeout, Ticker Attribution, Period Parsing, and Concall Progress UX
+
+**Task:** Fixed all 6 findings from the Research & News functional QA report:
+1. **P2 · Sync Now Timeout & Provider Status (`news.py`, `market_news.py`, `news_service.py`, `newsApi.ts`, `ResearchIntelligenceFeed.tsx`):** Added `async_mode=true` background execution on `POST /api/v1/news/refresh` + `GET /api/v1/news/refresh/status` polling, and tracked per-provider `ok`/`empty`/`failed`/`skipped` results in `MarketNewsService.last_provider_results`.
+2. **P2 · SCI Ticker Misattribution (`news_service.py`, `relevance_filter.py`):** Added `"shipping"`/`"oil"` to `GENERIC_NAME_BLACKLIST`, prevented `"Shipping Corporation of India Limited"` from stripping to `"Shipping"`, and rejected USPS/COSCO/Genco/Diana Shipping collisions in `TICKER_COLLISIONS["SCI"]`.
+3. **P2 · Q2 FY31 Period Bug (`news_service.py`):** Required 4-digit years `((?:19|20)\d{2})` in `extract_quarter_from_text` word-date regexes so `"quarter ended September 30"` does not parse day `30` as year `2030` (`Q2 FY31`).
+4. **P2 · General Market News in Broker Targets (`news_service.py`, `relevance_filter.py`):** Demoted pre-market/GIFT Nifty/global-market wrap articles lacking broker call signals from `BROKER_REPORT` to `NEWS`, and tightened `TICKER_COLLISIONS["OIL"]` so `"crude oil"` does not match `OIL` (Oil India Ltd).
+5. **P2 · Audio Financial Figure Caveat & Cleanup (`whisper_engine.py`, `ConcallAnalysisModal.tsx`):** Added double-decimal ASR cleanup (`500.35.4` -> `535.4`) and a `WHISPER_AUDIO` verification notice above extracted takeaways.
+6. **P3 · Concall Progress Copy & State (`ConcallAnalysisModal.tsx`):** Updated audio runtime copy to `10–20 minutes on CPU`, hid `"No Concall Analysis Generated Yet"` while `isBackgroundProcessing` is active, and showed text-analysis progress copy when analyzing pasted transcripts.
+
+**Verification:** Backend `pytest app/tests/api/v1/test_news.py app/tests/services/test_news_service.py`, frontend `npx tsc --noEmit`, ESLint on modified files, and `59/59` Jest suites (`227/227` tests).
+
+---
+
 ## 2026-11-29: Fix Cross-Page Light/Dark Theme, Contrast, and Loss Ledger Dialog Semantics
 
 **Task:** Fixed all 4 P2 findings from the 17-route Light/Dark theme audit:

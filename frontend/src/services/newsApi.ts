@@ -2,6 +2,7 @@ import apiClient from './api';
 import {
   ConcallAnalysis,
   NewsRefreshResponse,
+  NewsRefreshStatusResponse,
   ResearchFeedResponse,
   ResearchFeedSummary,
 } from '../types/marketNews';
@@ -30,10 +31,17 @@ export const getResearchSummary = async (
   return response.data;
 };
 
-export const refreshMarketNews = async (): Promise<NewsRefreshResponse> => {
+export const refreshMarketNews = async (asyncMode = false): Promise<NewsRefreshResponse> => {
   const response = await apiClient.post<NewsRefreshResponse>(
-    '/api/v1/news/refresh'
+    '/api/v1/news/refresh',
+    null,
+    asyncMode ? { params: { async_mode: true } } : undefined
   );
+  return response.data;
+};
+
+export const getNewsRefreshStatus = async (): Promise<NewsRefreshStatusResponse> => {
+  const response = await apiClient.get<NewsRefreshStatusResponse>('/api/v1/news/refresh/status');
   return response.data;
 };
 
