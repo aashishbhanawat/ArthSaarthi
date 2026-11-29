@@ -1,3 +1,11 @@
+## 2026-11-29: Update User Guide & Web Handbook with v1.5.0 Handbook and 21 Fresh Screenshots
+
+**Task:** Updated [docs/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide.md), [frontend/public/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide.md), [docs/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide/index.html), and [frontend/public/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide/index.html) from `ArthSaarthi User Handbook.md`:
+- Copied all 21 new Light-mode v1.5.0 screenshots (`01-dashboard.jpg`–`21-portfolio-benchmark.jpg`) and `Handbook_Demo_Equity_Tradebook.csv` into `docs/user_guide/assets/` and `frontend/public/user_guide/assets/`.
+- Preserved all 37 existing `/user_guide/index.html#<sectionId>` anchor IDs used by `<HelpLink>` and in-app help links (`0` missing IDs, `21/21` images verified).
+
+---
+
 ## 2026-11-29: Fix Research & News Sync Timeout, Ticker Attribution, Period Parsing, and Concall Progress UX
 
 **Task:** Fixed all 6 findings from the Research & News functional QA report:

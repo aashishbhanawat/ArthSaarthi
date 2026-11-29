@@ -6,7 +6,7 @@
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Resolved all 6 Research & News functional QA findings (async `POST /api/v1/news/refresh?async_mode=true` + `/refresh/status` polling with per-provider status, `SCI`/`OIL` ticker disambiguation, `extract_quarter_from_text` 4-digit year fix preventing `Q2 FY31`, pre-market `BROKER_REPORT` demotion to `NEWS`, `WHISPER_AUDIO` double-decimal cleanup + verification notice, and `ConcallAnalysisModal.tsx` CPU runtime/text-analysis progress UX), alongside all UI/a11y/theme QA fixes. Verified with backend news suites (`test_news.py`, `test_news_service.py`) and frontend `npx tsc --noEmit`, ESLint, and `59/59` Jest suites (`227/227` tests).
+**Latest Achievement:** Updated the v1.5.0 User Guides (`docs/user_guide.md`, `frontend/public/user_guide.md`, `docs/user_guide/index.html`, `frontend/public/user_guide/index.html`) with the reviewed ArthSaarthi 1.5.0 User Handbook, all 21 Light-mode screenshots, and `Handbook_Demo_Equity_Tradebook.csv` (preserving all 37 `<HelpLink>` anchor IDs), alongside all Research & News and UI/a11y QA fixes.
 
 ## 2. Test Suite Status
 
