@@ -1,3 +1,14 @@
+## 2026-11-29: Polish Remaining Partial UI QA Findings (Allocation Top-12 Grouping, Modal Focus Restore, Watchlists H1)
+
+**Task:** Fixed the 3 partial items from the live UI retest:
+1. **Asset Allocation Legend & Summary (`AssetAllocationChart.tsx`):** Filtered out zero-value slices, sorted descending, displayed Top 12 holdings + `"Other (N)"` bucket so all legend entries fit cleanly without clipping, and updated the `sr-only` summary to report the top 5 non-zero allocations.
+2. **Modal Focus Restoration (`TransactionFormModal.tsx`):** Deferred `targetToRestore.focus()` to `requestAnimationFrame` on close so focus returns reliably to the trigger button after the dialog unmounts.
+3. **Watchlists Heading (`WatchlistsPage.tsx`):** Added a top-level `text-3xl font-bold` `<h1>Watchlists</h1>` heading so Watchlists always exposes an `h1` whether empty or populated.
+
+**Verification:** `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
 ## 2026-11-29: Resolve Visual, Responsive, and Accessibility UI QA Findings
 
 **Task:** Fixed all 5 open UI/UX findings from the 29 Nov 2026 visual and responsive QA report:

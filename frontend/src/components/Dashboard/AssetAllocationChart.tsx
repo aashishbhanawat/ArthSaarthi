@@ -56,18 +56,30 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
     },
   }), [isDark]);
 
+  const chartSlices = useMemo(() => {
+    const nonZero = (data?.allocation || [])
+      .filter((item) => Number(item.value) > 0)
+      .sort((a, b) => Number(b.value) - Number(a.value));
+    const MAX_SLICES = 12;
+    if (nonZero.length <= MAX_SLICES) return nonZero;
+    const top = nonZero.slice(0, MAX_SLICES);
+    const rest = nonZero.slice(MAX_SLICES);
+    const otherValue = rest.reduce((sum, item) => sum + Number(item.value), 0);
+    return [...top, { ticker: `Other (${rest.length})`, value: otherValue }];
+  }, [data]);
+
   const chartData = useMemo(() => ({
-    labels: data?.allocation.map((item) => item.ticker) || [],
+    labels: chartSlices.map((item) => item.ticker),
     datasets: [
       {
         label: 'Value',
-        data: data?.allocation.map((item) => item.value) || [],
-        backgroundColor: generateColors(data?.allocation.length || 0),
+        data: chartSlices.map((item) => item.value),
+        backgroundColor: generateColors(chartSlices.length),
         borderColor: isDark ? 'rgba(31, 41, 55, 0.9)' : 'rgba(255, 255, 255, 0.8)',
         borderWidth: 1,
       },
     ],
-  }), [data, isDark]);
+  }), [chartSlices, isDark]);
 
   return (
     <div className={hideTitle ? '' : 'card'}>
@@ -83,8 +95,8 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
               aria-label="Asset Allocation pie chart"
             />
             <p className="sr-only">
-              Asset allocation across {data.allocation.length} holdings:{' '}
-              {data.allocation.slice(0, 5).map((item) => `${item.ticker} (${item.value})`).join(', ')}.
+              Top asset allocations (out of {chartSlices.length} chart groups):{' '}
+              {chartSlices.slice(0, 5).map((item) => `${item.ticker} (${item.value})`).join(', ')}.
             </p>
           </>
         )}

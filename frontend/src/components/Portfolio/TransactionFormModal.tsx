@@ -922,9 +922,12 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
 
     useEffect(() => {
         if (!isOpen) {
-            if (previousFocusRef.current && typeof previousFocusRef.current.focus === 'function') {
-                previousFocusRef.current.focus();
-                previousFocusRef.current = null;
+            const targetToRestore = previousFocusRef.current;
+            previousFocusRef.current = null;
+            if (targetToRestore && typeof targetToRestore.focus === 'function') {
+                window.requestAnimationFrame(() => {
+                    targetToRestore.focus();
+                });
             }
             return;
         }
