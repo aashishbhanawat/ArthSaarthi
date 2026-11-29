@@ -765,11 +765,11 @@ credentials, tax identifiers, or original personal statements.
 
 ### What's New in v1.5.0
 
-- **Research & News & Concall Intelligence:** Portfolio-filtered news, broker targets, quarterly results, background **Sync Now** with provider status, and on-device **Faster-Whisper + FinBERT** concall analysis.
-- **Tax & Income Hub + Capital Gains:** Unified **Income & TDS Ledger**, **Chapter VI-A Deductions**, **Old vs. New Regime** comparison, **Carry-Forward Capital Loss Ledger**, **Tax-Loss Harvesting**, **Schedule CG**, **Schedule FA**, and **Dividend Report**.
-- **Corporate Actions & Employee Plans:** Full support for **Demerger/Spin-off**, **Merger/Amalgamation**, **Ticker Rename**, **RSU Vests**, **ESPP Purchases**, and **Automated Activity Receipts**.
-- **Broker Sync & Admin Tools:** **ICICI Breeze** direct sync, **Asset Master Sync**, **FMV 2018 Management**, **Symbol Aliases**, and **Automated Tasks** scheduling.
-- **Themes, Privacy & Accessibility:** Light / Auto / Dark themes, **Privacy Mode** chart & KPI masking, and full keyboard navigation (`Escape` to close dialogs, arrow keys for Dashboard range tabs).
+- **Market Research & Edge AI Concall Intelligence:** Portfolio-filtered **Research & News** (NSE/BSE filings, Trendlyne concalls, Yahoo Finance, broker targets), background **Sync Now** with provider status, and on-device **Faster-Whisper + FinBERT-Tone** concall analysis (Tone Divergence Alerts, Hedging Index, 4-Aspect Scorecards, Extractive Red Flags).
+- **Direct Broker API Sync:** **ICICI Breeze** direct holdings/tradebook sync and **Zerodha Kite / ICICI Breeze** live market quote connectivity with encrypted credential storage.
+- **Automated Tasks & Activity Receipts:** In-process background scheduler (`APScheduler`), Admin **Automated Tasks** dashboard, and **Automated Activity Receipts** for scheduled bond coupons, maturities, and stock corporate actions.
+- **Navigation & Menu Reorganization:** Collapsible sidebar groups (**Markets & Research**, **Tax & Income**, **Administration**) and tabbed **Profile & Settings** (**Account & Security**, **Risk Profile**, **Broker Integrations**, **Data & System**, **AI & Intelligence**).
+- **Admin, Security & Accessibility:** **AI Model Management**, **Cache & API Rate Limit Diagnostics**, admin JWT protection on system endpoints, **Privacy Mode** chart masking, and keyboard navigation (`Escape` to close dialogs, arrow keys on Dashboard range tabs).
 
 <a id="glossary"></a>
 
