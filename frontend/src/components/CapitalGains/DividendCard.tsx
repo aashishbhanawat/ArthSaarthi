@@ -58,7 +58,7 @@ const DividendCard: React.FC<DividendCardProps> = ({ entry }) => {
 
             <div className="mt-3 pt-3 flex justify-between items-center">
                 <span className="text-xs font-bold text-gray-600 dark:text-gray-400">Net Dividend (INR)</span>
-                <span className="text-sm font-extrabold text-green-600 dark:text-green-400">
+                <span className="text-sm font-extrabold text-green-700 dark:text-green-400">
                     {formatVal(entry.amount_inr, 'INR')}
                 </span>
             </div>

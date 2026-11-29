@@ -6,7 +6,7 @@
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Resolved the final live UI/a11y QA retest items: unmount-safe + StrictMode-safe trigger focus restoration in `TransactionFormModal.tsx`, visual + `sr-only` + tooltip privacy-mode masking in `PortfolioHistoryChart.tsx` and `AssetAllocationChart.tsx` (via exported `PrivacyContext`), `aria-label` names on `DiversificationCharts.tsx` and `BenchmarkComparison.tsx`, `Escape`/initial-focus handling across `AddAssetToWatchlistModal.tsx`, `CreatePortfolioModal.tsx`, and `GoalFormModal.tsx`, and `ArrowLeft`/`ArrowRight`/`Home`/`End` roving-tabindex navigation on Dashboard range tabs. Verified with `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests).
+**Latest Achievement:** Resolved all 4 P2 cross-page Light/Dark theme & contrast findings (`CapitalGainsNetSummaryCard.tsx`, `TaxLossHarvestingCard.tsx`, `CapitalLossLedgerModal.tsx` light surfaces + dialog semantics/`Escape`/focus trap, `BenchmarkComparison.tsx` Alpha Dark-mode card contrast, and `>= 4.5:1` green text/button contrast across `CapitalGainsPage.tsx` and Capital Gains cards), alongside all prior UI/a11y QA retest fixes. Verified with `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests).
 
 ## 2. Test Suite Status
 

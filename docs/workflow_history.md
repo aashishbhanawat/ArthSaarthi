@@ -1,3 +1,15 @@
+## 2026-11-29: Fix Cross-Page Light/Dark Theme, Contrast, and Loss Ledger Dialog Semantics
+
+**Task:** Fixed all 4 P2 findings from the 17-route Light/Dark theme audit:
+1. **Capital Gains Light Mode Surfaces (`CapitalGainsNetSummaryCard.tsx`, `TaxLossHarvestingCard.tsx`, `CapitalLossLedgerModal.tsx`):** Replaced hardcoded `bg-slate-900`/`bg-slate-950`/`text-slate-100` dark-only classes with light-first surfaces (`bg-white dark:bg-slate-900`, `bg-gray-50 dark:bg-slate-950/70`, `text-gray-900 dark:text-slate-100`, `text-emerald-700 dark:text-emerald-400`, `text-rose-700 dark:text-rose-400`).
+2. **Benchmark Alpha Card Dark Mode Contrast (`BenchmarkComparison.tsx`):** Added `dark:bg-blue-900/20 dark:border-blue-800`, `dark:bg-red-900/20 dark:border-red-800`, `dark:bg-gray-700/50`, `dark:bg-green-900/20`, and `text-gray-600 dark:text-gray-300` across the benchmark KPI cards so the Alpha label maintains contrast in Dark mode.
+3. **Small Tax Values & Action Contrast (`CapitalGainsPage.tsx`, `UnrealizedGainsCard.tsx`, `GainCard.tsx`, `Gain112ACard.tsx`, `ForeignGainCard.tsx`, `ScheduleFACard.tsx`, `DividendCard.tsx`):** Updated `text-green-600` to `text-green-700 dark:text-green-400` and darkened the `View Lot Breakdown` button to `bg-emerald-700 hover:bg-emerald-800` in Light mode (>= 4.5:1 contrast).
+4. **Loss Ledger Dialog Semantics & Keyboard (`CapitalLossLedgerModal.tsx`):** Added `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, initial focus, `Tab`/`Shift+Tab` focus trap, `Escape` closing, and unmount-safe trigger focus restoration.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all 10 modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
 ## 2026-11-29: Fix Remaining UI/A11y QA Retest Items (StrictMode Focus Restore, Privacy Summaries, Chart Labels, Dialog Escape, Range Tab Arrows)
 
 **Task:** Resolved all 5 remaining items from the live UI/a11y QA retest:
