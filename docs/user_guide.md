@@ -735,33 +735,32 @@ identifier before import.
 
 <a id="getting-help"></a>
 
-<a id="whats-new"></a>
-
 ## 15. Help and Release Highlights
 
-Check the section link for the actual page and label. To report a
-problem, include app version, deployment mode, role, page, filter
-settings, expected and actual result, and a timestamp. Attach a minimal
-demo file or sanitized screenshot. Do not include account numbers,
-credentials, tax identifiers, or original personal statements.
+Use the sidebar or press `Ctrl+F` (`Cmd+F` on macOS) to search by page name or control label, or click the **?** help icon inside the app to jump directly to the matching section. Before making bulk edits or restoring data, export a backup under **Profile & Settings → Data & System**.
 
 ### Quick troubleshooting index
 
-- Browser signs out → sign in again, reopen your workflow, and check for
-  saved results before repeating a commit.
-- Wrong figure → check date, units, cost basis, quote or NAV, currency,
-  and report year. Compare with a source statement.
-- No portfolio/empty page → inspect account, portfolio selection, and
-  filters. Date and asset controls can depend on a portfolio.
-- Unexpected duplicate → check all selected rows and existing history.
-  Keep duplicate rows clear in the preview unless you intend a copy.
-- PDF rejected → confirm the supported export and supply the document
-  password only to the upload prompt. A file extension alone is insufficient.
-- Sync reports a provider failure → read the completion banner, check
-  existing data and the publishing source, and report the affected feed.
-- Audio estimate looks wrong → open official audio, the filing or
-  transcript, and compare the issuer and exact figures.
-- Missing feature → check release, permissions and deployment mode.
+- **Browser signs out:** Sign in again, reopen your workflow, and check **Transaction History** or saved results before repeating a commit.
+- **Wrong figure:** Check transaction date, units, cost basis, quote or NAV, currency, and financial year, then compare with your source statement.
+- **No portfolio or empty page:** Inspect the active account, portfolio selector, and date/asset filters.
+- **Unexpected duplicate:** Review **Potential Duplicates** in Import Preview and compare against existing **Transaction History** before selecting rows.
+- **PDF or file rejected:** Confirm you selected the exact **Statement Type** and entered any document password only in the upload prompt.
+- **Sync reports a provider failure:** Read the completion banner for the affected feed, verify existing data, and retry or report the provider name.
+- **Audio estimate looks wrong:** Open the official audio or filing PDF (`Read Filing PDF`) and verify the issuer, period, and exact numbers.
+- **Missing feature or menu:** Check your deployment mode (**Desktop** vs **Server**), account role, and release version. Server administrators can inspect **Administration → System Maintenance** (**System Logs**, **Automated Tasks**, and **Shared Edge ML Models**).
+
+### Reporting an issue
+
+When reporting a bug to your server administrator or on GitHub Issues, include:
+
+- App version, deployment mode (**Desktop** / **Server** / **Android**), and user role
+- Page URL, active filters, and timestamp
+- Expected vs. actual result, plus a minimal synthetic demo file or sanitized screenshot if reproducible
+
+Note: Never include account numbers, passwords, API keys/secrets, tax identifiers, or unredacted personal financial statements in screenshots or bug reports.
+
+<a id="whats-new"></a>
 
 ### What's New in v1.5.0
 

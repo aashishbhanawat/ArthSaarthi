@@ -404,21 +404,28 @@
 <p>Symbol Aliases. Open Symbol Aliases and select Add Alias. Verify the source label and canonical security, exchange, or fund plan before saving. Test the affected import preview to confirm the intended mapping. If the alias maps several unrelated assets, review its source and identifier before import.</p>
 </section>
 <section class="section">
-<span id="whats-new"></span>
 <h2 id="getting-help">15. Help and Release Highlights</h2>
-<p>Check the section link for the actual page and label. To report a problem, include app version, deployment mode, role, page, filter settings, expected and actual result, and a timestamp. Attach a minimal demo file or sanitized screenshot. Do not include account numbers, credentials, tax identifiers, or original personal statements.</p>
+<p>Use the sidebar or press <code>Ctrl+F</code> (<code>Cmd+F</code> on macOS) to search by page name or control label, or click the <strong>?</strong> help icon inside the app to jump directly to the matching section. Before making bulk edits or restoring data, export a backup under <strong>Profile &amp; Settings → Data &amp; System</strong>.</p>
 <h3 id="quick-troubleshooting-index">Quick troubleshooting index</h3>
 <ul>
-<li>Browser signs out → sign in again, reopen your workflow, and check for saved results before repeating a commit.</li>
-<li>Wrong figure → check date, units, cost basis, quote or NAV, currency, and report year. Compare with a source statement.</li>
-<li>No portfolio/empty page → inspect account, portfolio selection, and filters. Date and asset controls can depend on a portfolio.</li>
-<li>Unexpected duplicate → check all selected rows and existing history. Keep duplicate rows clear in the preview unless you intend a copy.</li>
-<li>PDF rejected → confirm the supported export and supply the document password only to the upload prompt. A file extension alone is insufficient.</li>
-<li>Sync reports a provider failure → read the completion banner, check existing data and the publishing source, and report the affected feed.</li>
-<li>Audio estimate looks wrong → open official audio, the filing or transcript, and compare the issuer and exact figures.</li>
-<li>Missing feature → check release, permissions and deployment mode.</li>
+<li><strong>Browser signs out:</strong> Sign in again, reopen your workflow, and check <strong>Transaction History</strong> or saved results before repeating a commit.</li>
+<li><strong>Wrong figure:</strong> Check transaction date, units, cost basis, quote or NAV, currency, and financial year, then compare with your source statement.</li>
+<li><strong>No portfolio or empty page:</strong> Inspect the active account, portfolio selector, and date/asset filters.</li>
+<li><strong>Unexpected duplicate:</strong> Review <strong>Potential Duplicates</strong> in Import Preview and compare against existing <strong>Transaction History</strong> before selecting rows.</li>
+<li><strong>PDF or file rejected:</strong> Confirm you selected the exact <strong>Statement Type</strong> and entered any document password only in the upload prompt.</li>
+<li><strong>Sync reports a provider failure:</strong> Read the completion banner for the affected feed, verify existing data, and retry or report the provider name.</li>
+<li><strong>Audio estimate looks wrong:</strong> Open the official audio or filing PDF (<code>Read Filing PDF</code>) and verify the issuer, period, and exact numbers.</li>
+<li><strong>Missing feature or menu:</strong> Check your deployment mode (<strong>Desktop</strong> vs <strong>Server</strong>), account role, and release version. Server administrators can inspect <strong>Administration → System Maintenance</strong> (<strong>System Logs</strong>, <strong>Automated Tasks</strong>, and <strong>Shared Edge ML Models</strong>).</li>
 </ul>
-<h3 id="what-s-new-in-v1-5-0">What&#x27;s New in v1.5.0</h3>
+<h3 id="reporting-an-issue">Reporting an issue</h3>
+<p>When reporting a bug to your server administrator or on GitHub Issues, include:</p>
+<ul>
+<li>App version, deployment mode (<strong>Desktop</strong> / <strong>Server</strong> / <strong>Android</strong>), and user role</li>
+<li>Page URL, active filters, and timestamp</li>
+<li>Expected vs. actual result, plus a minimal synthetic demo file or sanitized screenshot if reproducible</li>
+</ul>
+<div class="callout callout-info">Note: Never include account numbers, passwords, API keys/secrets, tax identifiers, or unredacted personal financial statements in screenshots or bug reports.</div>
+<h3 id="whats-new">What&#x27;s New in v1.5.0</h3>
 <ul>
 <li><strong>Market Research &amp; Edge AI Concall Intelligence:</strong> Portfolio-filtered <strong>Research &amp; News</strong> (NSE/BSE filings, Trendlyne concalls, Yahoo Finance, broker targets), background <strong>Sync Now</strong> with provider status, and on-device <strong>Faster-Whisper + FinBERT-Tone</strong> concall analysis (Tone Divergence Alerts, Hedging Index, 4-Aspect Scorecards, Extractive Red Flags).</li>
 <li><strong>Direct Broker API Sync:</strong> <strong>ICICI Breeze</strong> direct holdings/tradebook sync and <strong>Zerodha Kite / ICICI Breeze</strong> live market quote connectivity with encrypted credential storage.</li>
