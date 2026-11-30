@@ -383,22 +383,23 @@ amount was entered into the wrong field.
 
 ### Statement Type reference
 
-- Generic CSV — use the app's expected column layout and date format.
-- Zerodha Tradebook (CSV) — equity tradebook export.
-- ICICI Direct Tradebook (CSV) — transaction or tradebook export.
-- ICICI Direct Portfolio Equity (CSV/XLS) — the supported equity portfolio
-  export layout. The file extension alone cannot identify a valid layout.
-- MFCentral CAS (XLSX) - Mutual Funds — consolidated statement workbook.
-- CAMS Statement (XLSX) - Mutual Funds — CAMS transaction workbook.
-- Zerodha Coin (CSV/XLSX) - Mutual Funds — Coin transaction export.
-- KFintech Statement (PDF) - Mutual Funds — KFintech transaction PDF.
-- KFintech Transaction (XLS) - Mutual Funds — KFintech transaction workbook.
-- ICICI Securities MF (PDF) - Mutual Funds — ICICI Securities MF PDF.
-- Zerodha Dividend (XLSX) - Equity — equity dividend workbook.
-- ICICI DEMAT Dividend (PDF) - Equity — DEMAT dividend statement.
-- HDFC Bank FD Statement (PDF) - FD — HDFC deposit statement.
-- ICICI Bank FD Statement (PDF) - FD — ICICI Bank deposit statement.
-- SBI FD Statement (PDF) - FD — SBI deposit statement.
+| Statement Type | Asset Class & Notes |
+| --- | --- |
+| **Generic CSV** | Use the app's expected column layout and date format |
+| **Zerodha Tradebook (CSV)** | Equity tradebook export |
+| **ICICI Direct Tradebook (CSV)** | Equity transaction or tradebook export |
+| **ICICI Direct Portfolio Equity (CSV/XLS)** | Supported equity portfolio export layout (file extension alone is insufficient) |
+| **MFCentral CAS (XLSX) - Mutual Funds** | Consolidated mutual fund statement workbook |
+| **CAMS Statement (XLSX) - Mutual Funds** | CAMS mutual fund transaction workbook |
+| **Zerodha Coin (CSV/XLSX) - Mutual Funds** | Coin mutual fund transaction export |
+| **KFintech Statement (PDF) - Mutual Funds** | KFintech mutual fund transaction PDF |
+| **KFintech Transaction (XLS) - Mutual Funds** | KFintech mutual fund transaction workbook |
+| **ICICI Securities MF (PDF) - Mutual Funds** | ICICI Securities mutual fund PDF |
+| **Zerodha Dividend (XLSX) - Equity** | Equity dividend workbook |
+| **ICICI DEMAT Dividend (PDF) - Equity** | DEMAT dividend statement |
+| **HDFC Bank FD Statement (PDF) - FD** | HDFC Bank fixed deposit statement |
+| **ICICI Bank FD Statement (PDF) - FD** | ICICI Bank fixed deposit statement |
+| **SBI FD Statement (PDF) - FD** | SBI fixed deposit statement |
 
 ### Direct Broker API Sync (ICICI Breeze)
 

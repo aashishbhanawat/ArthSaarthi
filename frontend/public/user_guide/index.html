@@ -202,23 +202,28 @@
 <li>Commit, open Transactions, choose the same portfolio and date range, and match the persisted rows. For FD imports also inspect Deposits. If a response is interrupted, check history before repeating the commit.</li>
 </ol>
 <h3 id="statement-type-reference">Statement Type reference</h3>
-<ul>
-<li>Generic CSV — use the app&#x27;s expected column layout and date format.</li>
-<li>Zerodha Tradebook (CSV) — equity tradebook export.</li>
-<li>ICICI Direct Tradebook (CSV) — transaction or tradebook export.</li>
-<li>ICICI Direct Portfolio Equity (CSV/XLS) — the supported equity portfolio export layout. The file extension alone cannot identify a valid layout.</li>
-<li>MFCentral CAS (XLSX) - Mutual Funds — consolidated statement workbook.</li>
-<li>CAMS Statement (XLSX) - Mutual Funds — CAMS transaction workbook.</li>
-<li>Zerodha Coin (CSV/XLSX) - Mutual Funds — Coin transaction export.</li>
-<li>KFintech Statement (PDF) - Mutual Funds — KFintech transaction PDF.</li>
-<li>KFintech Transaction (XLS) - Mutual Funds — KFintech transaction workbook.</li>
-<li>ICICI Securities MF (PDF) - Mutual Funds — ICICI Securities MF PDF.</li>
-<li>Zerodha Dividend (XLSX) - Equity — equity dividend workbook.</li>
-<li>ICICI DEMAT Dividend (PDF) - Equity — DEMAT dividend statement.</li>
-<li>HDFC Bank FD Statement (PDF) - FD — HDFC deposit statement.</li>
-<li>ICICI Bank FD Statement (PDF) - FD — ICICI Bank deposit statement.</li>
-<li>SBI FD Statement (PDF) - FD — SBI deposit statement.</li>
-</ul>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Statement Type</th><th>Asset Class &amp; Notes</th></tr></thead>
+<tbody>
+<tr><td><strong>Generic CSV</strong></td><td>Use the app&#x27;s expected column layout and date format</td></tr>
+<tr><td><strong>Zerodha Tradebook (CSV)</strong></td><td>Equity tradebook export</td></tr>
+<tr><td><strong>ICICI Direct Tradebook (CSV)</strong></td><td>Equity transaction or tradebook export</td></tr>
+<tr><td><strong>ICICI Direct Portfolio Equity (CSV/XLS)</strong></td><td>Supported equity portfolio export layout (file extension alone is insufficient)</td></tr>
+<tr><td><strong>MFCentral CAS (XLSX) - Mutual Funds</strong></td><td>Consolidated mutual fund statement workbook</td></tr>
+<tr><td><strong>CAMS Statement (XLSX) - Mutual Funds</strong></td><td>CAMS mutual fund transaction workbook</td></tr>
+<tr><td><strong>Zerodha Coin (CSV/XLSX) - Mutual Funds</strong></td><td>Coin mutual fund transaction export</td></tr>
+<tr><td><strong>KFintech Statement (PDF) - Mutual Funds</strong></td><td>KFintech mutual fund transaction PDF</td></tr>
+<tr><td><strong>KFintech Transaction (XLS) - Mutual Funds</strong></td><td>KFintech mutual fund transaction workbook</td></tr>
+<tr><td><strong>ICICI Securities MF (PDF) - Mutual Funds</strong></td><td>ICICI Securities mutual fund PDF</td></tr>
+<tr><td><strong>Zerodha Dividend (XLSX) - Equity</strong></td><td>Equity dividend workbook</td></tr>
+<tr><td><strong>ICICI DEMAT Dividend (PDF) - Equity</strong></td><td>DEMAT dividend statement</td></tr>
+<tr><td><strong>HDFC Bank FD Statement (PDF) - FD</strong></td><td>HDFC Bank fixed deposit statement</td></tr>
+<tr><td><strong>ICICI Bank FD Statement (PDF) - FD</strong></td><td>ICICI Bank fixed deposit statement</td></tr>
+<tr><td><strong>SBI FD Statement (PDF) - FD</strong></td><td>SBI fixed deposit statement</td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="direct-broker-api-sync-icici-breeze">Direct Broker API Sync (ICICI Breeze)</h3>
 <ol>
 <li>Open Profile &amp; Settings → Broker Integrations and configure ICICI Breeze. Complete the provider&#x27;s authentication steps and verify status.</li>
