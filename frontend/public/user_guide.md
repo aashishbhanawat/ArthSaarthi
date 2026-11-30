@@ -33,36 +33,78 @@ statements and filings before relying on them for reporting.
 
 ## 01. Getting Started
 
-In **Server Mode**, sign in with the email and password for your account (a fresh installation uses a first-user admin setup flow). **Desktop Mode** is designed for single-user local tracking. Availability and layout on Desktop and Android can differ.
+Sign in with your account email and password. If you need a Server Mode
+account, contact your administrator. If the app opens **Risk Profile**,
+complete the Risk Tolerance Profile and select **Submit**, then open
+**Dashboard**. See [Profile & Settings](#profile) for questionnaire help.
 
-| Mode | Use Case | Storage | Account Management |
-| --- | --- | --- | --- |
-| **Desktop** | Personal single-user tracking | Local encrypted SQLite | Single local user (User Management hidden) |
-| **Server** | Self-hosted multi-user access | PostgreSQL + Redis | Full Admin & User Management |
+### Record and verify your first transaction
 
-1. Open Portfolios → Create New Portfolio. Name it, for example, Demo
-   Investing. Select Create, then open the portfolio.
-2. Select Add Transaction to record a trade or deposit. For a statement,
-   open Import, select the portfolio and statement type, preview the rows,
-   and commit the selected transactions.
-3. Open Transactions, select the portfolio, and reconcile the date,
-   quantity, price, and total before adding more data.
-4. Open Dashboard for the combined view. If routed to Risk Profile, finish
-   the onboarding questionnaire, then return to Dashboard.
-5. Open Profile & Settings → Data & System → Download Backup to export a
-   copy of your data.
+Use this fictional purchase to practice recording a trade in a demo
+portfolio.
 
-Open Markets & Research to find Research & News and Watchlists. Open Tax
-& Income to find Income & Tax Hub and Capital Gains. Administration
-appears for authorized accounts. The top bar offers Light, Auto (system
-theme), and Dark. Select Automated Activity Receipts to review any
-automated events posted to your account and inspect the related transaction
-before recording that same event manually. Use Help for this section,
-where shown, to open the relevant handbook topic. Select Logout when done.
+1. Open **Portfolios → Create New Portfolio**. In **Portfolio Name**,
+   enter **Demo Investing**, then select **Create**. Open the portfolio
+   if the app leaves you on the portfolio list.
+2. Select **Add Transaction**. Set **Asset Type** to **Stock**. In
+   **Asset**, search for `INFY` and select **Infosys** with ticker
+   **INFY**. Set **Transaction Type** to **Buy**.
+3. Set **Quantity** to **10**, **Price per Unit** to **₹1,000**,
+   **Date** to **5 November 2025**, and **Fees (optional)** to **0**.
+   Enter `1000` in the price field, then select **Save Transaction**.
+4. Open **Transactions** and choose **Demo Investing** in the
+   **Portfolio** filter. Look for one **Buy** row dated **5 November
+   2025**, with ticker **INFY**, quantity **10**, price **₹1,000**,
+   and **Total Value (INR)** of **₹10,000**. If the row is missing,
+   check the portfolio and clear any asset, type, or date filters.
+5. Reopen **Demo Investing** and check that **Holdings** shows 10 INFY
+   shares. Open [Dashboard](#dashboard) for the combined view across
+   portfolios. The current value can differ from the ₹10,000 purchase
+   total because it uses the available market price.
 
-Troubleshooting. If a page opens at sign-in, sign in and reopen the page.
-If Administration is missing, check the account role. If there is no
-receipt, confirm the job ran and the holding qualifies for it.
+![Light mode Add Transaction form showing the Stock and Buy fields used in the worked example](user_guide/assets/18-add-transaction.jpg)
+
+### Try a statement import
+
+1. Create a separate empty portfolio, such as **Demo Import**, and
+   download the [synthetic sample CSV](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv).
+2. Open **Import**. Under **Select Portfolio**, choose **Demo Import**.
+   Set **Statement Type** to **Zerodha Tradebook (CSV)**.
+3. Select **Upload a file**, choose the CSV, then select
+   **Upload and Preview**. An empty portfolio should show
+   **New Transactions (3)**.
+4. Review the ticker, date, quantity, and price on each row. Read
+   [Reviewing potential duplicates](#import-duplicates) before selecting
+   **Commit 3 Transactions**. Then open **Transactions**, select the
+   same portfolio, and verify the three saved rows. For your own
+   statement, see [Import Transactions](#import).
+
+### Before you start
+
+The steps above follow the Server Mode web interface. Choose the setup
+that matches your installation.
+
+| Setup | What to expect |
+| --- | --- |
+| Server Mode | Sign in to your hosted instance. A fresh installation may show a first-user administrator setup screen. |
+| Desktop Mode | Use the local single-user app. Server user-management controls may be hidden. |
+| Android | Follow the same workflows where available. Menu placement and feature availability can differ from the server web interface. |
+
+### Find your way around
+
+- Open **Markets & Research** for [Research & News](#market-research)
+  and [Watchlists](#watchlists).
+- Open **Tax & Income** for [Income & Tax Hub](#tax-readiness) and
+  [Capital Gains](#capital-gains). [Administration](#admin) appears
+  for authorized accounts.
+- Choose **Light**, **Auto** (system theme), or **Dark** in the app
+  header. Select **Help for this section** where shown to open the
+  matching [help topic](#getting-help).
+- Open **Automated Activity Receipts** to check whether the app already
+  recorded an event before entering it yourself.
+- Use **Profile & Settings → Data & System → Download Backup** to
+  [export a copy of your data](#backup-restore). Select **Logout**
+  when you finish on a shared device.
 
 <a id="dashboard"></a>
 
@@ -381,6 +423,25 @@ amount was entered into the wrong field.
    and match the persisted rows. For FD imports also inspect Deposits.
    If a response is interrupted, check history before repeating the commit.
 
+<a id="import-duplicates"></a>
+
+### Reviewing potential duplicates
+
+Compare flagged rows with **Transaction History** for the selected
+portfolio. Check the ticker, date, transaction type, quantity, and unit
+price. Leave matching rows unselected. If all rows are duplicates,
+**Commit 0 Transactions** is disabled by default. Select a flagged row
+only after verifying that it represents a separate transaction.
+
+Try [Handbook_Demo_Equity_Tradebook.csv](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv)
+as **Zerodha Tradebook (CSV)**. An empty demo portfolio shows three new
+rows. After committing, look for two buys (₹10,000 and ₹11,250) and
+one sale (₹3,450), with zero fees. Previewing the same file again in
+that portfolio should show **Potential Duplicates (3)** and a disabled
+**Commit 0 Transactions** button.
+
+![Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit](user_guide/assets/07-duplicate-preview.jpg)
+
 ### Statement Type reference
 
 | Statement Type | Asset Class & Notes |
@@ -414,15 +475,6 @@ amount was entered into the wrong field.
 4. Review the returned data and verify the saved rows before repeating.
    For Zerodha trades, choose the corresponding file upload option.
    Profile & Settings describes the separate Zerodha quote connection.
-
-Example. Use [Handbook_Demo_Equity_Tradebook.csv](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv) as Zerodha Tradebook (CSV).
-The preview should show three rows in a new demo portfolio. Commit, then
-look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with fees
-zero. Previewing the same file against matching transactions showed
-**Potential Duplicates (3)** and disabled **Commit 0 Transactions**.
-
-![Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit](user_guide/assets/07-duplicate-preview.jpg)
-
 
 Troubleshooting. For zero rows, check the selected format, report subtype,
 date range, and password. An alternate portfolio spreadsheet can have the

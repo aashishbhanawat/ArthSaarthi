@@ -40,25 +40,47 @@
     <main class="main-content">
 <section class="section">
 <h2 id="getting-started">01. Getting Started</h2>
-<p>In <strong>Server Mode</strong>, sign in with the email and password for your account (a fresh installation uses a first-user admin setup flow). <strong>Desktop Mode</strong> is designed for single-user local tracking. Availability and layout on Desktop and Android can differ.</p>
+<p>Sign in with your account email and password. If you need a Server Mode account, contact your administrator. If the app opens <strong>Risk Profile</strong>, complete the Risk Tolerance Profile and select <strong>Submit</strong>, then open <strong>Dashboard</strong>. See <a href="#profile">Profile &amp; Settings</a> for questionnaire help.</p>
+<h3 id="record-and-verify-your-first-transaction">Record and verify your first transaction</h3>
+<p>Use this fictional purchase to practice recording a trade in a demo portfolio.</p>
+<ol>
+<li>Open <strong>Portfolios → Create New Portfolio</strong>. In <strong>Portfolio Name</strong>, enter <strong>Demo Investing</strong>, then select <strong>Create</strong>. Open the portfolio if the app leaves you on the portfolio list.</li>
+<li>Select <strong>Add Transaction</strong>. Set <strong>Asset Type</strong> to <strong>Stock</strong>. In <strong>Asset</strong>, search for <code>INFY</code> and select <strong>Infosys</strong> with ticker <strong>INFY</strong>. Set <strong>Transaction Type</strong> to <strong>Buy</strong>.</li>
+<li>Set <strong>Quantity</strong> to <strong>10</strong>, <strong>Price per Unit</strong> to <strong>₹1,000</strong>, <strong>Date</strong> to <strong>5 November 2025</strong>, and <strong>Fees (optional)</strong> to <strong>0</strong>. Enter <code>1000</code> in the price field, then select <strong>Save Transaction</strong>.</li>
+<li>Open <strong>Transactions</strong> and choose <strong>Demo Investing</strong> in the <strong>Portfolio</strong> filter. Look for one <strong>Buy</strong> row dated <strong>5 November 2025</strong>, with ticker <strong>INFY</strong>, quantity <strong>10</strong>, price <strong>₹1,000</strong>, and <strong>Total Value (INR)</strong> of <strong>₹10,000</strong>. If the row is missing, check the portfolio and clear any asset, type, or date filters.</li>
+<li>Reopen <strong>Demo Investing</strong> and check that <strong>Holdings</strong> shows 10 INFY shares. Open <a href="#dashboard">Dashboard</a> for the combined view across portfolios. The current value can differ from the ₹10,000 purchase total because it uses the available market price.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/18-add-transaction.jpg" alt="Light mode Add Transaction form showing the Stock and Buy fields used in the worked example">
+  <div class="screenshot-caption">Light mode Add Transaction form showing the Stock and Buy fields used in the worked example</div>
+</div>
+<h3 id="try-a-statement-import">Try a statement import</h3>
+<ol>
+<li>Create a separate empty portfolio, such as <strong>Demo Import</strong>, and download the <a href="assets/Handbook_Demo_Equity_Tradebook.csv">synthetic sample CSV</a>.</li>
+<li>Open <strong>Import</strong>. Under <strong>Select Portfolio</strong>, choose <strong>Demo Import</strong>. Set <strong>Statement Type</strong> to <strong>Zerodha Tradebook (CSV)</strong>.</li>
+<li>Select <strong>Upload a file</strong>, choose the CSV, then select <strong>Upload and Preview</strong>. An empty portfolio should show <strong>New Transactions (3)</strong>.</li>
+<li>Review the ticker, date, quantity, and price on each row. Read <a href="#import-duplicates">Reviewing potential duplicates</a> before selecting <strong>Commit 3 Transactions</strong>. Then open <strong>Transactions</strong>, select the same portfolio, and verify the three saved rows. For your own statement, see <a href="#import">Import Transactions</a>.</li>
+</ol>
+<h3 id="before-you-start">Before you start</h3>
+<p>The steps above follow the Server Mode web interface. Choose the setup that matches your installation.</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Mode</th><th>Use Case</th><th>Storage</th><th>Account Management</th></tr></thead>
+<thead><tr><th>Setup</th><th>What to expect</th></tr></thead>
 <tbody>
-<tr><td><strong>Desktop</strong></td><td>Personal single-user tracking</td><td>Local encrypted SQLite</td><td>Single local user (User Management hidden)</td></tr>
-<tr><td><strong>Server</strong></td><td>Self-hosted multi-user access</td><td>PostgreSQL + Redis</td><td>Full Admin &amp; User Management</td></tr>
+<tr><td>Server Mode</td><td>Sign in to your hosted instance. A fresh installation may show a first-user administrator setup screen.</td></tr>
+<tr><td>Desktop Mode</td><td>Use the local single-user app. Server user-management controls may be hidden.</td></tr>
+<tr><td>Android</td><td>Follow the same workflows where available. Menu placement and feature availability can differ from the server web interface.</td></tr>
 </tbody>
 </table>
 </div>
-<ol>
-<li>Open Portfolios → Create New Portfolio. Name it, for example, Demo Investing. Select Create, then open the portfolio.</li>
-<li>Select Add Transaction to record a trade or deposit. For a statement, open Import, select the portfolio and statement type, preview the rows, and commit the selected transactions.</li>
-<li>Open Transactions, select the portfolio, and reconcile the date, quantity, price, and total before adding more data.</li>
-<li>Open Dashboard for the combined view. If routed to Risk Profile, finish the onboarding questionnaire, then return to Dashboard.</li>
-<li>Open Profile &amp; Settings → Data &amp; System → Download Backup to export a copy of your data.</li>
-</ol>
-<p>Open Markets &amp; Research to find Research &amp; News and Watchlists. Open Tax &amp; Income to find Income &amp; Tax Hub and Capital Gains. Administration appears for authorized accounts. The top bar offers Light, Auto (system theme), and Dark. Select Automated Activity Receipts to review any automated events posted to your account and inspect the related transaction before recording that same event manually. Use Help for this section, where shown, to open the relevant handbook topic. Select Logout when done.</p>
-<div class="callout callout-info">Troubleshooting. If a page opens at sign-in, sign in and reopen the page. If Administration is missing, check the account role. If there is no receipt, confirm the job ran and the holding qualifies for it.</div>
+<h3 id="find-your-way-around">Find your way around</h3>
+<ul>
+<li>Open <strong>Markets &amp; Research</strong> for <a href="#market-research">Research &amp; News</a> and <a href="#watchlists">Watchlists</a>.</li>
+<li>Open <strong>Tax &amp; Income</strong> for <a href="#tax-readiness">Income &amp; Tax Hub</a> and <a href="#capital-gains">Capital Gains</a>. <a href="#admin">Administration</a> appears for authorized accounts.</li>
+<li>Choose <strong>Light</strong>, <strong>Auto</strong> (system theme), or <strong>Dark</strong> in the app header. Select <strong>Help for this section</strong> where shown to open the matching <a href="#getting-help">help topic</a>.</li>
+<li>Open <strong>Automated Activity Receipts</strong> to check whether the app already recorded an event before entering it yourself.</li>
+<li>Use <strong>Profile &amp; Settings → Data &amp; System → Download Backup</strong> to <a href="#backup-restore">export a copy of your data</a>. Select <strong>Logout</strong> when you finish on a shared device.</li>
+</ul>
 </section>
 <section class="section">
 <h2 id="dashboard">02. Dashboard</h2>
@@ -201,6 +223,13 @@
 <li>Review selected rows and the count on Commit. Duplicates are typically left unselected. Re-importing the same file should not add those rows by default. An explicit override can create an extra record. Verify why a flagged row should be included before selecting it.</li>
 <li>Commit, open Transactions, choose the same portfolio and date range, and match the persisted rows. For FD imports also inspect Deposits. If a response is interrupted, check history before repeating the commit.</li>
 </ol>
+<h3 id="import-duplicates">Reviewing potential duplicates</h3>
+<p>Compare flagged rows with <strong>Transaction History</strong> for the selected portfolio. Check the ticker, date, transaction type, quantity, and unit price. Leave matching rows unselected. If all rows are duplicates, <strong>Commit 0 Transactions</strong> is disabled by default. Select a flagged row only after verifying that it represents a separate transaction.</p>
+<p>Try <a href="assets/Handbook_Demo_Equity_Tradebook.csv">Handbook_Demo_Equity_Tradebook.csv</a> as <strong>Zerodha Tradebook (CSV)</strong>. An empty demo portfolio shows three new rows. After committing, look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with zero fees. Previewing the same file again in that portfolio should show <strong>Potential Duplicates (3)</strong> and a disabled <strong>Commit 0 Transactions</strong> button.</p>
+<div class="screenshot">
+  <img src="assets/07-duplicate-preview.jpg" alt="Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit">
+  <div class="screenshot-caption">Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit</div>
+</div>
 <h3 id="statement-type-reference">Statement Type reference</h3>
 <div class="table-wrap">
 <table>
@@ -231,11 +260,6 @@
 <li>Current Holdings Snapshot uses a snapshot date and current positions. The broker snapshot does not supply original buy dates. Check Import Date for All Holdings. Use Trade Book History when actual trade dates in the available history are needed.</li>
 <li>Review the returned data and verify the saved rows before repeating. For Zerodha trades, choose the corresponding file upload option. Profile &amp; Settings describes the separate Zerodha quote connection.</li>
 </ol>
-<div class="callout callout-tip">Example. Use <a href="assets/Handbook_Demo_Equity_Tradebook.csv">Handbook_Demo_Equity_Tradebook.csv</a> as Zerodha Tradebook (CSV). The preview should show three rows in a new demo portfolio. Commit, then look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with fees zero. Previewing the same file against matching transactions showed <strong>Potential Duplicates (3)</strong> and disabled <strong>Commit 0 Transactions</strong>.</div>
-<div class="screenshot">
-  <img src="assets/07-duplicate-preview.jpg" alt="Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit">
-  <div class="screenshot-caption">Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit</div>
-</div>
 <div class="callout callout-info">Troubleshooting. For zero rows, check the selected format, report subtype, date range, and password. An alternate portfolio spreadsheet can have the right extension and an unsupported layout. For missing sell lots, import the opening holdings or earlier buys first. If a fund label is ambiguous, match the plan, option, and identifier before committing. For an expired broker session, re-authenticate in Broker Integrations and review the portfolio before retrying.</div>
 </section>
 <section class="section">
