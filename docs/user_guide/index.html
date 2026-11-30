@@ -56,11 +56,12 @@
 </div>
 <h3 id="try-a-statement-import">Try a statement import</h3>
 <ol>
-<li>Create a separate empty portfolio, such as <strong>Demo Import</strong>, and download the <a href="assets/Handbook_Demo_Equity_Tradebook.csv">synthetic sample CSV</a>.</li>
-<li>Open <strong>Import</strong>. Under <strong>Select Portfolio</strong>, choose <strong>Demo Import</strong>. Set <strong>Statement Type</strong> to <strong>Zerodha Tradebook (CSV)</strong>.</li>
+<li>Create a separate empty portfolio, such as <strong>Demo Import</strong>, and download the <a href="assets/Handbook_Demo_Generic_Import.csv">Generic CSV sample</a>.</li>
+<li>Open <strong>Import</strong>. Under <strong>Select Portfolio</strong>, choose <strong>Demo Import</strong>. Set <strong>Statement Type</strong> to <strong>Generic CSV</strong>.</li>
 <li>Select <strong>Upload a file</strong>, choose the CSV, then select <strong>Upload and Preview</strong>. An empty portfolio should show <strong>New Transactions (3)</strong>.</li>
-<li>Review the ticker, date, quantity, and price on each row. Read <a href="#import-duplicates">Reviewing potential duplicates</a> before selecting <strong>Commit 3 Transactions</strong>. Then open <strong>Transactions</strong>, select the same portfolio, and verify the three saved rows. For your own statement, see <a href="#import">Import Transactions</a>.</li>
+<li>Review the ticker, date, quantity, and price on each row. Read <a href="#import-duplicates">Reviewing potential duplicates</a> before selecting <strong>Commit 3 Transactions</strong>. Then open <strong>Transactions</strong>, select the same portfolio, and verify the three saved rows.</li>
 </ol>
+<p>For actual Zerodha or ICICI Direct trades, download the tradebook from your own broker account and choose the matching <strong>Statement Type</strong>. See <a href="#import">Import Transactions</a> for the supported exports.</p>
 <h3 id="before-you-start">Before you start</h3>
 <p>The steps above follow the Server Mode web interface. Choose the setup that matches your installation.</p>
 <div class="table-wrap">
@@ -211,8 +212,8 @@
 <span id="importing-transactions"></span>
 <h2 id="import">07. Import Transactions</h2>
 <div class="screenshot">
-  <img src="assets/02-import-preview.jpg" alt="Initial Import Preview with three new demo trades in the empty Handbook Import Preview Demo portfolio">
-  <div class="screenshot-caption">Initial Import Preview with three new demo trades in the empty Handbook Import Preview Demo portfolio</div>
+  <img src="assets/02-import-preview.jpg" alt="Generic CSV Import Preview with three new trades in the empty Handbook Import Preview Demo portfolio">
+  <div class="screenshot-caption">Generic CSV Import Preview with three new trades in the empty Handbook Import Preview Demo portfolio</div>
 </div>
 <ol>
 <li>Open Import. Under Select Portfolio, choose the target account portfolio.</li>
@@ -225,19 +226,19 @@
 </ol>
 <h3 id="import-duplicates">Reviewing potential duplicates</h3>
 <p>Compare flagged rows with <strong>Transaction History</strong> for the selected portfolio. Check the ticker, date, transaction type, quantity, and unit price. Leave matching rows unselected. If all rows are duplicates, <strong>Commit 0 Transactions</strong> is disabled by default. Select a flagged row only after verifying that it represents a separate transaction.</p>
-<p>Try <a href="assets/Handbook_Demo_Equity_Tradebook.csv">Handbook_Demo_Equity_Tradebook.csv</a> as <strong>Zerodha Tradebook (CSV)</strong>. An empty demo portfolio shows three new rows. After committing, look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with zero fees. Previewing the same file again in that portfolio should show <strong>Potential Duplicates (3)</strong> and a disabled <strong>Commit 0 Transactions</strong> button.</p>
+<p>Try <a href="assets/Handbook_Demo_Generic_Import.csv">Handbook_Demo_Generic_Import.csv</a> as <strong>Generic CSV</strong>. An empty demo portfolio shows three new rows. After committing, look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with zero fees. Previewing the same file again in that portfolio should show <strong>Potential Duplicates (3)</strong> and a disabled <strong>Commit 0 Transactions</strong> button.</p>
 <div class="screenshot">
-  <img src="assets/07-duplicate-preview.jpg" alt="Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit">
-  <div class="screenshot-caption">Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit</div>
+  <img src="assets/07-duplicate-preview.jpg" alt="Generic CSV preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit">
+  <div class="screenshot-caption">Generic CSV preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit</div>
 </div>
 <h3 id="statement-type-reference">Statement Type reference</h3>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Statement Type</th><th>Asset Class &amp; Notes</th></tr></thead>
 <tbody>
-<tr><td><strong>Generic CSV</strong></td><td>Use the app&#x27;s expected column layout and date format</td></tr>
-<tr><td><strong>Zerodha Tradebook (CSV)</strong></td><td>Equity tradebook export</td></tr>
-<tr><td><strong>ICICI Direct Tradebook (CSV)</strong></td><td>Equity transaction or tradebook export</td></tr>
+<tr><td><strong>Generic CSV</strong></td><td>Use the <a href="assets/Handbook_Demo_Generic_Import.csv">sample header</a> and enter dates as <code>YYYY-MM-DD</code></td></tr>
+<tr><td><strong>Zerodha Tradebook (CSV)</strong></td><td>Download the equity tradebook CSV from your Zerodha account and upload it in its original format</td></tr>
+<tr><td><strong>ICICI Direct Tradebook (CSV)</strong></td><td>Download the tradebook CSV from your ICICI Direct account and upload it in its original format</td></tr>
 <tr><td><strong>ICICI Direct Portfolio Equity (CSV/XLS)</strong></td><td>Supported equity portfolio export layout (file extension alone is insufficient)</td></tr>
 <tr><td><strong>MFCentral CAS (XLSX) - Mutual Funds</strong></td><td>Consolidated mutual fund statement workbook</td></tr>
 <tr><td><strong>CAMS Statement (XLSX) - Mutual Funds</strong></td><td>CAMS mutual fund transaction workbook</td></tr>

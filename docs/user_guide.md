@@ -67,17 +67,20 @@ portfolio.
 ### Try a statement import
 
 1. Create a separate empty portfolio, such as **Demo Import**, and
-   download the [synthetic sample CSV](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv).
+   download the [Generic CSV sample](user_guide/assets/Handbook_Demo_Generic_Import.csv).
 2. Open **Import**. Under **Select Portfolio**, choose **Demo Import**.
-   Set **Statement Type** to **Zerodha Tradebook (CSV)**.
+   Set **Statement Type** to **Generic CSV**.
 3. Select **Upload a file**, choose the CSV, then select
    **Upload and Preview**. An empty portfolio should show
    **New Transactions (3)**.
 4. Review the ticker, date, quantity, and price on each row. Read
    [Reviewing potential duplicates](#import-duplicates) before selecting
    **Commit 3 Transactions**. Then open **Transactions**, select the
-   same portfolio, and verify the three saved rows. For your own
-   statement, see [Import Transactions](#import).
+   same portfolio, and verify the three saved rows.
+
+For actual Zerodha or ICICI Direct trades, download the tradebook
+from your own broker account and choose the matching **Statement Type**.
+See [Import Transactions](#import) for the supported exports.
 
 ### Before you start
 
@@ -400,7 +403,7 @@ amount was entered into the wrong field.
 
 ## 07. Import Transactions
 
-![Initial Import Preview with three new demo trades in the empty Handbook Import Preview Demo portfolio](user_guide/assets/02-import-preview.jpg)
+![Generic CSV Import Preview with three new trades in the empty Handbook Import Preview Demo portfolio](user_guide/assets/02-import-preview.jpg)
 
 1. Open Import. Under Select Portfolio, choose the target account portfolio.
 2. Choose Statement Type using the exact report name below. Select Upload
@@ -433,22 +436,22 @@ price. Leave matching rows unselected. If all rows are duplicates,
 **Commit 0 Transactions** is disabled by default. Select a flagged row
 only after verifying that it represents a separate transaction.
 
-Try [Handbook_Demo_Equity_Tradebook.csv](user_guide/assets/Handbook_Demo_Equity_Tradebook.csv)
-as **Zerodha Tradebook (CSV)**. An empty demo portfolio shows three new
+Try [Handbook_Demo_Generic_Import.csv](user_guide/assets/Handbook_Demo_Generic_Import.csv)
+as **Generic CSV**. An empty demo portfolio shows three new
 rows. After committing, look for two buys (₹10,000 and ₹11,250) and
 one sale (₹3,450), with zero fees. Previewing the same file again in
 that portfolio should show **Potential Duplicates (3)** and a disabled
 **Commit 0 Transactions** button.
 
-![Re-upload preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit](user_guide/assets/07-duplicate-preview.jpg)
+![Generic CSV preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit](user_guide/assets/07-duplicate-preview.jpg)
 
 ### Statement Type reference
 
 | Statement Type | Asset Class & Notes |
 | --- | --- |
-| **Generic CSV** | Use the app's expected column layout and date format |
-| **Zerodha Tradebook (CSV)** | Equity tradebook export |
-| **ICICI Direct Tradebook (CSV)** | Equity transaction or tradebook export |
+| **Generic CSV** | Use the [sample header](user_guide/assets/Handbook_Demo_Generic_Import.csv) and enter dates as `YYYY-MM-DD` |
+| **Zerodha Tradebook (CSV)** | Download the equity tradebook CSV from your Zerodha account and upload it in its original format |
+| **ICICI Direct Tradebook (CSV)** | Download the tradebook CSV from your ICICI Direct account and upload it in its original format |
 | **ICICI Direct Portfolio Equity (CSV/XLS)** | Supported equity portfolio export layout (file extension alone is insufficient) |
 | **MFCentral CAS (XLSX) - Mutual Funds** | Consolidated mutual fund statement workbook |
 | **CAMS Statement (XLSX) - Mutual Funds** | CAMS mutual fund transaction workbook |
