@@ -437,3 +437,39 @@ def test_get_portfolio_history_with_snapshots(
     )
     assert today_entry is not None
     assert Decimal(today_entry["value"]).quantize(Decimal("0.01")) == Decimal("100.00")
+
+
+def test_get_dashboard_history_empty_user_does_not_leak_other_users_fds(
+    client: TestClient, db: Session, get_auth_headers
+):
+    """
+    A newly created user with zero portfolios must receive an empty history list,
+    never leaking another user's Fixed Deposits, Recurring Deposits, or PPF assets.
+    """
+    from app.models.fixed_deposit import FixedDeposit
+
+    owner, _ = create_random_user(db, is_admin=True)
+    owner_portfolio = create_test_portfolio(db, user_id=owner.id, name="Owner Portfolio")
+    fd = FixedDeposit(
+        user_id=owner.id,
+        portfolio_id=owner_portfolio.id,
+        name="Owner FD",
+        principal_amount=Decimal("100000.00"),
+        interest_rate=Decimal("7.5"),
+        start_date=date.today() - timedelta(days=60),
+        maturity_date=date.today() + timedelta(days=300),
+        compounding_frequency="QUARTERLY",
+        interest_payout="CUMULATIVE",
+    )
+    db.add(fd)
+    db.commit()
+
+    new_admin, new_admin_pw = create_random_user(db, is_admin=True)
+    new_admin_headers = get_auth_headers(new_admin.email, new_admin_pw)
+
+    response = client.get(
+        f"{settings.API_V1_STR}/dashboard/history?range=30d",
+        headers=new_admin_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["history"] == []

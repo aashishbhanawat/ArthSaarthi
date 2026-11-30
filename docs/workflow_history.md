@@ -1,3 +1,13 @@
+## 2026-11-30: Fix Admin User Deletion FK Blocker & Dashboard History Cross-User Leak
+
+**Task:** Fixed two admin/multi-user isolation bugs:
+1. **Admin Account Deletion (`backend/app/api/v1/endpoints/users.py`):** Before deleting a user in `DELETE /api/v1/users/{user_id}`, nullified `AuditLog.user_id` and deleted dependent rows lacking SQLAlchemy `delete-orphan` cascades on `User` (`UserRiskProfile`, `CapitalLossLedger`, `CorporateActionEvent`, `IncomeEntry`, `GoalLink`), and guarded `request.client` so one admin can delete another admin without FK constraint errors.
+2. **Dashboard History Cross-User Data Leak (`backend/app/crud/crud_dashboard.py`):** Fixed `_get_portfolio_history` so users with zero portfolios (`portfolio_ids == []`) return empty FD/RD/PPF lists instead of running unfiltered `.all()` queries across all users' FDs, RDs, and PPF holdings; also scoped `fd_query`, `rd_query`, `ppf_asset_query`, and `ppf_tx_query` unconditionally by `user.id`.
+
+**Verification:** `ruff check .` (`All checks passed!`) and `pytest app/tests/api/v1/test_users_admin.py app/tests/api/v1/test_dashboard.py` passing.
+
+---
+
 ## 2026-11-29: Update User Guide & Web Handbook with v1.5.0 Handbook and 21 Fresh Screenshots
 
 **Task:** Updated [docs/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide.md), [frontend/public/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide.md), [docs/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide/index.html), and [frontend/public/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide/index.html) from `ArthSaarthi User Handbook.md`:

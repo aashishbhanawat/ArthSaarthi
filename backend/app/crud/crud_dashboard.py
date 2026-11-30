@@ -156,17 +156,24 @@ def _get_portfolio_history(
     from app.models.historical_interest_rate import HistoricalInterestRate
     from app.models.recurring_deposit import RecurringDeposit
 
-    fd_query = db.query(FixedDeposit)
-    rd_query = db.query(RecurringDeposit)
+    fd_query = db.query(FixedDeposit).filter(FixedDeposit.user_id == user.id)
+    rd_query = db.query(RecurringDeposit).filter(RecurringDeposit.user_id == user.id)
     # Finding PPF assets to use with process_ppf_holding later if needed
-    ppf_asset_query = db.query(Asset).filter(Asset.asset_type.in_(["PPF"]))
+    ppf_asset_query = (
+        db.query(Asset)
+        .join(models.Transaction)
+        .filter(Asset.asset_type.in_(["PPF"]), models.Transaction.user_id == user.id)
+    )
 
     if portfolio_id:
         fd_query = fd_query.filter(FixedDeposit.portfolio_id == portfolio_id)
         rd_query = rd_query.filter(RecurringDeposit.portfolio_id == portfolio_id)
-        ppf_asset_query = ppf_asset_query.join(models.Transaction).filter(
+        ppf_asset_query = ppf_asset_query.filter(
             models.Transaction.portfolio_id == portfolio_id
         )
+        all_fds = fd_query.all()
+        all_rds = rd_query.all()
+        ppf_assets = ppf_asset_query.distinct().all()
     else:
         # If 'all' portfolios, we still need to filter by user_id
         portfolios = (
@@ -176,13 +183,13 @@ def _get_portfolio_history(
         if portfolio_ids:
             fd_query = fd_query.filter(FixedDeposit.portfolio_id.in_(portfolio_ids))
             rd_query = rd_query.filter(RecurringDeposit.portfolio_id.in_(portfolio_ids))
-            ppf_asset_query = ppf_asset_query.join(models.Transaction).filter(
-                models.Transaction.user_id == user.id
-            )
-
-    all_fds = fd_query.all()
-    all_rds = rd_query.all()
-    ppf_assets = ppf_asset_query.distinct().all()
+            all_fds = fd_query.all()
+            all_rds = rd_query.all()
+            ppf_assets = ppf_asset_query.distinct().all()
+        else:
+            all_fds = []
+            all_rds = []
+            ppf_assets = []
 
     from dateutil.relativedelta import relativedelta
 
@@ -204,6 +211,7 @@ def _get_portfolio_history(
     if ppf_assets:
         ppf_asset_ids = [a.id for a in ppf_assets]
         ppf_tx_query = db.query(models.Transaction).filter(
+            models.Transaction.user_id == user.id,
             models.Transaction.asset_id.in_(ppf_asset_ids),
             models.Transaction.transaction_date <= end_date,
         )

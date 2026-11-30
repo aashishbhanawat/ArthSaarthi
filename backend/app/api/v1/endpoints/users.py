@@ -134,6 +134,29 @@ def delete_user(
             detail="Cannot delete yourself.",
         )
 
+    from app.models.audit_log import AuditLog
+    from app.models.capital_loss_ledger import CapitalLossLedger
+    from app.models.corporate_action_event import CorporateActionEvent
+    from app.models.goal import GoalLink
+    from app.models.income import IncomeEntry
+    from app.models.risk import UserRiskProfile
+
+    # Preserve audit history without blocking user deletion on FK constraints
+    db.query(AuditLog).filter(AuditLog.user_id == user_id).update(
+        {"user_id": None}, synchronize_session=False
+    )
+    # Remove dependent rows lacking SQLAlchemy delete-orphan cascades on User
+    for model_cls in (
+        UserRiskProfile,
+        CapitalLossLedger,
+        CorporateActionEvent,
+        IncomeEntry,
+        GoalLink,
+    ):
+        db.query(model_cls).filter(model_cls.user_id == user_id).delete(
+            synchronize_session=False
+        )
+
     deleted_user = crud.user.remove(db, id=user_id)
     db.commit()
 
@@ -141,7 +164,7 @@ def delete_user(
         db,
         user_id=current_user.id,
         event_type="USER_DELETED",
-        ip_address=request.client.host,
+        ip_address=request.client.host if request.client else None,
         details={
             "deleted_user_id": str(deleted_user.id),
             "deleted_user_email": deleted_user.email,
