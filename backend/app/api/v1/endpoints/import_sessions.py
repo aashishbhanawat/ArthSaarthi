@@ -214,7 +214,7 @@ async def create_import_session(
     except Exception as e:
         log.error(f"Error parsing file {temp_file_path}: {e}", exc_info=True)
         err_msg = (
-            f"Could not parse '{source}' file ({type(e).__name__}). "
+            f"Could not parse '{source_type}' file ({type(e).__name__}). "
             "Please verify the file format and required columns."
         )
         crud.import_session.update(
