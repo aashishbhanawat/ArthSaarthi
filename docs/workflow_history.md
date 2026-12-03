@@ -1,3 +1,13 @@
+## 2026-12-03: Add `apscheduler` to Android Chaquopy Pip & Guard Scheduler Import
+
+**Task:** Fixed `ModuleNotFoundError: No module named 'apscheduler'` caught via `adb logcat` on Android 1.5.0:
+1. **`frontend/android/app/build.gradle.kts`:** Added `install("apscheduler==3.10.4")` to the Chaquopy `pip` block.
+2. **`backend/app/core/scheduler.py`:** Added a defensive `ImportError` fallback so `app.main` never crashes on import if `apscheduler` is absent in minimal embedded builds.
+
+**Verification:** `ruff check .` and `pytest app/tests/api/v1/test_scheduler.py` (or `test_news.py`).
+
+---
+
 ## 2026-12-03: Fix Android 1.5.0 Startup Crash (`PermissionError: 'data/models'`)
 
 **Task:** Fixed `PermissionError: [Errno 13] Permission denied: 'data/models'` caught via `adb logcat` on Android 1.5.0:
