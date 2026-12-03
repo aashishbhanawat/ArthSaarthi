@@ -1,3 +1,9 @@
+## 2026-12-03: Fix Faster-Whisper Badge Engine Label & Storage Path in AIModelManagementCard
+
+**Task:** Fixed `AIModelManagementCard.tsx`, `mlApi.ts`, and `backend/app/api/v1/endpoints/ml.py` so `whisper_tiny_en` displays its actual engine (`Active (CTranslate2 INT8)`) and actual storage path (`data/models/whisper/models--Systran--faster-whisper-tiny.en`) instead of hardcoded `ONNX Inference` and `data/models/whisper_tiny_en.onnx`.
+
+---
+
 ## 2026-12-03: Fix Desktop PyInstaller Faster-Whisper VAD Asset & Freeze Support
 
 **Task:** Fixed `ONNXRuntimeError: Load model .../faster_whisper/assets/silero_vad_v6.onnx failed` and `No such option '-B'` in the macOS/Desktop PyInstaller bundle:

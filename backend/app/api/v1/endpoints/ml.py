@@ -29,6 +29,8 @@ class EdgeModelResponse(BaseModel):
     name: str
     description: str
     size_mb: float
+    filename: str | None = None
+    engine_type: str | None = None
     status: str
     progress_percentage: int
     downloaded_bytes: int
