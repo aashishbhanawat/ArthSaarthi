@@ -6,7 +6,7 @@
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Fixed admin-to-admin deletion FK blockers (`users.py` cleanup for `AuditLog`, `UserRiskProfile`, `CapitalLossLedger`, `CorporateActionEvent`, `IncomeEntry`, `GoalLink`) and the `_get_portfolio_history` cross-user FD/RD/PPF leak for users with zero portfolios (`crud_dashboard.py`), alongside v1.5.0 User Guide updates and all QA/a11y/theme/news fixes.
+**Latest Achievement:** Fixed Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` (`build-backend.spec` + `whisper_engine.py` fallback) and `multiprocessing.freeze_support()` (`run_cli.py`), alongside admin-to-admin deletion FK blockers (`users.py`), `_get_portfolio_history` empty-user isolation (`crud_dashboard.py`), v1.5.0 User Guide updates, and all QA/a11y/theme/news fixes.
 
 ## 2. Test Suite Status
 

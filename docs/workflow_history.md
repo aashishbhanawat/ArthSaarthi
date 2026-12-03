@@ -1,3 +1,14 @@
+## 2026-12-03: Fix Desktop PyInstaller Faster-Whisper VAD Asset & Freeze Support
+
+**Task:** Fixed `ONNXRuntimeError: Load model .../faster_whisper/assets/silero_vad_v6.onnx failed` and `No such option '-B'` in the macOS/Desktop PyInstaller bundle:
+1. **`backend/build-backend.spec`:** Added `collect_data_files('faster_whisper')` so `silero_vad_v6.onnx` is bundled into `_internal/faster_whisper/assets/`.
+2. **`backend/app/ml/whisper_engine.py`:** Guarded `vad_filter=True` by checking that `silero_vad_v6.onnx` exists, gracefully falling back to `vad_filter=False` with a warning if missing.
+3. **`backend/run_cli.py`:** Added `multiprocessing.freeze_support()` under `if __name__ == "__main__":` so frozen child-process spawns do not pass `-B` to Typer.
+
+**Verification:** `ruff check .` and `pytest app/tests/ml/test_whisper_engine.py app/tests/api/v1/test_news.py`.
+
+---
+
 ## 2026-11-30: Fix Admin User Deletion FK Blocker & Dashboard History Cross-User Leak
 
 **Task:** Fixed two admin/multi-user isolation bugs:

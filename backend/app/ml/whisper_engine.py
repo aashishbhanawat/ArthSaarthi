@@ -218,13 +218,27 @@ class WhisperEngine:
             return ""
 
         model = self._get_model()
-        logger.info("Starting faster-whisper transcription on %s (%0.1f MB)", path_str, file_size / (1024 * 1024))
+        use_vad = True
+        try:
+            import faster_whisper
+
+            vad_path = Path(faster_whisper.__file__).parent / "assets" / "silero_vad_v6.onnx"
+            if not vad_path.exists():
+                logger.warning(
+                    "Silero VAD asset missing at %s; disabling vad_filter for this run.",
+                    vad_path,
+                )
+                use_vad = False
+        except Exception:
+            pass
+
+        logger.info("Starting faster-whisper transcription on %s (%0.1f MB, vad_filter=%s)", path_str, file_size / (1024 * 1024), use_vad)
         segments, info = model.transcribe(
             path_str,
             beam_size=1,
             language="en",
             condition_on_previous_text=False,
-            vad_filter=True,
+            vad_filter=use_vad,
             initial_prompt=FINANCIAL_WHISPER_PROMPT,
         )
 
