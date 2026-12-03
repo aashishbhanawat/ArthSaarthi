@@ -1,3 +1,13 @@
+## 2026-12-03: Fix Android 1.5.0 Startup Crash (`PermissionError: 'data/models'`)
+
+**Task:** Fixed `PermissionError: [Errno 13] Permission denied: 'data/models'` caught via `adb logcat` on Android 1.5.0:
+1. **`frontend/android/app/src/main/python/run_server.py`:** Set `os.environ["ARTHSAARTHI_DATA_DIR"] = db_dir` before importing `app.main`.
+2. **`backend/app/ml/model_manager.py`:** Used `_get_app_dir() / "models"` when `DEPLOYMENT_MODE` is `"desktop"` or `"android"` and added a `tempfile.gettempdir()` fallback if `mkdir` hits `OSError` / `PermissionError` in read-only working directories.
+
+**Verification:** `ruff check .` and `pytest app/tests/ml/ app/tests/api/v1/test_ml.py` (if present) / `test_news.py`.
+
+---
+
 ## 2026-12-03: Fix Faster-Whisper Badge Engine Label & Storage Path in AIModelManagementCard
 
 **Task:** Fixed `AIModelManagementCard.tsx`, `mlApi.ts`, and `backend/app/api/v1/endpoints/ml.py` so `whisper_tiny_en` displays its actual engine (`Active (CTranslate2 INT8)`) and actual storage path (`data/models/whisper/models--Systran--faster-whisper-tiny.en`) instead of hardcoded `ONNX Inference` and `data/models/whisper_tiny_en.onnx`.

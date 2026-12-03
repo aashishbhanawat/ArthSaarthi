@@ -68,10 +68,20 @@ class ModelManager:
             app_data = os.environ.get("ARTHSAARTHI_DATA_DIR")
             if app_data:
                 self.models_dir = Path(app_data) / "models"
+            elif os.environ.get("DEPLOYMENT_MODE") in ("desktop", "android"):
+                from app.core.config import _get_app_dir
+
+                self.models_dir = _get_app_dir() / "models"
             else:
                 self.models_dir = Path("data/models")
 
-        self.models_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self.models_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            import tempfile
+
+            self.models_dir = Path(tempfile.gettempdir()) / "arthsaarthi" / "models"
+            self.models_dir.mkdir(parents=True, exist_ok=True)
         self._active_downloads: Dict[str, EdgeModelInfo] = {}
         self._lock = threading.Lock()
 

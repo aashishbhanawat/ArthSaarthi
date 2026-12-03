@@ -95,6 +95,7 @@ def start(port: int, data_dir: str):
     # Set up data paths
     db_dir = os.path.join(data_dir, ".arthsaarthi")
     os.makedirs(db_dir, exist_ok=True)
+    os.environ["ARTHSAARTHI_DATA_DIR"] = db_dir
 
     # Also create the log directory that main.py expects
     log_dir = os.path.join(db_dir, "logs")
