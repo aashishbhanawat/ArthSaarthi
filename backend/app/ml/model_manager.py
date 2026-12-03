@@ -8,6 +8,8 @@ from typing import Dict, List, Optional
 
 import requests
 
+from app.core.config import settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -170,13 +172,26 @@ class ModelManager:
 
     def list_models(self) -> List[EdgeModelInfo]:
         """Lists all registered models in the catalog and their download status."""
-        return [self.get_model_status(mid) for mid in self.CATALOG]
+        is_android = settings.DEPLOYMENT_MODE == "android"
+        return [
+            self.get_model_status(mid)
+            for mid, meta in self.CATALOG.items()
+            if not (is_android and meta.get("engine_type") == "faster_whisper")
+        ]
 
     def start_download(self, model_id: str) -> EdgeModelInfo:
         """Starts asynchronous download of a model in the background."""
         meta = self.CATALOG.get(model_id)
         if not meta:
             raise ValueError(f"Unknown model ID: {model_id}")
+
+        if (
+            settings.DEPLOYMENT_MODE == "android"
+            and meta.get("engine_type") == "faster_whisper"
+        ):
+            raise NotImplementedError(
+                "On-device Whisper audio transcription is not supported on Android."
+            )
 
         with self._lock:
             if model_id in self._active_downloads:

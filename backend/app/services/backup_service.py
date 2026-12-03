@@ -44,6 +44,23 @@ def _parse_date(d: Any) -> date | None:
     return None
 
 
+def _parse_datetime(d: Any) -> datetime | None:
+    if not d:
+        return None
+    if isinstance(d, datetime):
+        return d
+    if isinstance(d, date):
+        return datetime.combine(d, datetime.min.time())
+    if isinstance(d, str):
+        try:
+            return datetime.fromisoformat(d.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = _parse_date(d)
+            if parsed is not None:
+                return datetime.combine(parsed, datetime.min.time())
+    return None
+
+
 def create_backup(db: Session, user_id: uuid.UUID) -> Dict[str, Any]:
     user = crud.user.get(db, id=user_id)
     if not user:
@@ -488,7 +505,7 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
                     transaction_type=t_type,
                     quantity=Decimal(tx_data["quantity"]),
                     price_per_unit=Decimal(tx_data["price_per_unit"]),
-                    transaction_date=_parse_date(tx_data["transaction_date"]),
+                    transaction_date=_parse_datetime(tx_data["transaction_date"]),
                     fees=Decimal(tx_data.get("fees", 0)),
                     details=tx_data.get("details"),
                 )

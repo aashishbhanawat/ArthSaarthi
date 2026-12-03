@@ -326,3 +326,21 @@ def test_backup_restore_robust_sorting(db: Session):
     sell_tx = next(t for t in restored_txs if t.transaction_type == "SELL")
     assert buy_tx.quantity == 10
     assert sell_tx.quantity == 5
+
+
+def test_parse_datetime_returns_datetime_not_date():
+    from app.services.backup_service import _parse_datetime
+
+    for raw in [
+        "2023-01-15",
+        "2023-01-15T12:30:00Z",
+        date(2023, 1, 15),
+        datetime(2023, 1, 15, 12, 30),
+    ]:
+        parsed = _parse_datetime(raw)
+        assert isinstance(parsed, datetime)
+        assert parsed.year == 2023
+        assert parsed.month == 1
+        assert parsed.day == 15
+
+    assert _parse_datetime(None) is None

@@ -305,3 +305,30 @@ def test_ml_api_authorization(client):
     finally:
         app.dependency_overrides.pop(get_current_active_user, None)
 
+
+def test_whisper_disabled_on_android(client, tmp_path):
+    from app.api.v1.endpoints.ml import get_current_active_user
+    from app.core.config import settings
+    from app.main import app
+    from app.models.user import User
+
+    user = User(
+        id=uuid.uuid4(),
+        email="android_user@example.com",
+        is_admin=False,
+        is_active=True,
+    )
+    app.dependency_overrides[get_current_active_user] = lambda: user
+    try:
+        with patch.object(settings, "DEPLOYMENT_MODE", "android"):
+            mgr = ModelManager(models_dir=tmp_path)
+            model_ids = [m.id for m in mgr.list_models()]
+            assert "finbert_int8" in model_ids
+            assert "whisper_tiny_en" not in model_ids
+
+            res = client.post("/api/v1/ml/models/whisper_tiny_en/download")
+            assert res.status_code == 400
+            assert "not supported on Android" in res.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_current_active_user, None)
+

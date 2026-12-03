@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-03
 
 ## 1. Current Project Status
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Fixed Android 1.5.0 startup `ModuleNotFoundError: No module named 'apscheduler'` (`build.gradle.kts` Chaquopy pip + `scheduler.py` import guard) and `PermissionError: 'data/models'` (`run_server.py` `ARTHSAARTHI_DATA_DIR` + `model_manager.py` writable fallback), `AIModelManagementCard.tsx` Faster-Whisper label/path, Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` (`build-backend.spec` + `whisper_engine.py` fallback) and `multiprocessing.freeze_support()` (`run_cli.py`), alongside admin deletion & history isolation fixes.
+**Latest Achievement:** Fixed Android 1.5.0 backup restore `TransactionCreate.transaction_date` Pydantic v1 `ValidationError` (`_parse_datetime` in `backup_service.py`), disabled unsupported `faster_whisper` downloads on Android (`model_manager.py`, `ml.py`), fixed Android 1.5.0 startup `ModuleNotFoundError: No module named 'apscheduler'` (`build.gradle.kts` Chaquopy pip + `scheduler.py` import guard) and `PermissionError: 'data/models'` (`run_server.py` `ARTHSAARTHI_DATA_DIR` + `model_manager.py` writable fallback), `AIModelManagementCard.tsx` Faster-Whisper label/path, Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` (`build-backend.spec` + `whisper_engine.py` fallback) and `multiprocessing.freeze_support()` (`run_cli.py`), alongside admin deletion & history isolation fixes.
 
 ## 2. Test Suite Status
 

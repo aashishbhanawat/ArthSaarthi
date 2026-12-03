@@ -1,3 +1,14 @@
+## 2026-12-03: Fix Android 1.5.0 Backup Restore `TransactionCreate` Validation & Whisper Unsupported Guard
+
+**Task:** Fixed two Android 1.5.0 bugs caught via `adb logcat` (`SM_S918B`):
+1. **`backend/app/services/backup_service.py`:** Added `_parse_datetime()` and used it for `TransactionCreate.transaction_date` instead of `_parse_date()`. Pydantic v1 (`pydantic==1.10.13` on Android Chaquopy) rejects `datetime.date` objects for `datetime` fields (`ValidationError: invalid type; expected datetime, string, bytes, int or float`), whereas `_parse_datetime()` returns a `datetime` object compatible with both Pydantic v1 and v2.
+2. **`backend/app/ml/model_manager.py` & `backend/app/api/v1/endpoints/ml.py`:** Excluded `faster_whisper` models (`whisper_tiny_en`) from `list_models()` when `DEPLOYMENT_MODE == "android"`, and raised `NotImplementedError` (mapped to HTTP 400 in `/models/{model_id}/download`) instead of failing asynchronously with `ModuleNotFoundError: No module named 'faster_whisper'`.
+3. **Tests:** Added regression tests in `backend/app/tests/api/v1/test_backup_restore.py` (`test_parse_datetime_returns_datetime_not_date`) and `backend/app/tests/test_ml.py` (`test_whisper_disabled_on_android`).
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_backup_restore.py app/tests/test_ml.py app/tests/ml/` passed (31/31).
+
+---
+
 ## 2026-12-03: Add `apscheduler` to Android Chaquopy Pip & Guard Scheduler Import
 
 **Task:** Fixed `ModuleNotFoundError: No module named 'apscheduler'` caught via `adb logcat` on Android 1.5.0:
