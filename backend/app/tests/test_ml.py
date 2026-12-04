@@ -332,3 +332,32 @@ def test_whisper_disabled_on_android(client, tmp_path):
     finally:
         app.dependency_overrides.pop(get_current_active_user, None)
 
+
+def test_sentiment_engine_logs_missing_onnxruntime_once(tmp_path, caplog):
+    import builtins
+    import logging
+
+    from app.ml.sentiment_engine import SentimentEngine
+
+    dummy_model = tmp_path / "finbert_int8.onnx"
+    dummy_model.write_bytes(b"0" * 2048)
+
+    engine = SentimentEngine()
+    real_import = builtins.__import__
+
+    def mock_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise ImportError("No module named 'onnxruntime'")
+        return real_import(name, *args, **kwargs)
+
+    with (
+        patch("app.ml.sentiment_engine.model_manager.get_model_path", return_value=dummy_model),
+        patch.object(builtins, "__import__", side_effect=mock_import),
+        caplog.at_level(logging.WARNING, logger="app.ml.sentiment_engine"),
+    ):
+        assert engine._get_onnx_session() is None
+        assert engine._get_onnx_session() is None
+
+    warnings = [r for r in caplog.records if "ONNX runtime not available" in r.message]
+    assert len(warnings) == 1
+

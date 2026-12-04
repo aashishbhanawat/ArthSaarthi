@@ -1,3 +1,14 @@
+## 2026-12-04: Fix Android 1.5.0 `model_validate` Pydantic v1 Crash & ONNX Log Spam
+
+**Task:** Fixed two Android 1.5.0 runtime issues observed in system logs:
+1. **`backend/app/crud/crud_news.py`, `backend/app/api/v1/endpoints/corporate_actions.py`, `backend/app/api/v1/endpoints/scheduler.py`:** Replaced direct Pydantic v2 `.model_validate(...)` calls (`MarketNewsArticleOut.model_validate`, `CorporateActionEventOut.model_validate`, `ScheduledJobLogResponse.model_validate`) with `app.utils.pydantic_compat.model_validate(...)` so Android's Pydantic v1 (`1.10.13`) does not crash with `AttributeError: type object '...' has no attribute 'model_validate'`.
+2. **`backend/app/ml/sentiment_engine.py`:** Cached `self._onnx_unavailable = True` on `ImportError` (`No module named 'onnxruntime'`) so the fallback warning is logged once per process instead of repeating on every news article.
+3. **Tests:** Added `test_sentiment_engine_logs_missing_onnxruntime_once` in `backend/app/tests/test_ml.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/test_ml.py app/tests/api/v1/test_news.py app/tests/api/v1/test_corporate_actions.py app/tests/api/v1/test_scheduler.py` passed (`25 passed`).
+
+---
+
 ## 2026-12-04: Fix Android 1.5.0 Backup Download (`MediaStore.Downloads` Native Bridge)
 
 **Task:** Fixed backup download silently doing nothing on Android WebView (`arthsaarthi_backup.json` never saved):

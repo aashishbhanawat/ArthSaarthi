@@ -174,6 +174,7 @@ class SentimentEngine:
         self.lexicon = FinancialLexicon()
         self._onnx_session = None
         self._onnx_path = None
+        self._onnx_unavailable = False
         self._vocab = None
         self._label_mapping = None
 
@@ -231,6 +232,9 @@ class SentimentEngine:
 
     def _get_onnx_session(self):
         """Lazy-loads ONNX runtime session if model is downloaded."""
+        if self._onnx_unavailable:
+            return None
+
         model_path = model_manager.get_model_path("finbert_int8")
         if not model_path:
             self._onnx_session = None
@@ -251,6 +255,11 @@ class SentimentEngine:
             self._label_mapping = self._detect_label_mapping(self._onnx_session)
             logger.info("Initialized FinBERT-Tone ONNX inference session from %s (mapping: %s)", model_path, self._label_mapping)
             return self._onnx_session
+        except ImportError as e:
+            logger.warning("ONNX runtime not available (%s). Falling back to lexicon.", e)
+            self._onnx_unavailable = True
+            self._onnx_session = None
+            return None
         except Exception as e:
             logger.warning("Failed to initialize ONNX session: %s. Falling back to lexicon.", e)
             self._onnx_session = None

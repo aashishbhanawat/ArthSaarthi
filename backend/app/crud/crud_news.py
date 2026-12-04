@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.market_news import MarketNewsArticle
 from app.schemas.market_news import MarketNewsArticleCreate, MarketNewsArticleOut
+from app.utils.pydantic_compat import model_validate
 
 
 class CRUDMarketNews:
@@ -97,7 +98,7 @@ class CRUDMarketNews:
             .limit(limit)
             .all()
         )
-        return [MarketNewsArticleOut.model_validate(a) for a in articles], total
+        return [model_validate(MarketNewsArticleOut, a) for a in articles], total
 
     def get_summary_counts(
         self,
@@ -140,7 +141,7 @@ class CRUDMarketNews:
             "broker_reports_count": broker_count,
             "concalls_count": concall_count,
             "results_count": result_count,
-            "latest_items": [MarketNewsArticleOut.model_validate(a) for a in latest],
+            "latest_items": [model_validate(MarketNewsArticleOut, a) for a in latest],
         }
 
     def find_recent_exchange_article(

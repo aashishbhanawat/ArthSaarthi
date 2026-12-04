@@ -24,6 +24,7 @@ from app.schemas.scheduler import (
     SchedulerSummary,
     TriggerJobResponse,
 )
+from app.utils.pydantic_compat import model_validate
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +168,7 @@ def get_scheduled_job_logs(
     )
     return ScheduledJobLogsPaginated(
         total=total,
-        items=[ScheduledJobLogResponse.model_validate(item) for item in items],
+        items=[model_validate(ScheduledJobLogResponse, item) for item in items],
     )
 
 
