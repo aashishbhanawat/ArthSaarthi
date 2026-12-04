@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+from pydantic.version import VERSION
+
+try:
+    if VERSION.startswith("2."):
+        from pydantic import ConfigDict
+    else:
+        ConfigDict = None
+except ImportError:
+    ConfigDict = None
 
 
 class JobInfo(BaseModel):
@@ -13,7 +22,12 @@ class JobInfo(BaseModel):
     status: str  # ACTIVE, PAUSED, RUNNING
     description: Optional[str] = None
 
-    model_config = ConfigDict(from_attributes=True)
+    if ConfigDict:
+        model_config = ConfigDict(from_attributes=True)
+    else:
+
+        class Config:
+            orm_mode = True
 
 
 class TriggerJobResponse(BaseModel):
@@ -39,7 +53,12 @@ class ScheduledJobLogResponse(BaseModel):
     error_message: Optional[str] = None
     created_at: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    if ConfigDict:
+        model_config = ConfigDict(from_attributes=True)
+    else:
+
+        class Config:
+            orm_mode = True
 
 
 class ScheduledJobLogsPaginated(BaseModel):

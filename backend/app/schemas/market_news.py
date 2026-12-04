@@ -1,7 +1,16 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+from pydantic.version import VERSION
+
+try:
+    if VERSION.startswith("2."):
+        from pydantic import ConfigDict
+    else:
+        ConfigDict = None
+except ImportError:
+    ConfigDict = None
 
 
 class MarketNewsArticleBase(BaseModel):
@@ -24,7 +33,12 @@ class MarketNewsArticleOut(MarketNewsArticleBase):
     id: str
     created_at: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    if ConfigDict:
+        model_config = ConfigDict(from_attributes=True)
+    else:
+
+        class Config:
+            orm_mode = True
 
 
 class ResearchFeedResponse(BaseModel):

@@ -1,3 +1,12 @@
+## 2026-12-04: Add Pydantic v1 `orm_mode = True` to `market_news`, `corporate_action`, and `scheduler` Schemas
+
+**Task:** Fixed "Unable to load market research intelligence feed" on Android 1.5.0 (`pydantic==1.10.13`):
+1. **`backend/app/schemas/market_news.py` (`MarketNewsArticleOut`), `backend/app/schemas/corporate_action.py` (`CorporateActionEventOut`), `backend/app/schemas/scheduler.py` (`JobInfo`, `ScheduledJobLogResponse`):** Added the Pydantic v1/v2 `VERSION.startswith("2.")` guard so Pydantic v1 uses `class Config: orm_mode = True` instead of ignoring `model_config = ConfigDict(from_attributes=True)`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_news.py app/tests/api/v1/test_corporate_actions.py app/tests/api/v1/test_scheduler.py` passed (`13 passed`).
+
+---
+
 ## 2026-12-04: Fix Android 1.5.0 `model_validate` Pydantic v1 Crash & ONNX Log Spam
 
 **Task:** Fixed two Android 1.5.0 runtime issues observed in system logs:
