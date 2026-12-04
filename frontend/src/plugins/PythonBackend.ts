@@ -38,6 +38,15 @@ export interface PythonBackendPlugin {
    * Disable daily background snapshots
    */
   disableDailySnapshot(): Promise<{success: boolean}>;
+
+  /**
+   * Save a file directly to the Android Downloads folder
+   */
+  saveFileToDownloads(options: {
+    filename: string;
+    content: string;
+    mimeType?: string;
+  }): Promise<{ success: boolean; location: string }>;
 }
 
 const PythonBackend = registerPlugin<PythonBackendPlugin>('PythonBackend');

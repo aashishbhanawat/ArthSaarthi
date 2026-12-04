@@ -1,3 +1,15 @@
+## 2026-12-04: Fix Android 1.5.0 Backup Download (`MediaStore.Downloads` Native Bridge)
+
+**Task:** Fixed backup download silently doing nothing on Android WebView (`arthsaarthi_backup.json` never saved):
+1. **`frontend/android/app/src/main/java/com/arthsaarthi/app/PythonBackendPlugin.kt`:** Added `@PluginMethod fun saveFileToDownloads(call: PluginCall)` using `MediaStore.Downloads` (Android 10+) and app external Downloads directory fallback (Android 8/9), with `Log.i`/`Log.e` diagnostics for `logcat`.
+2. **`frontend/src/plugins/PythonBackend.ts` & `frontend/src/services/userApi.ts`:** Updated `downloadBackup()` to route through `PythonBackend.saveFileToDownloads` when `Capacitor.isNativePlatform()` is true, while keeping the `<a download>` + `URL.revokeObjectURL` flow on web/desktop.
+3. **`frontend/src/components/Profile/BackupRestoreCard.tsx`:** Updated toast to display the saved location (`Backup saved to Downloads/arthsaarthi_backup.json`) and log errors to console.
+4. **Tests:** Added `frontend/src/__tests__/services/userApiBackup.test.ts`.
+
+**Verification:** `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/services/userApiBackup.test.ts` (2/2 passed).
+
+---
+
 ## 2026-12-03: Fix Android 1.5.0 Backup Restore `TransactionCreate` Validation & Whisper Unsupported Guard
 
 **Task:** Fixed two Android 1.5.0 bugs caught via `adb logcat` (`SM_S918B`):
