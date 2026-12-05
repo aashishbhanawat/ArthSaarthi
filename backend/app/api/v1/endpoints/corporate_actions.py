@@ -15,6 +15,7 @@ from app.schemas.corporate_action import (
 )
 from app.services.corporate_actions.bond_engine import process_bond_corporate_actions
 from app.services.corporate_actions.stock_engine import process_stock_corporate_actions
+from app.utils.pydantic_compat import model_validate
 
 router = APIRouter()
 
@@ -63,7 +64,7 @@ def dismiss_corporate_action_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Corporate action event not found",
         )
-    return CorporateActionEventOut.model_validate(event)
+    return model_validate(CorporateActionEventOut, event)
 
 
 @router.post(

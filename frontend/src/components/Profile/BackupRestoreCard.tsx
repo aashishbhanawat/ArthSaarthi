@@ -15,9 +15,13 @@ const BackupRestoreCard: React.FC = () => {
     const handleDownload = async () => {
         try {
             setLoading(true);
-            await downloadBackup();
-            showToast('Backup downloaded successfully', 'success');
+            const location = await downloadBackup();
+            showToast(
+                location ? `Backup saved to ${location}` : 'Backup downloaded successfully',
+                'success'
+            );
         } catch (error) {
+            console.error('Failed to download backup:', error);
             showToast('Failed to download backup', 'error');
         } finally {
             setLoading(false);

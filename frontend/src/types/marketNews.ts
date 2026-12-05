@@ -77,9 +77,28 @@ export interface ResearchFeedSummary {
   latest_items: MarketNewsArticle[];
 }
 
+export interface ProviderSyncResult {
+  name: string;
+  status: 'ok' | 'empty' | 'failed' | 'skipped' | string;
+  articles_fetched: number;
+  error?: string | null;
+}
+
 export interface NewsRefreshResponse {
   message: string;
   articles_fetched: number;
   articles_inserted: number;
   status: string;
+  providers?: ProviderSyncResult[];
+}
+
+export interface NewsRefreshStatusResponse {
+  status: 'idle' | 'running' | 'completed' | 'failed' | string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  message: string;
+  articles_fetched: number;
+  articles_inserted: number;
+  providers: ProviderSyncResult[];
+  error?: string | null;
 }

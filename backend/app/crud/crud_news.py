@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.market_news import MarketNewsArticle
 from app.schemas.market_news import MarketNewsArticleCreate, MarketNewsArticleOut
+from app.utils.pydantic_compat import model_validate
 
 
 class CRUDMarketNews:
@@ -73,7 +74,10 @@ class CRUDMarketNews:
         skip: int = 0,
         limit: int = 30,
     ) -> Tuple[List[MarketNewsArticleOut], int]:
-        query = db.query(MarketNewsArticle)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        query = db.query(MarketNewsArticle).filter(
+            MarketNewsArticle.published_at >= cutoff
+        )
 
         if category and category != "ALL":
             query = query.filter(MarketNewsArticle.category == category)
@@ -97,7 +101,7 @@ class CRUDMarketNews:
             .limit(limit)
             .all()
         )
-        return [MarketNewsArticleOut.model_validate(a) for a in articles], total
+        return [model_validate(MarketNewsArticleOut, a) for a in articles], total
 
     def get_summary_counts(
         self,
@@ -108,7 +112,10 @@ class CRUDMarketNews:
         """
         Returns counts per category and the top 5 latest items.
         """
-        base_query = db.query(MarketNewsArticle)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        base_query = db.query(MarketNewsArticle).filter(
+            MarketNewsArticle.published_at >= cutoff
+        )
         if symbols:
             symbol_clauses = [
                 sa.cast(MarketNewsArticle.symbols, sa.String).ilike(f'%"{sym}"%')
@@ -140,7 +147,7 @@ class CRUDMarketNews:
             "broker_reports_count": broker_count,
             "concalls_count": concall_count,
             "results_count": result_count,
-            "latest_items": [MarketNewsArticleOut.model_validate(a) for a in latest],
+            "latest_items": [model_validate(MarketNewsArticleOut, a) for a in latest],
         }
 
     def find_recent_exchange_article(

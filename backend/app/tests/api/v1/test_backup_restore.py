@@ -326,3 +326,73 @@ def test_backup_restore_robust_sorting(db: Session):
     sell_tx = next(t for t in restored_txs if t.transaction_type == "SELL")
     assert buy_tx.quantity == 10
     assert sell_tx.quantity == 5
+
+
+def test_parse_datetime_returns_datetime_not_date():
+    from app.services.backup_service import _parse_datetime
+
+    for raw in [
+        "2023-01-15",
+        "2023-01-15T12:30:00Z",
+        date(2023, 1, 15),
+        datetime(2023, 1, 15, 12, 30),
+    ]:
+        parsed = _parse_datetime(raw)
+        assert isinstance(parsed, datetime)
+        assert parsed.year == 2023
+        assert parsed.month == 1
+        assert parsed.day == 15
+
+    assert _parse_datetime(None) is None
+
+
+def test_backup_restore_float_decimal_precision(db: Session):
+    from app.services.backup_service import restore_backup
+
+    user, _ = create_random_user(db)
+    stock_asset_in = schemas.AssetCreate(
+        name="Test MF",
+        ticker_symbol="123456",
+        asset_type="Mutual Fund",
+        currency="INR",
+        isin="INF000000001",
+    )
+    crud.asset.create(db, obj_in=stock_asset_in)
+
+    # 1101.798 as a Python float produces 1101.7980000000000018189894... with Decimal(float)
+    # Using Decimal(str(v)) preserves exact 1101.798 so full-redemption SELL succeeds.
+    backup_data = {
+        "metadata": {"version": "1.2"},
+        "data": {
+            "portfolios": [{"name": "MF Portfolio", "description": "Precision test"}],
+            "transactions": [
+                {
+                    "portfolio_name": "MF Portfolio",
+                    "transaction_type": "BUY",
+                    "quantity": 1101.798,
+                    "price_per_unit": 100.0,
+                    "transaction_date": "2023-01-01",
+                    "fees": 0.0,
+                    "ticker_symbol": "123456",
+                },
+                {
+                    "portfolio_name": "MF Portfolio",
+                    "transaction_type": "SELL",
+                    "quantity": 1101.798,
+                    "price_per_unit": 120.0,
+                    "transaction_date": "2023-06-01",
+                    "fees": 0.0,
+                    "ticker_symbol": "123456",
+                },
+            ],
+        },
+    }
+
+    restore_backup(db, user_id=user.id, backup_data=backup_data)
+    db.expire_all()
+    portfolios = crud.portfolio.get_multi_by_owner(db, user_id=user.id)
+    assert len(portfolios) == 1
+    restored_txs = crud.transaction.get_multi_by_portfolio(
+        db, portfolio_id=portfolios[0].id
+    )
+    assert len(restored_txs) == 2

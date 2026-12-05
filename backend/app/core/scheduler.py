@@ -4,15 +4,27 @@ import traceback
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set
 
-from apscheduler.events import (
-    EVENT_JOB_ERROR,
-    EVENT_JOB_EXECUTED,
-    EVENT_JOB_MISSED,
-    EVENT_JOB_SUBMITTED,
-    JobExecutionEvent,
-    JobSubmissionEvent,
-)
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
+try:
+    from apscheduler.events import (
+        EVENT_JOB_ERROR,
+        EVENT_JOB_EXECUTED,
+        EVENT_JOB_MISSED,
+        EVENT_JOB_SUBMITTED,
+        JobExecutionEvent,
+        JobSubmissionEvent,
+    )
+    from apscheduler.schedulers.asyncio import AsyncIOScheduler
+
+    APSCHEDULER_AVAILABLE = True
+except ImportError:  # pragma: no cover - fallback for minimal embedded builds
+    EVENT_JOB_ERROR = 0
+    EVENT_JOB_EXECUTED = 0
+    EVENT_JOB_MISSED = 0
+    EVENT_JOB_SUBMITTED = 0
+    JobExecutionEvent = object  # type: ignore[misc,assignment]
+    JobSubmissionEvent = object  # type: ignore[misc,assignment]
+    AsyncIOScheduler = None  # type: ignore[misc,assignment]
+    APSCHEDULER_AVAILABLE = False
 
 from app.crud.crud_scheduled_job import scheduled_job_log
 from app.db.session import SessionLocal
@@ -161,6 +173,10 @@ def start_scheduler() -> None:
     """
     Initializes and starts the APScheduler with all registered system tasks.
     """
+    if not APSCHEDULER_AVAILABLE or AsyncIOScheduler is None:
+        logger.warning("APScheduler not installed; background scheduler disabled.")
+        return
+
     loop = _get_or_create_event_loop()
     scheduler = get_scheduler()
     if scheduler._eventloop is None or scheduler._eventloop.is_closed():

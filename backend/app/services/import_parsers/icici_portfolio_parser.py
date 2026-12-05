@@ -52,7 +52,10 @@ class IciciPortfolioParser(BaseParser):
                 "ICICI Portfolio parser: Missing required columns: %s",
                 missing_cols,
             )
-            return []
+            raise ValueError(
+                "ICICI Portfolio file is missing required columns: "
+                f"{', '.join(missing_cols)}. Found: {', '.join(map(str, df.columns.tolist()))}"
+            )
 
         # Rename core columns
         df_renamed = df.rename(columns=column_map)

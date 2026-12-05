@@ -5,7 +5,7 @@ All notable changes to ArthSaarthi will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.5.0] - 2026-11-25
+## [1.5.0] - 2026-12-06
 
 ### Added
 
@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PII Log Removal (`#601`):** Removed raw Zerodha/ICICI holdings and trade item `logger.debug` dumps from `broker_api_parser.py`.
 - **Diagnostic Script Guard (`#602`):** Added `ENVIRONMENT=production` exit guard to `backend/scripts/inspect_icici_raw.py`.
 - **System Endpoint Auth (`#603`):** Enforced admin JWT authentication on `GET /api/v1/system/logs` and `POST /api/v1/system/snapshots/run-daily` in server and desktop modes while preserving Android WorkManager local loopback access.
+
+### Fixed
+- **Android Stabilization (`1.5.0`):** Bundled `apscheduler` in Chaquopy (`build.gradle.kts`), set `ARTHSAARTHI_DATA_DIR` for writable model storage (`run_server.py`, `model_manager.py`), added `MediaStore.Downloads` native bridge for backup downloads (`PythonBackendPlugin.saveFileToDownloads`), guarded unsupported `faster-whisper` downloads on Android, added Pydantic v1 `orm_mode = True` and `pydantic_compat.model_validate` compatibility across `market_news`, `corporate_action`, and `scheduler`, and silenced repeated `onnxruntime` fallback warnings.
+- **Desktop PyInstaller Stabilization:** Bundled `faster_whisper` `silero_vad_v6.onnx` asset (`build-backend.spec`), added missing-VAD fallback (`whisper_engine.py`), and added `multiprocessing.freeze_support()` (`run_cli.py`).
+- **Backup & Restore:** Preserved exact decimal precision (`Decimal(str(v))`) in `backup_service.py` to prevent float precision drift on full-redemption SELLs, and handled `TransactionCreate.transaction_date` datetime parsing cleanly for Pydantic v1/v2.
+- **Privacy Mode & Charts:** Formatted pie chart tooltip/summary decimals to max 2 digits (`AssetAllocationChart.tsx`, `DiversificationCharts.tsx`), and masked Portfolio diversification pie charts, `HoldingsTable` section totals, and PPF modal/row values in Privacy Mode.
+- **Market & Research Feed:** Filtered out stale articles older than 30 days in `news_service.py` and `crud_news.py` and sanitized literal `"NULL"` summaries.
+- **Admin & Multi-User Isolation:** Fixed admin user deletion FK blockers and dashboard portfolio history cross-user isolation.
 
 ---
 

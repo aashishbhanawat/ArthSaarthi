@@ -8,6 +8,8 @@ from typing import Dict, List, Optional
 
 import requests
 
+from app.core.config import settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -68,10 +70,20 @@ class ModelManager:
             app_data = os.environ.get("ARTHSAARTHI_DATA_DIR")
             if app_data:
                 self.models_dir = Path(app_data) / "models"
+            elif os.environ.get("DEPLOYMENT_MODE") in ("desktop", "android"):
+                from app.core.config import _get_app_dir
+
+                self.models_dir = _get_app_dir() / "models"
             else:
                 self.models_dir = Path("data/models")
 
-        self.models_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            self.models_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            import tempfile
+
+            self.models_dir = Path(tempfile.gettempdir()) / "arthsaarthi" / "models"
+            self.models_dir.mkdir(parents=True, exist_ok=True)
         self._active_downloads: Dict[str, EdgeModelInfo] = {}
         self._lock = threading.Lock()
 
@@ -160,13 +172,26 @@ class ModelManager:
 
     def list_models(self) -> List[EdgeModelInfo]:
         """Lists all registered models in the catalog and their download status."""
-        return [self.get_model_status(mid) for mid in self.CATALOG]
+        is_android = settings.DEPLOYMENT_MODE == "android"
+        return [
+            self.get_model_status(mid)
+            for mid, meta in self.CATALOG.items()
+            if not (is_android and meta.get("engine_type") == "faster_whisper")
+        ]
 
     def start_download(self, model_id: str) -> EdgeModelInfo:
         """Starts asynchronous download of a model in the background."""
         meta = self.CATALOG.get(model_id)
         if not meta:
             raise ValueError(f"Unknown model ID: {model_id}")
+
+        if (
+            settings.DEPLOYMENT_MODE == "android"
+            and meta.get("engine_type") == "faster_whisper"
+        ):
+            raise NotImplementedError(
+                "On-device Whisper audio transcription is not supported on Android."
+            )
 
         with self._lock:
             if model_id in self._active_downloads:

@@ -56,7 +56,7 @@ const Gain112ACard: React.FC<Gain112ACardProps> = ({ entry }) => {
                 </div>
                 <div className="text-right">
                     <span className="block text-[10px] text-gray-500 uppercase tracking-tight font-bold">Capital Gain</span>
-                    <span className={`text-base font-extrabold ${isProfit ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <span className={`text-base font-extrabold ${isProfit ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                         {formatVal(entry.balance)}
                     </span>
                 </div>

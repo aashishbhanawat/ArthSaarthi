@@ -1,6 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
+
+faster_whisper_datas = collect_data_files('faster_whisper')
 
 a = Analysis(
     ['run_cli.py'],
@@ -9,7 +12,7 @@ a = Analysis(
     datas=[
         ('alembic', 'alembic'),
         ('alembic.ini', '.'),
-    ],
+    ] + faster_whisper_datas,
     hiddenimports=[
         'uvicorn.lifespan',
         'uvicorn.loops',

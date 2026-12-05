@@ -10,6 +10,7 @@ import {
   TagIcon,
 } from '@heroicons/react/24/outline';
 import {
+  getNewsRefreshStatus,
   getResearchFeed,
   getResearchSummary,
   refreshMarketNews,
@@ -87,8 +88,39 @@ export const ResearchIntelligenceFeed: React.FC<ResearchIntelligenceFeedProps> =
   const handleRefresh = async () => {
     try {
       setRefreshing(true);
+      setError(null);
       setRefreshMessage(null);
-      const res = await refreshMarketNews();
+      const res = await refreshMarketNews(true);
+
+      if (res.status === 'running') {
+        setRefreshMessage('Syncing feeds in background...');
+        let attempts = 0;
+        const maxAttempts = 120; // up to ~6 minutes
+        while (attempts < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          attempts += 1;
+          const statusRes = await getNewsRefreshStatus();
+          if (statusRes.status === 'completed') {
+            const totalProviders = statusRes.providers?.length || 0;
+            const okProviders = statusRes.providers?.filter((p) => p.status === 'ok').length || 0;
+            const failedProviders = statusRes.providers?.filter((p) => p.status === 'failed').map((p) => p.name) || [];
+            const providerSummary = totalProviders > 0 ? ` (${okProviders}/${totalProviders} providers returned items` + (failedProviders.length > 0 ? `; failed: ${failedProviders.join(', ')})` : ')') : '';
+            setRefreshMessage(`${statusRes.message}${providerSummary}`);
+            await loadData();
+            setTimeout(() => setRefreshMessage(null), 8000);
+            return;
+          }
+          if (statusRes.status === 'failed') {
+            setError(statusRes.error || statusRes.message || 'Feed refresh failed. Please try again later.');
+            setRefreshMessage(null);
+            return;
+          }
+        }
+        setError('Feed synchronization is still running on the server. Refresh the page shortly to view updates.');
+        setRefreshMessage(null);
+        return;
+      }
+
       setRefreshMessage(res.message);
       await loadData();
       setTimeout(() => setRefreshMessage(null), 4000);

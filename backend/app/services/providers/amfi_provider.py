@@ -4,7 +4,7 @@ import asyncio
 import logging
 from collections import defaultdict
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -87,37 +87,46 @@ class AmfiIndiaProvider(FinancialDataProvider):
                     current_sub_category = sub_cat
                     continue
 
-                # Parse data rows (scheme code;ISIN;ISIN2;name;NAV;date)
+                # Parse data rows (scheme code;ISIN;ISIN2;name[;plan;option];NAV;date)
                 if ";" in line:
-                    parts = line.split(";")
+                    parts = [p.strip() for p in line.rstrip(";").split(";")]
                     if len(parts) >= 5 and parts[0].isdigit():
                         try:
                             scheme_code = parts[0]
+                            if len(parts) >= 6:
+                                scheme_name = " - ".join(p for p in parts[3:-2] if p)
+                                raw_nav = parts[-2]
+                                raw_date = parts[-1]
+                            else:
+                                scheme_name = parts[3]
+                                raw_nav = parts[4]
+                                raw_date = ""
+                            nav_value = (
+                                str(Decimal(raw_nav))
+                                if raw_nav and raw_nav not in ("N.A.", "NA", "N/A", "-")
+                                else "0.0"
+                            )
                             data[scheme_code] = {
                                 "scheme_code": scheme_code,
-                                "isin": parts[1] if parts[1] != "N.A." else None,
+                                "isin": parts[1] if parts[1] not in ("N.A.", "-", "") else None,
                                 "isin2": (
                                     parts[2]
-                                    if len(parts) > 2 and parts[2] != "N.A."
+                                    if len(parts) > 2 and parts[2] not in ("N.A.", "-", "")
                                     else None
                                 ),
-                                "scheme_name": parts[3],
-                                "nav": (
-                                    str(Decimal(parts[4]))
-                                    if parts[4] != "N.A."
-                                    else "0.0"
-                                ),
+                                "scheme_name": scheme_name,
+                                "nav": nav_value,
                                 "date": (
-                                    datetime.strptime(parts[5], "%d-%b-%Y")
+                                    datetime.strptime(raw_date, "%d-%b-%Y")
                                     .date()
                                     .isoformat()
-                                    if len(parts) > 5 and parts[5] != "N.A."
+                                    if raw_date and raw_date not in ("N.A.", "NA", "N/A", "-")
                                     else None
                                 ),
                                 "mf_category": current_category,
                                 "mf_sub_category": current_sub_category,
                             }
-                        except (ValueError, IndexError):
+                        except (ValueError, IndexError, InvalidOperation):
                             continue
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             print(f"ERROR: Could not fetch AMFI data: {e}")

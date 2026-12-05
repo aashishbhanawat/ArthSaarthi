@@ -5,6 +5,8 @@ export interface EdgeModelInfo {
   name: string;
   description: string;
   size_mb: number;
+  filename?: string;
+  engine_type?: string;
   status: 'NOT_DOWNLOADED' | 'DOWNLOADING' | 'ACTIVE' | 'FAILED';
   progress_percentage: number;
   downloaded_bytes: number;

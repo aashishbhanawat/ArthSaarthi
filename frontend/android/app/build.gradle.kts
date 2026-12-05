@@ -132,6 +132,7 @@ chaquopy {
             install("beautifulsoup4")
             install("platformdirs==4.3.6")
             install("tenacity")
+            install("apscheduler==3.10.4")
             install("requests")
             // PDF parsing - pdfplumber and pdfminer.six are pure Python (no native extensions)
             // Pin to 0.9.0: versions >= 0.10.0 require pypdfium2 which has no Android ARM64 wheel

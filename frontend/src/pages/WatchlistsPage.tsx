@@ -22,6 +22,7 @@ const WatchlistsPage: React.FC = () => {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
+      <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-6">Watchlists</h1>
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1">
           <WatchlistSelector
@@ -35,9 +36,9 @@ const WatchlistsPage: React.FC = () => {
           {selectedWatchlistId ? (
             <div className="bg-base-100 p-4 rounded-lg shadow">
               <div className="flex justify-between items-center mb-4">
-                <h1 className="text-2xl font-bold">
+                <h2 className="text-2xl font-bold">
                   {selectedWatchlist ? selectedWatchlist.name : 'Loading...'}
-                </h1>
+                </h2>
                 <button
                   className="btn btn-primary btn-sm flex items-center gap-2"
                   onClick={() => setIsAddModalOpen(true)}

@@ -33,7 +33,7 @@ export const UnrealizedGainsCard: React.FC<UnrealizedGainsCardProps> = ({ summar
                     </div>
                     <button
                         onClick={() => setIsModalOpen(true)}
-                        className="self-start sm:self-auto bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-medium text-xs px-4 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5"
+                        className="self-start sm:self-auto bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-700 text-white font-medium text-xs px-4 py-2 rounded-lg transition-colors shadow-sm flex items-center gap-1.5"
                     >
                         <span>🔍 View Lot Breakdown</span>
                     </button>

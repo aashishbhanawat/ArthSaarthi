@@ -611,3 +611,307 @@ def test_get_import_session_preview_icici_broker_alias_auto_match(
     assert data["valid_new"][0]["quantity"] == 100.0
     assert data["valid_new"][0]["price_per_unit"] == 1125.58
 
+
+def test_commit_import_session_empty_payload_rejected(
+    client: TestClient,
+    db: Session,
+    normal_user: tuple[User, str],
+    parsed_import_session: models.ImportSession,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+):
+    user, password = normal_user
+    auth_headers = get_auth_headers(user.email, password)
+
+    response = client.post(
+        f"/api/v1/import-sessions/{parsed_import_session.id}/commit",
+        headers=auth_headers,
+        json={"transactions_to_commit": [], "aliases_to_create": []},
+    )
+    assert response.status_code == 400
+    assert response.json()["detail"] == "No transactions selected to commit."
+
+    db.refresh(parsed_import_session)
+    assert parsed_import_session.status == "PARSED"
+
+
+def test_commit_import_session_mutual_fund_by_isin(
+    client: TestClient,
+    db: Session,
+    normal_user: tuple[User, str],
+    user_portfolio: Portfolio,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+    monkeypatch,
+):
+    user, password = normal_user
+    auth_headers = get_auth_headers(user.email, password)
+
+    session_in = models.ImportSession(
+        user_id=user.id,
+        portfolio_id=user_portfolio.id,
+        file_name="kfintech_cas.pdf",
+        file_path="/tmp/kfintech_cas.pdf",  # nosec B108 - test data only
+        source="KFintech PDF",
+        status="PARSED",
+    )
+    db.add(session_in)
+    db.commit()
+    db.refresh(session_in)
+
+    from app.services.financial_data_service import financial_data_service
+
+    def fake_get_asset_details(ticker_symbol: str, asset_type=None):
+        if ticker_symbol == "ISIN:INF090I01569":
+            return {
+                "ticker_symbol": "103360",
+                "name": "Franklin India Small Cap Fund - Regular Plan - Growth",
+                "asset_type": "Mutual Fund",
+                "currency": "INR",
+                "exchange": "AMFI",
+                "isin": "INF090I01569",
+            }
+        return None
+
+    monkeypatch.setattr(
+        financial_data_service, "get_asset_details", fake_get_asset_details
+    )
+
+    commit_payload = {
+        "transactions_to_commit": [
+            {
+                "transaction_date": "2023-05-10T00:00:00",
+                "ticker_symbol": "Franklin India Small Cap Fund - Regular Plan - Growth",
+                "transaction_type": "BUY",
+                "quantity": 100.5,
+                "price_per_unit": 120.25,
+                "fees": 0.0,
+                "isin": "INF090I01569",
+                "name": "Franklin India Small Cap Fund - Regular Plan - Growth",
+            }
+        ],
+        "aliases_to_create": [],
+    }
+
+    response = client.post(
+        f"/api/v1/import-sessions/{session_in.id}/commit",
+        headers=auth_headers,
+        json=commit_payload,
+    )
+    assert response.status_code == 200
+    assert "Successfully committed 1 transactions" in response.json()["msg"]
+
+    transactions = crud.transaction.get_multi_by_portfolio(
+        db, portfolio_id=user_portfolio.id
+    )
+    assert len(transactions) == 1
+    assert transactions[0].asset.ticker_symbol == "103360"
+    assert transactions[0].asset.isin == "INF090I01569"
+    assert transactions[0].quantity == Decimal("100.5")
+
+
+def test_preview_then_commit_isin_ticker_preserves_isin(
+    client: TestClient,
+    db: Session,
+    normal_user: tuple[User, str],
+    user_portfolio: Portfolio,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+    monkeypatch,
+    tmp_path,
+):
+    """Regression test: KFintech/CAMS parsers emit ticker_symbol='ISIN:...' without isin.
+    Preview replaces ticker_symbol with fund name for display; it must preserve isin
+    so commit can resolve/create the asset via AMFI."""
+    user, password = normal_user
+    auth_headers = get_auth_headers(user.email, password)
+
+    df = pd.DataFrame(
+        [
+            {
+                "transaction_date": "2023-05-10T00:00:00",
+                "ticker_symbol": "ISIN:INF090I01569",
+                "transaction_type": "BUY",
+                "quantity": 100.5,
+                "price_per_unit": 120.25,
+                "fees": 0.0,
+            }
+        ]
+    )
+    parsed_file_path = tmp_path / f"{uuid.uuid4()}.json"
+    df.to_json(parsed_file_path, orient="records", date_format="iso")
+
+    session_in = models.ImportSession(
+        user_id=user.id,
+        portfolio_id=user_portfolio.id,
+        file_name="kfintech_cas.pdf",
+        file_path=str(parsed_file_path),
+        source="KFintech PDF",
+        status="PARSED",
+        parsed_file_path=str(parsed_file_path),
+    )
+    db.add(session_in)
+    db.commit()
+    db.refresh(session_in)
+
+    from app.services.financial_data_service import financial_data_service
+
+    def fake_get_asset_details(ticker_symbol: str, asset_type=None):
+        if ticker_symbol == "ISIN:INF090I01569":
+            return {
+                "ticker_symbol": "103360",
+                "name": "Franklin India Small Cap Fund - Regular Plan - Growth",
+                "asset_type": "Mutual Fund",
+                "currency": "INR",
+                "exchange": "AMFI",
+                "isin": "INF090I01569",
+            }
+        return None
+
+    monkeypatch.setattr(
+        financial_data_service, "get_asset_details", fake_get_asset_details
+    )
+
+    preview_res = client.post(
+        f"/api/v1/import-sessions/{session_in.id}/preview",
+        headers=auth_headers,
+        json=[],
+    )
+    assert preview_res.status_code == 200
+    valid_new = preview_res.json()["valid_new"]
+    assert len(valid_new) == 1
+    assert valid_new[0]["ticker_symbol"] == "Franklin India Small Cap Fund - Regular Plan - Growth"
+    assert valid_new[0]["isin"] == "INF090I01569"
+
+    commit_res = client.post(
+        f"/api/v1/import-sessions/{session_in.id}/commit",
+        headers=auth_headers,
+        json={"transactions_to_commit": valid_new, "aliases_to_create": []},
+    )
+    assert commit_res.status_code == 200
+    assert "Successfully committed 1 transactions" in commit_res.json()["msg"]
+
+    # Re-upload / preview the same parsed file again -> must detect 1 duplicate, 0 new
+    session_in_2 = models.ImportSession(
+        user_id=user.id,
+        portfolio_id=user_portfolio.id,
+        file_name="kfintech_cas.pdf",
+        file_path=str(parsed_file_path),
+        source="KFintech PDF",
+        status="PARSED",
+        parsed_file_path=str(parsed_file_path),
+    )
+    db.add(session_in_2)
+    db.commit()
+    db.refresh(session_in_2)
+
+    preview_res_2 = client.post(
+        f"/api/v1/import-sessions/{session_in_2.id}/preview",
+        headers=auth_headers,
+        json=[],
+    )
+    assert preview_res_2.status_code == 200
+    preview_data_2 = preview_res_2.json()
+    assert len(preview_data_2["valid_new"]) == 0
+    assert len(preview_data_2["duplicates"]) == 1
+
+
+def test_preview_then_commit_idcw_reinvestment_isin2_detects_duplicates(
+    client: TestClient,
+    db: Session,
+    normal_user: tuple[User, str],
+    user_portfolio: Portfolio,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+    monkeypatch,
+    tmp_path,
+):
+    """Regression test: IDCW Reinvestment plans use ISIN2 in CAS PDFs while AMFI
+    stores ISIN1 (Payout ISIN) on the Asset record. Re-previewing after commit
+    must match the persisted Asset by scheme code and flag the row as duplicate."""
+    user, password = normal_user
+    auth_headers = get_auth_headers(user.email, password)
+
+    df = pd.DataFrame(
+        [
+            {
+                "transaction_date": "2017-03-06T00:00:00",
+                "ticker_symbol": "ISIN:INF740K01052",
+                "transaction_type": "BUY",
+                "quantity": 145.671,
+                "price_per_unit": 18.305,
+                "fees": 0.0,
+            }
+        ]
+    )
+    parsed_file_path = tmp_path / f"{uuid.uuid4()}.json"
+    df.to_json(parsed_file_path, orient="records", date_format="iso")
+
+    session_1 = models.ImportSession(
+        user_id=user.id,
+        portfolio_id=user_portfolio.id,
+        file_name="kfintech_idcw.pdf",
+        file_path=str(parsed_file_path),
+        source="KFintech PDF",
+        status="PARSED",
+        parsed_file_path=str(parsed_file_path),
+    )
+    db.add(session_1)
+    db.commit()
+    db.refresh(session_1)
+
+    from app.services.financial_data_service import financial_data_service
+
+    def fake_get_asset_details(ticker_symbol: str, asset_type=None):
+        if ticker_symbol == "ISIN:INF740K01052":
+            return {
+                "ticker_symbol": "109537",
+                "name": "DSP Natural Resources And New Energy Fund - Regular Plan - IDCW",
+                "asset_type": "Mutual Fund",
+                "currency": "INR",
+                "exchange": "AMFI",
+                "isin": "INF740K01045",  # Payout ISIN1 stored in DB
+            }
+        return None
+
+    monkeypatch.setattr(
+        financial_data_service, "get_asset_details", fake_get_asset_details
+    )
+
+    p1 = client.post(
+        f"/api/v1/import-sessions/{session_1.id}/preview",
+        headers=auth_headers,
+        json=[],
+    )
+    assert p1.status_code == 200
+    valid_new = p1.json()["valid_new"]
+    assert len(valid_new) == 1
+
+    c1 = client.post(
+        f"/api/v1/import-sessions/{session_1.id}/commit",
+        headers=auth_headers,
+        json={"transactions_to_commit": valid_new, "aliases_to_create": []},
+    )
+    assert c1.status_code == 200
+    assert "Successfully committed 1 transactions" in c1.json()["msg"]
+
+    session_2 = models.ImportSession(
+        user_id=user.id,
+        portfolio_id=user_portfolio.id,
+        file_name="kfintech_idcw.pdf",
+        file_path=str(parsed_file_path),
+        source="KFintech PDF",
+        status="PARSED",
+        parsed_file_path=str(parsed_file_path),
+    )
+    db.add(session_2)
+    db.commit()
+    db.refresh(session_2)
+
+    p2 = client.post(
+        f"/api/v1/import-sessions/{session_2.id}/preview",
+        headers=auth_headers,
+        json=[],
+    )
+    assert p2.status_code == 200
+    assert len(p2.json()["valid_new"]) == 0
+    assert len(p2.json()["duplicates"]) == 1
+
+
+

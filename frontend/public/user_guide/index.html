@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ArthSaarthi - User Guide</title>
-  <link rel="stylesheet" href="style.css">
+  <title>ArthSaarthi 1.5.0 - User Handbook</title>
+  <link rel="stylesheet" href="style.css?v=1.5.0-2">
 </head>
 
 <body>
@@ -13,741 +13,478 @@
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <h1>ArthSaarthi</h1>
-      <p class="version">User Guide v1.5</p>
+      <p class="version">User Handbook v1.5.0</p>
       <nav>
         <ul>
           <li><a href="#getting-started">Getting Started</a></li>
           <li><a href="#dashboard">Dashboard</a></li>
-          <li><a href="#portfolios">Portfolios</a></li>
+          <li><a href="#portfolios">Portfolios and Holdings</a></li>
           <li><a href="#transactions">Transactions</a></li>
-          <li><a href="#tax-readiness">Tax & Income Hub</a></li>
-          <li><a href="#market-research">Research & Concall AI</a></li>
           <li><a href="#asset-types">Asset Types</a></li>
-          <li><a href="#employee-plans">RSU & ESPP</a></li>
-          <li><a href="#import">Data Import</a></li>
+          <li><a href="#employee-plans">Employee Awards</a></li>
+          <li><a href="#import">Import Transactions</a></li>
           <li><a href="#goals">Goals</a></li>
+          <li><a href="#market-research">Research &amp; News</a></li>
           <li><a href="#watchlists">Watchlists</a></li>
-          <li><a href="#profile">Profile & Backup</a></li>
-          <li><a href="#admin">Admin Features</a></li>
-          <li><a href="#getting-help">Getting Help</a></li>
-          <li><a href="#whats-new">What's New in v1.5</a></li>
+          <li><a href="#tax-readiness">Income &amp; Tax Hub</a></li>
+          <li><a href="#capital-gains">Capital Gains and Tax Reports</a></li>
+          <li><a href="#profile">Profile &amp; Settings</a></li>
+          <li><a href="#admin">Administration</a></li>
+          <li><a href="#getting-help">Help and Release Highlights</a></li>
+          <li><a href="#glossary">Glossary</a></li>
         </ul>
       </nav>
     </aside>
 
     <!-- Main Content -->
     <main class="main-content">
-
-      <!-- Getting Started -->
-      <section id="getting-started" class="section">
-        <h2>1. Getting Started</h2>
-        <p>Welcome to ArthSaarthi! This guide will help you navigate through all the features of your personal
-          investment tracker.</p>
-
-        <h3>Logging In</h3>
-        <p>Access the application through your browser. Enter your email and password to sign in.</p>
-        <div class="screenshot">
-          <img src="assets/01_login.png" alt="Login Page">
-          <div class="screenshot-caption">Login page - Enter your credentials to access your portfolios</div>
-        </div>
-
-        <div class="callout callout-info">
-          <strong>First Time Setup:</strong> If this is a fresh installation, the first user to register becomes the
-          administrator.
-        </div>
-
-        <div class="callout callout-tip">
-          <strong>Server Mode Users:</strong> If you don't have an account, contact your system administrator to create
-          one for you.<br>
-          <strong>Desktop Mode Users:</strong> You are the administrator of your local instance.
-        </div>
-
-        <h3>Desktop Mode vs Server Mode</h3>
-        <div class="callout callout-info">
-          <strong>Desktop Mode</strong> is for personal use – single user, local data, encrypted SQLite database. User
-          Management is not available since you're the only user!<br><br>
-          <strong>Server Mode</strong> is for self-hosting – multiple users, PostgreSQL database, full admin features
-          including User Management.
-        </div>
-      </section>
-
-      <!-- Dashboard -->
-      <section id="dashboard" class="section">
-        <h2>2. Dashboard</h2>
-        <p>The dashboard provides a consolidated view of all your investments with key performance metrics.</p>
-
-        <div class="screenshot">
-          <img src="assets/02_dashboard.png" alt="Dashboard">
-          <div class="screenshot-caption">Main dashboard showing portfolio value, P&L, allocation charts</div>
-        </div>
-
-        <h3 id="privacy-mode">Privacy Mode</h3>
-        <p>If you wish to show your dashboard to others without revealing sensitive financial totals, you can use
-          Privacy Mode.</p>
-        <ul>
-          <li><strong>Location:</strong> Look for the "eye" icon in the header of the Dashboard page.</li>
-          <li><strong>Toggle:</strong> Clicking this icon will toggle Privacy Mode on or off.
-            <ul>
-              <li>When <strong>on</strong> (slashed eye icon), all sensitive monetary values (like Total Value and P&L)
-                will be replaced with a placeholder like ₹**,***.**.</li>
-              <li>When <strong>off</strong> (regular eye icon), all values will be visible.</li>
-            </ul>
-          </li>
-          <li><strong>Persistence:</strong> Your choice is saved in your browser, so the application will remember your
-            preference the next time you visit.</li>
-        </ul>
-
-        <h3 id="dashboard-summary-cards">Summary Cards</h3>
-        <div class="feature-grid">
-          <div class="feature-card">
-            <h4>Total Value</h4>
-            <p>Current market value of all your investments</p>
-          </div>
-          <div class="feature-card">
-            <h4>Unrealized P&L</h4>
-            <p>Paper profit/loss on current holdings</p>
-          </div>
-          <div class="feature-card">
-            <h4>Realized P&L</h4>
-            <p>Locked-in gains from completed trades</p>
-          </div>
-        </div>
-
-        <h3 id="dashboard-portfolio-history">Portfolio History</h3>
-        <p>The Portfolio History chart shows how your total portfolio value has changed over time. You can view
-          different time periods (1 month, 3 months, 1 year, all time) to track your investment growth.</p>
-        <ul>
-          <li><strong>Line Chart:</strong> Visual representation of portfolio value changes</li>
-          <li><strong>Time Range:</strong> Select different periods to analyze performance</li>
-          <li><strong>Trend Analysis:</strong> Identify patterns in your investment growth</li>
-        </ul>
-
-        <h3 id="dashboard-asset-allocation">Asset Allocation</h3>
-        <p>The Asset Allocation chart displays how your investments are distributed across different asset classes
-          (stocks, mutual funds, bonds, fixed deposits, etc.).</p>
-        <ul>
-          <li><strong>Pie Chart:</strong> Visual breakdown of asset distribution</li>
-          <li><strong>Diversification:</strong> See how well-balanced your portfolio is</li>
-          <li><strong>Rebalancing:</strong> Identify over or under-weighted asset classes</li>
-        </ul>
-
-        <h3 id="dashboard-top-movers">Top Movers</h3>
-        <p>The Top Movers section displays your holdings that have gained or lost the most value today. This helps you
-          quickly identify which assets are driving your portfolio's daily performance.</p>
-
-        <div class="feature-grid">
-          <div class="feature-card">
-            <h4>Top Gainers</h4>
-            <p>Assets with the highest positive change today</p>
-          </div>
-          <div class="feature-card">
-            <h4>Top Losers</h4>
-            <p>Assets with the largest decline today</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Portfolios -->
-      <section id="portfolios" class="section">
-        <h2 id="managing-portfolios">3. Managing Portfolios</h2>
-        <p>Organize your investments into multiple portfolios for different goals (Retirement, Education, etc.).</p>
-
-        <div class="screenshot">
-          <img src="assets/04_portfolios.png" alt="Portfolios List">
-          <div class="screenshot-caption">Portfolios overview page</div>
-        </div>
-
-        <h3 id="creating-portfolio">Creating a Portfolio</h3>
-        <p>Click "Create New Portfolio" and enter a name for your portfolio.</p>
-        <div class="screenshot">
-          <img src="assets/05a_create_portfolio_modal.png" alt="Create Portfolio">
-          <div class="screenshot-caption">Create portfolio modal</div>
-        </div>
-
-        <h3 id="deleting-portfolio">Deleting a Portfolio</h3>
-        <p>To delete a portfolio, click the "Delete" button on the portfolio card. You'll be asked to confirm the
-          deletion. <strong>Warning:</strong> All holdings and transactions within the portfolio will be permanently
-          deleted.</p>
-
-        <h3>Portfolio Detail View</h3>
-        <p>View consolidated holdings, performance metrics, and manage transactions.</p>
-        <div class="screenshot">
-          <img src="assets/05d_portfolio_with_holding.png" alt="Portfolio Detail">
-          <div class="screenshot-caption">Portfolio detail page with holdings table</div>
-        </div>
-
-        <h3>Holding Drill-down</h3>
-        <p>Click on any holding to see detailed transaction history and analytics for that asset.</p>
-        <div class="screenshot">
-          <img src="assets/20_holding_drilldown.png" alt="Holding Drilldown">
-          <div class="screenshot-caption">Asset drill-down showing individual buy lots and XIRR</div>
-        </div>
-      </section>
-
-      <!-- Transactions -->
-      <section id="transactions" class="section">
-        <h2 id="managing-transactions">4. Transactions</h2>
-        <p>The Transactions page shows a complete history of all your buy/sell transactions across all portfolios with
-          filtering options.</p>
-
-        <div class="screenshot">
-          <img src="assets/12_transactions_history.png" alt="Transaction History">
-          <div class="screenshot-caption">Transaction history page with filters</div>
-        </div>
-
-        <h3 id="adding-transaction">Adding a Transaction</h3>
-        <p>Transactions are added from the Portfolio detail page, not from the Transactions tab.</p>
-        <div class="screenshot">
-          <img src="assets/05c_add_stock_modal.png" alt="Add Stock">
-          <div class="screenshot-caption">Add stock transaction modal</div>
-        </div>
-        <ol>
-          <li>Navigate to the detail page of the portfolio where you want to add an asset.</li>
-          <li>Click the <strong>"Add Transaction"</strong> button.</li>
-          <li>The "Add Transaction" modal will appear with <strong>"Stock"</strong> selected as the default asset type.
-          </li>
-          <li><strong>Select Asset Type:</strong> Choose from the dropdown: Stock, Mutual Fund, Bond, Fixed Deposit,
-            Recurring Deposit, or PPF Account. <em>The modal will re-render based on your selection with different
-              fields for each asset type.</em></li>
-          <li>For Stocks and Mutual Funds, fill in:
-            <ul>
-              <li><strong>Asset:</strong> Start typing the ticker symbol (e.g., 'AAPL', 'BTC-USD').
-                <ul>
-                  <li>If the asset exists, it will appear in a dropdown list. Click to select it.</li>
-                  <li>If the asset is not found, a "Create new asset '[TICKER]'" button will appear. Click this to
-                    validate the ticker with an external service and add it to your system.</li>
-                </ul>
-              </li>
-              <li><strong>Type:</strong> Choose BUY, SELL, or DRIP (Dividend Reinvestment Plan).</li>
-              <li><strong>Quantity:</strong> The number of shares or units.</li>
-              <li><strong>Price per Unit:</strong> The price you paid or received for each unit.</li>
-              <li><strong>Transaction Date:</strong> The date the transaction occurred.</li>
-              <li><strong>Fees:</strong> Any associated fees (optional).</li>
-            </ul>
-          </li>
-          <li>Click <strong>"Save Transaction"</strong>.</li>
-        </ol>
-
-        <h3>Tax Lot Selection (Sell Transactions)</h3>
-        <p>When selling shares, you can choose which specific tax lots to sell from. The system supports different tax
-          lot selection methods:</p>
-        <ul>
-          <li><strong>FIFO (First In, First Out):</strong> Sells the oldest shares first.</li>
-          <li><strong>LIFO (Last In, First Out):</strong> Sells the newest shares first.</li>
-          <li><strong>Specific Lot:</strong> Manually select which lots to sell from.</li>
-        </ul>
-
-        <div class="callout callout-warning">
-          <strong>Indian Tax Compliance:</strong> For standard Demat holdings (Stocks, Mutual Funds), Indian tax laws
-          mandate <strong>FIFO</strong> for Capital Gains calculation. Tax Lot Selection is primarily intended for
-          <strong>ESPP/RSU sales</strong> or non-Indian jurisdictions where Specific Identification is permitted.
-        </div>
-
-        <h3>Corporate Actions</h3>
-        <p>Corporate actions such as stock splits, mergers, and spin-offs can be recorded via the "Additional actions"
-          menu on the portfolio detail page. These help maintain accurate cost basis and share counts.</p>
-      </section>
-
-      <!-- Asset Types -->
-      <section id="asset-types" class="section">
-        <h2>5. Supported Asset Types</h2>
-        <p>ArthSaarthi supports a wide variety of investment types.</p>
-
-        <h3>Mutual Funds</h3>
-        <p>Track mutual fund investments with NAV-based pricing.</p>
-        <div class="screenshot">
-          <img src="assets/06_add_mutual_fund_modal.png" alt="Add Mutual Fund">
-          <div class="screenshot-caption">Add mutual fund transaction</div>
-        </div>
-
-        <h3>Bonds</h3>
-        <p>Track bond investments with coupon and maturity details.</p>
-        <div class="callout callout-warning">
-          <strong>Verify Bond Details:</strong> When adding a bond, the system attempts to fetch Coupon Rate, Face
-          Value, and Maturity Date from external sources. However, this data may be unavailable or incorrect. Please
-          <strong>verify these fields</strong> and update them if necessary before saving.
-        </div>
-        <div class="screenshot">
-          <img src="assets/07_add_bond_modal.png" alt="Add Bond">
-          <div class="screenshot-caption">Add bond transaction</div>
-        </div>
-
-        <h3 id="tracking-fixed-deposits">Tracking Fixed Deposits (FDs)</h3>
-        <ul>
-          <li><strong>Adding an FD:</strong> From the "Add Transaction" modal, select "Fixed Deposit" from the "Asset
-            Type" dropdown. Fill in the FD-specific details:
-            <ul>
-              <li>Institution Name</li>
-              <li>Principal Amount</li>
-              <li>Interest Rate</li>
-              <li>Start Date and Maturity Date</li>
-              <li><strong>Compounding Frequency</strong> (e.g., Quarterly, Annually)</li>
-              <li><strong>Payout Frequency</strong> (e.g., On Maturity, Monthly)</li>
-            </ul>
-          </li>
-          <li><strong>Viewing an FD:</strong> FDs are displayed in the "Deposits" section of the holdings table.
-            Clicking on an FD row opens a detailed drill-down view with its current value, projected maturity value, and
-            XIRR analytics. You can also edit or delete the FD from this view.</li>
-        </ul>
-        <div class="screenshot">
-          <img src="assets/08_add_fd_modal.png" alt="Add FD">
-          <div class="screenshot-caption">Add Fixed Deposit</div>
-        </div>
-
-        <h3 id="tracking-recurring-deposits">Tracking Recurring Deposits (RDs)</h3>
-        <ul>
-          <li><strong>Adding an RD:</strong> From the "Add Transaction" modal, select "Recurring Deposit" from the
-            "Asset Type" dropdown. Fill in:
-            <ul>
-              <li>Institution Name</li>
-              <li>Monthly Installment</li>
-              <li>Interest Rate</li>
-              <li>Tenure (months)</li>
-              <li>Start Date</li>
-              <li><strong>Compounding Frequency</strong> (e.g., Quarterly)</li>
-            </ul>
-          </li>
-          <li><strong>Viewing an RD:</strong> RDs are displayed in the "Deposits" section of the holdings table.
-            Clicking on an RD row opens a detailed drill-down view with its current value, projected maturity value, and
-            XIRR analytics.</li>
-        </ul>
-        <div class="screenshot">
-          <img src="assets/09_add_rd_modal.png" alt="Add RD">
-          <div class="screenshot-caption">Add Recurring Deposit</div>
-        </div>
-
-        <h3 id="tracking-ppf">Tracking Public Provident Fund (PPF)</h3>
-        <p>The application has a specialized workflow for PPF accounts, as users typically only have one.</p>
-        <div class="screenshot">
-          <img src="assets/10_add_ppf_modal.png" alt="Add PPF">
-          <div class="screenshot-caption">Add PPF Account and contributions</div>
-        </div>
-
-        <h4>Adding Your First PPF Account</h4>
-        <ul>
-          <li>From the "Add Transaction" modal, select "PPF Account" from the "Asset Type" dropdown.</li>
-          <li>Because no PPF account exists, the form will show fields to create the account (Institution Name, Account
-            Number, Opening Date) and fields for your first contribution (Amount, Date).</li>
-          <li>Fill out all fields and click "Save". This will create both the PPF asset and its first transaction in one
-            step.</li>
-        </ul>
-
-        <h4>Adding Subsequent Contributions</h4>
-        <ul>
-          <li>The next time you select "PPF Account" from the "Asset Type" dropdown, the application will detect that
-            you already have a PPF account.</li>
-          <li>The form will now show your existing account details as read-only and will only ask for the Contribution
-            Amount and Contribution Date for your new transaction.</li>
-        </ul>
-
-        <h4>Viewing PPF Details</h4>
-        <ul>
-          <li>Your PPF account is displayed in the "Government Schemes" section of the holdings table.</li>
-          <li>Clicking on the PPF row opens a special passbook-style drill-down view.</li>
-          <li>This view shows a summary of your total contributions, interest earned, and the current balance. It also
-            provides a chronological history of all your contributions and the system-generated interest credits for
-            each financial year.</li>
-        </ul>
-      </section>
-
-      <!-- Employee Plans -->
-      <section id="employee-plans" class="section">
-        <h2 id="espp-rsu">6. RSU & ESPP Tracking</h2>
-        <p>Track Restricted Stock Units and Employee Stock Purchase Plan awards with proper tax lot accounting.</p>
-
-        <div class="screenshot">
-          <img src="assets/11_add_rsu_espp_modal.png" alt="RSU ESPP Modal">
-          <div class="screenshot-caption">Add RSU/ESPP Award modal with Sell-to-Cover option</div>
-        </div>
-
-        <div class="callout callout-tip">
-          <strong>Sell to Cover:</strong> Record the automatic sale of shares used to cover taxes at vesting time.
-        </div>
-
-        <h3>How to Navigate</h3>
-        <ol>
-          <li>Go to your Portfolio detail page.</li>
-          <li>Click the <strong>dropdown icon</strong> next to the <strong>Add Transaction</strong> button.</li>
-          <li>Select <strong>"Add ESPP/RSU Award"</strong>.</li>
-        </ol>
-
-        <h3>RSU Vest Form</h3>
-        <ul>
-          <li><strong>Stock Symbol:</strong> Your company's stock</li>
-          <li><strong>Vest Date:</strong> When shares were delivered</li>
-          <li><strong>Quantity:</strong> Number of shares vested</li>
-          <li><strong>Fair Market Value (FMV):</strong> Stock price at vesting</li>
-          <li><strong>Sell to Cover (Optional):</strong> Shares sold to pay withholding taxes</li>
-        </ul>
-
-        <h3>ESPP Purchase Form</h3>
-        <ul>
-          <li><strong>Stock Symbol:</strong> Your company's stock</li>
-          <li><strong>Purchase Date:</strong> Date of ESPP purchase</li>
-          <li><strong>Quantity:</strong> Number of shares purchased</li>
-          <li><strong>Purchase Price:</strong> Discounted price you paid</li>
-          <li><strong>Fair Market Value (FMV):</strong> Market price at purchase (for tax basis)</li>
-        </ul>
-
-        <h3>Key Features</h3>
-        <ul>
-          <li>Track vest date and FMV at vesting</li>
-          <li>Record "Sell to Cover" transactions for taxes</li>
-          <li>Support for both US and Indian stock awards</li>
-          <li>Automatic cost basis tracking</li>
-        </ul>
-      </section>
-
-      <!-- Data Import -->
-      <section id="import" class="section">
-        <h2 id="importing-transactions">7. Importing Transactions from a CSV File</h2>
-        <p>Instead of adding transactions one by one, you can use the data import feature to upload a CSV file.</p>
-
-        <div class="screenshot">
-          <img src="assets/13_import_page.png" alt="Import Page">
-          <div class="screenshot-caption">Data import page - upload CSV files from brokers</div>
-        </div>
-
-        <h3>Import Workflow</h3>
-        <ol>
-          <li>Navigate to the <strong>"Import"</strong> page from the main menu.</li>
-          <li>Select the <strong>portfolio</strong> you want to import the transactions into.</li>
-          <li>Select the <strong>Statement Type</strong> (e.g., "Generic CSV", "Zerodha", "ICICI Direct") that matches
-            your file format. This ensures the file is parsed correctly.</li>
-          <li>Choose the CSV file from your computer.</li>
-          <li>Click <strong>"Upload and Preview"</strong>.</li>
-          <li>The system will show you a preview of the transactions it has parsed, categorized into sections:
-            <ul>
-              <li><strong>New Transactions:</strong> Valid transactions that can be imported.</li>
-              <li><strong>Transactions Requiring Mapping:</strong> Transactions with a ticker symbol that is not
-                recognized by the system (e.g., INFY-BE instead of INFY.NS).</li>
-              <li><strong>Duplicate Transactions:</strong> Transactions that appear to already exist in your portfolio.
-              </li>
-              <li><strong>Invalid Transactions:</strong> Transactions with errors that prevent them from being imported.
-              </li>
-            </ul>
-          </li>
-        </ol>
-
-        <h3>Mapping Unrecognized Tickers</h3>
-        <p>For transactions in the "Requiring Mapping" section, you must map the unrecognized ticker from your file to
-          an existing asset in the system.</p>
-        <ol>
-          <li>Click the <strong>"Map Ticker"</strong> button next to the transaction.</li>
-          <li>In the modal that appears, search for the correct asset that the alias belongs to (e.g., search for
-            "Infosys" or "INFY.NS").</li>
-          <li>Select the correct asset from the search results and click <strong>"Create Alias"</strong>.</li>
-          <li>Once the alias is created, the transaction will automatically move to the "New Transactions" section.</li>
-        </ol>
-
-        <h3>Committing Transactions</h3>
-        <ol>
-          <li>Use the checkboxes to select which "New" and "Duplicate" transactions you wish to import.</li>
-          <li>Click <strong>"Commit Transactions"</strong> to save the selected transactions to your portfolio.</li>
-        </ol>
-
-        <h3>Supported Formats</h3>
-        <ul>
-          <li>Generic CSV</li>
-          <li>Zerodha contract notes</li>
-          <li>ICICI Direct statements</li>
-          <li><strong>v1.1+:</strong> MFCentral CAS (Excel)</li>
-          <li><strong>v1.1+:</strong> CAMS MF (Excel)</li>
-          <li><strong>v1.1+:</strong> KFintech MF (PDF)</li>
-          <li><strong>v1.1+:</strong> Zerodha Coin MF (Excel)</li>
-          <li><strong>v1.1+:</strong> ICICI Securities MF (Excel)</li>
-          <li><strong>v1.1+:</strong> Zerodha Dividend (XLSX)</li>
-          <li><strong>v1.1+:</strong> ICICI DEMAT Dividend (PDF)</li>
-        </ul>
-      </section>
-
-      <!-- Goals -->
-      <section id="goals" class="section">
-        <h2 id="managing-goals">8. Goal Planning</h2>
-        <p>Set financial goals and link investments to track progress.</p>
-
-        <div class="screenshot">
-          <img src="assets/14_goals_page.png" alt="Goals">
-          <div class="screenshot-caption">Goals page - create and track financial targets</div>
-        </div>
-
-        <h3>Creating Goals</h3>
-        <ol>
-          <li>Click "Create Goal"</li>
-          <li>Set target amount and date</li>
-          <li>Link portfolios or specific assets</li>
-          <li>Track progress automatically</li>
-        </ol>
-      </section>
-
-      <!-- Watchlists -->
-      <section id="watchlists" class="section">
-        <h2>9. Watchlists</h2>
-        <p>Monitor assets you're interested in without adding them to your portfolio.</p>
-
-        <div class="screenshot">
-          <img src="assets/15_watchlists_page.png" alt="Watchlists">
-          <div class="screenshot-caption">Watchlists page - track assets of interest</div>
-        </div>
-      </section>
-
-      <!-- Profile -->
-      <section id="profile" class="section">
-        <h2>10. Profile & Backup</h2>
-        <p>Manage your account settings and backup your data.</p>
-
-        <div class="screenshot">
-          <img src="assets/16_profile_page.png" alt="Profile">
-          <div class="screenshot-caption">Profile page with backup and restore options</div>
-        </div>
-
-        <h3 id="backup-restore">Backup & Restore</h3>
-        <p>Export your entire financial data to a JSON file for safekeeping. You can restore from this backup at any
-          time.</p>
-
-        <div class="callout callout-warning">
-          <strong>Important:</strong> Restoring from a backup will replace all your current data. This action cannot be
-          undone.
-        </div>
-      </section>
-
-      <!-- Admin Features -->
-      <section id="admin" class="section">
-        <h2>11. Admin Features</h2>
-        <p>Administrator-only features for managing the application.</p>
-
-        <div class="callout callout-info">
-          <strong>Desktop Mode:</strong> User Management is not available in Desktop Mode (single-user). Interest Rates
-          and System Maintenance are available in all modes.
-        </div>
-
-        <h3 id="user-management">User Management</h3>
-        <p>Create, edit, and delete user accounts.</p>
-        <div class="screenshot">
-          <img src="assets/17_admin_users.png" alt="User Management">
-          <div class="screenshot-caption">Admin user management page</div>
-        </div>
-
-        <h3>Interest Rates</h3>
-        <p>Manage PPF and other government scheme interest rates.</p>
-        <div class="screenshot">
-          <img src="assets/18_admin_interest_rates.png" alt="Interest Rates">
-          <div class="screenshot-caption">Admin interest rates management</div>
-        </div>
-
-        <h3 id="system-maintenance">System Maintenance (Asset Seeding)</h3>
-        <p>Update the internal database of stocks, mutual funds, and ETFs from official sources (NSDL, BSE, NSE, AMFI).
-        </p>
-        <div class="screenshot">
-          <img src="assets/19_admin_maintenance.png" alt="System Maintenance">
-          <div class="screenshot-caption">System maintenance - sync asset master data</div>
-        </div>
-
-        <div class="callout callout-info">
-          <strong>Server Mode:</strong> Asset seeding runs automatically on every server launch/restart. Use
-          <strong>Sync Assets</strong> to update without restarting.<br><br>
-          <strong>Desktop Mode:</strong> Asset seeding runs only once on first boot. After that, you must manually run
-          <strong>Sync Assets</strong> to get the latest securities.
-        </div>
-
-        <div class="callout callout-info">
-          <strong>Rate Limited:</strong> Asset sync can only be triggered once every 5 minutes.
-        </div>
-      </section>
-
-      <!-- Tax Compliance & Tax Readiness Hub -->
-      <section id="tax-readiness" class="section">
-        <h2>Tax Compliance & Tax Readiness Hub (Release v1.4.0)</h2>
-        <p>ArthSaarthi's <strong>Income & Tax Hub</strong> equips you with complete tax context and automated statutory calculators for managing income, tax deductions, capital gains exemptions, and tax regime comparisons.</p>
-
-        <h3>1. Income & TDS Data Management</h3>
-        <p>Log salary, freelance, rental yield, dividends, and business income. Encrypts sensitive fields (gross, TDS, net, notes) via AES-256 (<code>EncryptedString</code>) for privacy on local desktop and mobile devices.</p>
-
-        <h3>2. Salary Breakdown & Section 10(13A) HRA Exemption</h3>
-        <p>Calculates statutory HRA exemptions using Basic Salary, HRA Received, Dearness Allowance (DA), Rent Paid, and Metro location toggle with 100% mathematical parity against statutory benchmark tax calculators (<code>local/TaxCalc_2027.xlsx</code> cell D101).</p>
-
-        <h3>3. Chapter VI-A Tax Deductions</h3>
-        <p>Log tax-saving investments under Section 80C (₹1.5L cap), Section 80D (₹25k/50k medical insurance cap), Section 80CCD(1B) (₹50k NPS cap), and Section 80TTA/80TTB interest deductions with visual statutory progress meters.</p>
-
-        <h3>4. Dual Tax Regime Estimation & PDF/CSV Exporters</h3>
-        <p>Consolidates income, TDS credits, deductions, and capital gains to compare estimated tax liabilities between the <strong>Old Tax Regime</strong> and <strong>New Tax Regime (Section 115BAC)</strong>. Export full reports in CSV or PDF format with embedded statutory legal disclaimer banners.</p>
-
-        <h3>5. Unrealized Capital Gains & Sec 112A Exemption Pooling</h3>
-        <p>Track lot-level unrealized STCG/LTCG across active holdings and pool Section 112A equity LTCG exemption headroom (₹1,25,000 threshold/FY) with Section 55(2)(ac) grandfathering and statutory capital loss set-off rules (Section 70/71/74).</p>
-        <div class="screenshot">
-          <img src="assets/32_income_tax_hub.png" alt="Income & Tax Hub">
-          <div class="screenshot-caption">Income & Tax Hub with Salary/HRA, Chapter VI-A Deductions, and Old vs New Regime Comparison</div>
-        </div>
-        <div class="screenshot">
-          <img src="assets/33_capital_gains_unrealized.png" alt="Capital Gains & Tax Reports">
-          <div class="screenshot-caption">Tax Reports & Unrealized Capital Gains with Section 112A exemption pooling</div>
-        </div>
-      </section>
-
-      <!-- Market Research & Concall Intelligence -->
-      <section id="market-research" class="section">
-        <h2>Market Research & Concall Intelligence (Release v1.5.0)</h2>
-        <p>Access the <strong>Research & Intelligence Feed</strong> from your Dashboard to monitor corporate filings, broker research, and earnings concalls for your portfolio and watchlist holdings.</p>
-
-        <h3>1. Multi-Source News & Filings Aggregation</h3>
-        <p>Automatically aggregates NSE/BSE corporate announcements, Trendlyne concall audio/transcripts, Yahoo Finance <code>.NS</code> RSS news, and broker research reports.</p>
-        <div class="screenshot">
-          <img src="assets/35_research_intelligence_feed.png" alt="Market Research & Concall Intelligence Feed">
-          <div class="screenshot-caption">Market & Research feed showing corporate filings, concalls, and AI sentiment insights</div>
-        </div>
-
-        <h3>2. Edge AI Concall Analyzer</h3>
-        <p>Click <strong>Analyze Concall</strong> on any earnings call to run on-device <code>faster-whisper</code> INT8 transcription and <code>finbert-tone</code> INT8 ONNX sentiment analysis (zero external LLM calls), delivering Prepared vs Q&A Tone Divergence Alerts, Hedging Index, 4-Aspect Sentiment Scorecards (Demand, Margins, Guidance, CapEx), and Extractive Red Flags.</p>
-
-        <h3>3. Direct Broker API Integration &amp; Limitations</h3>
-        <p>Configure <strong>ICICI Direct Breeze</strong> (from <code>api.icicidirect.com</code>) or <strong>Zerodha Kite</strong> (from <code>developers.kite.trade</code>) under <strong>Profile &amp; Settings</strong> using your API Key and API Secret (encrypted with AES-256-GCM) to fetch live market quotes, and receive automated notifications for bond coupons, bond maturities, and stock corporate actions powered by APScheduler.</p>
-        <ul>
-          <li><strong>Daily Authentication:</strong> Both brokers issue daily-expiring tokens—re-authenticate once per day in Profile &amp; Settings.</li>
-          <li><strong>Import Scope:</strong> Direct API holdings/tradebook import is supported for <strong>ICICI Breeze</strong> (use Trade Book History mode for original buy dates). <strong>Zerodha Kite</strong> is used for live price quotes only; import Zerodha trades via Tradebook CSV (as Kite's trade API is limited to same-day trades and holdings lack transaction dates).</li>
-        </ul>
-        <div class="screenshot">
-          <img src="assets/34_broker_api_settings.png" alt="Broker API Integrations">
-          <div class="screenshot-caption">Broker API Integration settings in Profile &amp; Settings for ICICI Direct Breeze and Zerodha Kite</div>
-        </div>
-        <div class="screenshot">
-          <img src="assets/36_admin_scheduler_and_ai.png" alt="Background Job Scheduler & AI Model Management">
-          <div class="screenshot-caption">System Maintenance with AI Model Management and APScheduler Background Job Dashboard</div>
-        </div>
-      </section>
-
-      <!-- Getting Help -->
-      <section id="getting-help" class="section">
-        <h2>12. Getting Help & Reporting Bugs</h2>
-        <p>If you encounter a bug or have a feature request, please open an issue on the project's GitHub repository.
-          Your feedback is essential for improving the application!</p>
-        <ul>
-          <li><strong>Bug Reports:</strong> Describe the issue, steps to reproduce, and your system information</li>
-          <li><strong>Feature Requests:</strong> Explain the feature you'd like and how it would help</li>
-          <li><strong>Documentation:</strong> Check the online documentation for the latest guides</li>
-        </ul>
-      </section>
-
-      <!-- What's New -->
-      <section id="whats-new" class="section">
-        <h2>13. What's New & Release Highlights</h2>
-
-        <div style="margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border);">
-          <h3 style="color: var(--primary-dark); font-size: 1.4rem; margin-bottom: 12px;">🚀 What's New in Release v1.5.0 (Infrastructure, Data & Automation)</h3>
-
-          <h4>Market Research & Edge AI Concall Intelligence (FR8.2 / FR8.2.2)</h4>
-          <p>Aggregates NSE/BSE corporate filings, Trendlyne concall audio/transcripts, Yahoo Finance <code>.NS</code> news, and broker research. On-device <code>faster-whisper</code> INT8 + <code>finbert-tone</code> INT8 ONNX delivers Tone Divergence Alerts, Hedging Index, 4-Aspect Scorecards, and Extractive Red Flags.</p>
-
-          <h4>Direct Broker API Integration (NFR12)</h4>
-          <p>Connect Zerodha Kite and ICICI Breeze accounts directly on the Import page with AES-256-GCM encrypted credential storage.</p>
-
-          <h4>In-Process APScheduler & Automated Corporate Actions (#562, #607)</h4>
-          <p>Automated bond coupon payouts, bond maturity redemptions, and stock dividends/splits/bonuses with interactive notification receipts and an Admin Scheduler Dashboard.</p>
-
-          <h4>Security Hardening (#601, #602, #603)</h4>
-          <p>PII-free broker debug logging, production guard for diagnostic scripts, and admin JWT enforcement on system log/snapshot endpoints.</p>
-
-          <h4>Navigation &amp; Menu Reorganization</h4>
-          <p>Grouped sidebar navigation into collapsible sections (<strong>Markets &amp; Research</strong>, <strong>Tax &amp; Income</strong>, <strong>Administration</strong>) and consolidated <strong>Risk Profile</strong> and <strong>Broker Integrations</strong> into tabbed views under <strong>Profile &amp; Settings</strong>.</p>
-        </div>
-
-        <div style="margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border);">
-          <h3 style="color: var(--primary-dark); font-size: 1.4rem; margin-bottom: 12px;">🌟 What's New in Release v1.4.0 (Tax Readiness & Full Financial Picture)</h3>
-
-          <h4>Income Source & Entry Data Management (FR16.1 & FR16.2)</h4>
-          <p>Define custom income sources (Salary, Freelance, Rental, Dividends, Business) and log income entry transactions with gross amount, TDS, net amount, and AES-256 encrypted fields (<code>EncryptedString</code>).</p>
-
-          <h4>Statutory Section 10(13A) HRA Exemption Engine (FR16.5)</h4>
-          <p>Log detailed salary component breakdowns (Basic, DA, HRA, Rent Paid, Metro toggle) to calculate statutory Section 10(13A) HRA tax exemptions with 100% mathematical parity against benchmark Excel tax calculators.</p>
-
-          <h4>Chapter VI-A Tax Deductions & Statutory Progress Capping (FR16.3)</h4>
-          <p>Track tax-deductible investments and expenses (Section 80C ₹1.5L cap, Section 80D medical insurance, Section 80CCD(1B) NPS, Section 80TTA/80TTB interest) with visual statutory limit progress meters.</p>
-
-          <h4>Structured Tax Readiness Summary & Regime Comparison (FR16.4)</h4>
-          <p>Consolidate gross income, TDS credits, eligible deductions, and capital gains to compare tax liability between the <strong>Old Tax Regime</strong> and <strong>New Tax Regime (Section 115BAC)</strong> with CSV/PDF report exporters and legal notice banners.</p>
-
-          <h4>Unrealized Capital Gains & Sec 112A Exemption Pooling (FR6.5 Phase 2 & 3)</h4>
-          <p>FIFO lot unrealized STCG/LTCG tax engine, Section 112A equity LTCG exemption headroom pooling (₹1,25,000 threshold/FY), and Section 70/71/74 capital loss set-off rules.</p>
-        </div>
-
-        <div style="margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border);">
-          <h3 style="color: var(--primary-dark); font-size: 1.4rem; margin-bottom: 12px;">🚀 What's New in Release v1.3.0</h3>
-
-          <h4>Goal Projections & Monthly SIP Calculator</h4>
-          <p>Project long-term corpus growth and calculate required monthly contributions (ordinary annuity SIP) with dynamic track status badges (<strong>On Track</strong> / <strong>Off Track</strong>):</p>
-          <div class="screenshot">
-            <img src="assets/30_goal_projections_and_sip.png" alt="Goal Projections and SIP Calculator">
-            <div class="screenshot-caption">Goal detail view showing SIP calculation, target vs projected growth path, and track status</div>
-          </div>
-
-          <h4>Grable & Lytton Risk Profiler</h4>
-          <p>Evaluate financial risk tolerance via a 13-question questionnaire to determine your risk category and recommended asset allocation breakdown:</p>
-          <div class="screenshot">
-            <img src="assets/31_risk_profile_questionnaire.png" alt="Risk Profile Questionnaire and Assessment">
-            <div class="screenshot-caption">Risk assessment survey score and target asset allocation breakdown</div>
-          </div>
-
-          <h4>Android Background Sync & Security Isolation</h4>
-          <ul>
-            <li><strong>Android Background Sync:</strong> Native WorkManager daily portfolio snapshot engine</li>
-            <li><strong>Security Isolation:</strong> Tenant isolation and IDOR protections on Tax Reports, Goal Links, and PPF accounts</li>
-          </ul>
-        </div>
-
-        <div style="margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px dashed var(--border);">
-          <h3 style="color: var(--primary-dark); font-size: 1.4rem; margin-bottom: 12px;">🚀 What's New in Release v1.2.0</h3>
-
-          <h4>Advanced Benchmarking & Risk-Free Rate Overlay</h4>
-          <p>Compare portfolio returns against hybrid market benchmarks (CRISIL Hybrid, Nifty 50) and fixed risk-free interest rates.</p>
-
-          <h4>Fixed Deposit Bank Statement Import & Alias Management</h4>
-          <p>Import FD statements from HDFC, ICICI, and SBI PDFs, and manage unrecognized ticker aliases from the admin panel.</p>
-        </div>
-
-        <div>
-          <h3 style="color: var(--primary-dark); font-size: 1.4rem; margin-bottom: 12px;">✨ What's New in Release v1.1.0</h3>
-
-          <h4>Dark Theme</h4>
-          <p>Switch between light, dark, or system themes using the theme toggle in the header.</p>
-          <div class="screenshot">
-            <img src="assets/21_dark_theme.png" alt="Dark Theme">
-            <div class="screenshot-caption">Dark theme for comfortable night-time viewing</div>
-          </div>
-
-          <h4>Benchmark Comparison & Analytics</h4>
-          <p>Compare your portfolio returns against market indices like Nifty 50 or Sensex.</p>
-          <div class="screenshot">
-            <img src="assets/22_portfolio_analytics.png" alt="Portfolio Analytics">
-            <div class="screenshot-caption">Portfolio analytics with benchmark comparison and XIRR</div>
-          </div>
-
-          <h4>Investment Style Classification</h4>
-          <p>Understand your portfolio's style bias towards Growth or Value investing with P/E and P/B metrics.</p>
-          <div class="screenshot">
-            <img src="assets/26_investment_style.png" alt="Investment Style">
-            <div class="screenshot-caption">Investment Style gauge showing Growth vs Value bias with P/E and P/B breakdown</div>
-          </div>
-
-          <h4>Diversification Analysis</h4>
-          <p>Visual breakdown of your asset allocation by sector, asset class, and market cap:</p>
-          <div class="screenshot">
-            <img src="assets/23_asset_allocation.png" alt="Asset Allocation">
-            <div class="screenshot-caption">Diversification analysis with sector and asset type breakdown</div>
-          </div>
-
-          <h4>Expanded Import Support</h4>
-          <div class="screenshot">
-            <img src="assets/24_import_formats.png" alt="Import Formats">
-            <div class="screenshot-caption">Expanded import support for multiple brokers and RTAs</div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Footer -->
-      <footer style="text-align: center; padding: 40px; color: var(--text-light);">
-        <p>ArthSaarthi User Guide &copy; 2024-2026</p>
-        <p>For more information, visit the <a href="https://github.com/aashishbhanawat/ArthSaarthi">GitHub
-            Repository</a></p>
-      </footer>
+<section class="section">
+<h2 id="getting-started">01. Getting Started</h2>
+<p>Sign in with your account email and password. If you need a Server Mode account, contact your administrator. If the app opens <strong>Risk Profile</strong>, complete the Risk Tolerance Profile and select <strong>Submit</strong>, then open <strong>Dashboard</strong>. See <a href="#profile">Profile &amp; Settings</a> for questionnaire help.</p>
+<h3 id="record-and-verify-your-first-transaction">Record and verify your first transaction</h3>
+<p>Use this fictional purchase to practice recording a trade in a demo portfolio.</p>
+<ol>
+<li>Open <strong>Portfolios → Create New Portfolio</strong>. In <strong>Portfolio Name</strong>, enter <strong>Demo Investing</strong>, then select <strong>Create</strong>. Open the portfolio if the app leaves you on the portfolio list.</li>
+<li>Select <strong>Add Transaction</strong>. Set <strong>Asset Type</strong> to <strong>Stock</strong>. In <strong>Asset</strong>, search for <code>INFY</code> and select <strong>Infosys</strong> with ticker <strong>INFY</strong>. Set <strong>Transaction Type</strong> to <strong>Buy</strong>.</li>
+<li>Set <strong>Quantity</strong> to <strong>10</strong>, <strong>Price per Unit</strong> to <strong>₹1,000</strong>, <strong>Date</strong> to <strong>5 November 2025</strong>, and <strong>Fees (optional)</strong> to <strong>0</strong>. Enter <code>1000</code> in the price field, then select <strong>Save Transaction</strong>.</li>
+<li>Open <strong>Transactions</strong> and choose <strong>Demo Investing</strong> in the <strong>Portfolio</strong> filter. Look for one <strong>Buy</strong> row dated <strong>5 November 2025</strong>, with ticker <strong>INFY</strong>, quantity <strong>10</strong>, price <strong>₹1,000</strong>, and <strong>Total Value (INR)</strong> of <strong>₹10,000</strong>. If the row is missing, check the portfolio and clear any asset, type, or date filters.</li>
+<li>Reopen <strong>Demo Investing</strong> and check that <strong>Holdings</strong> shows 10 INFY shares. Open <a href="#dashboard">Dashboard</a> for the combined view across portfolios. The current value can differ from the ₹10,000 purchase total because it uses the available market price.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/18-add-transaction.jpg" alt="Light mode Add Transaction form showing the Stock and Buy fields used in the worked example">
+  <div class="screenshot-caption">Light mode Add Transaction form showing the Stock and Buy fields used in the worked example</div>
+</div>
+<h3 id="try-a-statement-import">Try a statement import</h3>
+<ol>
+<li>Create a separate empty portfolio, such as <strong>Demo Import</strong>, and download the <a href="assets/Handbook_Demo_Generic_Import.csv">Generic CSV sample</a>.</li>
+<li>Open <strong>Import</strong>. Under <strong>Select Portfolio</strong>, choose <strong>Demo Import</strong>. Set <strong>Statement Type</strong> to <strong>Generic CSV</strong>.</li>
+<li>Select <strong>Upload a file</strong>, choose the CSV, then select <strong>Upload and Preview</strong>. An empty portfolio should show <strong>New Transactions (3)</strong>.</li>
+<li>Review the ticker, date, quantity, and price on each row. Read <a href="#import-duplicates">Reviewing potential duplicates</a> before selecting <strong>Commit 3 Transactions</strong>. Then open <strong>Transactions</strong>, select the same portfolio, and verify the three saved rows.</li>
+</ol>
+<p>For actual Zerodha or ICICI Direct trades, download the tradebook from your own broker account and choose the matching <strong>Statement Type</strong>. See <a href="#import">Import Transactions</a> for the supported exports.</p>
+<h3 id="before-you-start">Before you start</h3>
+<p>The steps above follow the Server Mode web interface. Choose the setup that matches your installation.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Setup</th><th>What to expect</th></tr></thead>
+<tbody>
+<tr><td>Server Mode</td><td>Sign in to your hosted instance. A fresh installation may show a first-user administrator setup screen.</td></tr>
+<tr><td>Desktop Mode</td><td>Use the local single-user app. Server user-management controls may be hidden.</td></tr>
+<tr><td>Android</td><td>Follow the same workflows where available. Menu placement and feature availability can differ from the server web interface.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="find-your-way-around">Find your way around</h3>
+<ul>
+<li>Open <strong>Markets &amp; Research</strong> for <a href="#market-research">Research &amp; News</a> and <a href="#watchlists">Watchlists</a>.</li>
+<li>Open <strong>Tax &amp; Income</strong> for <a href="#tax-readiness">Income &amp; Tax Hub</a> and <a href="#capital-gains">Capital Gains</a>. <a href="#admin">Administration</a> appears for authorized accounts.</li>
+<li>Choose <strong>Light</strong>, <strong>Auto</strong> (system theme), or <strong>Dark</strong> in the app header. Select <strong>Help for this section</strong> where shown to open the matching <a href="#getting-help">help topic</a>.</li>
+<li>Open <strong>Automated Activity Receipts</strong> to check whether the app already recorded an event before entering it yourself.</li>
+<li>Use <strong>Profile &amp; Settings → Data &amp; System → Download Backup</strong> to <a href="#backup-restore">export a copy of your data</a>. Select <strong>Logout</strong> when you finish on a shared device.</li>
+</ul>
+</section>
+<section class="section">
+<h2 id="dashboard">02. Dashboard</h2>
+<div class="screenshot">
+  <img src="assets/01-dashboard.jpg" alt="Light mode demo Dashboard with summary cards, the 30-day Portfolio History chart and Portfolio Value legend, and the full Asset Allocation pie with TCS and INFY legend entries">
+  <div class="screenshot-caption">Light mode demo Dashboard with summary cards, the 30-day Portfolio History chart and Portfolio Value legend, and the full Asset Allocation pie with TCS and INFY legend entries</div>
+</div>
+<ol>
+<li>Open Dashboard to see combined values for your portfolios.</li>
+<li>Read Total Value, Unrealized P/L, and Realized P/L. Open a portfolio for the positions and transactions behind an amount.</li>
+<li>Change the Portfolio History range. Inspect allocation and movers for the current view and drill into the relevant portfolio for details.</li>
+</ol>
+<h3 id="dashboard-summary-cards">Summary cards</h3>
+<p>Total Value is the tracked portfolio value based on available valuations. Unrealized P/L is the gain or loss on positions still held. Realized P/L is based on completed disposals. These measures answer different questions. Check quantities, prices, currencies, and cost basis when a total surprises you.</p>
+<h3 id="dashboard-portfolio-history">Portfolio History</h3>
+<p>Select 7D, 30D, 1Y, or All. The curve shows recorded portfolio values over time. Contributions, withdrawals, and market changes can all move it. An account with a short history may have few or no recorded points.</p>
+<h3 id="dashboard-asset-allocation">Asset Allocation</h3>
+<p>Read the legend and chart together. Inspect a slice to see its share or value when displayed. Small positions can be grouped as Other. A holding with no positive value can be absent from the chart even when its units appear in Holdings.</p>
+<h3 id="dashboard-top-movers">Top Movers</h3>
+<p>Read Top Gainers and Top Losers for the displayed time window. Check the underlying quote when an asset is absent or the move looks stale.</p>
+<h3 id="privacy-mode">Privacy Mode</h3>
+<p>Select the eye control to mask sensitive dashboard figures. The history chart has a privacy placeholder and allocation tooltip values are masked in Privacy Mode. Before sharing a screen, verify every visible panel, tooltip, and account label. Use a demo account for documentation images.</p>
+<div class="callout callout-tip">Example. If you buy a position for ₹10,000 and its market value rises to ₹11,500, the ₹1,500 gain is unrealized while you hold it. A later sale produces a realized result on the quantity sold.</div>
+</section>
+<section class="section">
+<span id="managing-portfolios"></span>
+<h2 id="portfolios">03. Portfolios and Holdings</h2>
+<div class="screenshot">
+  <img src="assets/08-portfolio-actions.jpg" alt="Demo portfolio with the Additional actions menu open">
+  <div class="screenshot-caption">Demo portfolio with the Additional actions menu open</div>
+</div>
+<h3 id="creating-portfolio">Creating a Portfolio</h3>
+<ol>
+<li>Open Portfolios and select Create New Portfolio. Enter a name and select Create. Select a portfolio name to open it.</li>
+<li>Read the summary and Holdings. The available groups depend on the portfolio&#x27;s assets. Select an asset row or name to see its detail.</li>
+<li>Use <strong>View History</strong> to inspect transactions for this portfolio and <strong>Add Transaction</strong> for new records and corporate actions. Use <strong>Additional actions → Add ESPP/RSU Award</strong> for employee awards.</li>
+</ol>
+<h3 id="deleting-portfolio">Deleting a Portfolio</h3>
+<p>Use the delete action on a portfolio card after checking the account, name, and backup. Deleting a portfolio removes its data.</p>
+<p>Holdings reference. Check remaining units, average price and cost basis, latest available quote or NAV, current value, and P/L. A quote of N/A means a price is unavailable. For stocks and mutual funds, the app uses zero as current value for an unavailable price. Check the holding and symbol before interpreting the apparent loss. An unlisted security can have units and acquisition history without a live price.</p>
+<p>Holding detail. Review transaction history, buy lots, and performance figures. XIRR annualizes dated cash flows. The portfolio XIRR label <strong>Excludes trade fees</strong> describes its gross cash-flow convention. Check the convention of any other return figure before comparing it with net P/L. A short holding period can produce an unusually large annualized result.</p>
+<div class="screenshot">
+  <img src="assets/19-holding-lots.jpg" alt="Current Holdings Breakdown with remaining units and transaction history for the synthetic INFY holding">
+  <div class="screenshot-caption">Current Holdings Breakdown with remaining units and transaction history for the synthetic INFY holding</div>
+</div>
+<p>Advanced Analytics. Open Diversification Analysis and inspect By Asset Class, By Geography, By Market Cap, By Sector (Equities), By Industry (Equities), and By Investment Style (Equities). A group can be unavailable when holdings lack the classification. In Benchmark Comparison, use Select benchmark and read overlapping dates, the comparison chart, and summary metrics such as Alpha where shown. Portfolio and benchmark results can change with the chosen time range and available price data.</p>
+<div class="screenshot">
+  <img src="assets/20-portfolio-diversification.jpg" alt="Light mode Diversification Analysis with all six demo portfolio pie charts and their legends">
+  <div class="screenshot-caption">Light mode Diversification Analysis with all six demo portfolio pie charts and their legends</div>
+</div>
+<div class="screenshot">
+  <img src="assets/21-portfolio-benchmark.jpg" alt="Light mode Benchmark Comparison showing portfolio and Nifty 50 XIRR, Alpha, and the chart with both axes and legend entries">
+  <div class="screenshot-caption">Light mode Benchmark Comparison showing portfolio and Nifty 50 XIRR, Alpha, and the chart with both axes and legend entries</div>
+</div>
+<div class="callout callout-tip">Example. The demo fixture leaves 7 INFY shares and 5 TCS shares. Their remaining cost basis is ₹7,000 and ₹11,250. At capture, the portfolio&#x27;s XIRR was 12.04%. Current holding XIRR was 14.13% for INFY and 13.36% for TCS. The remaining lots had CAGRs of 14.11% and 13.33% respectively. These figures change with quotes and the valuation date. A positive annualized return can coexist with a negative day&#x27;s price change. If a holding is missing, check the selected portfolio, transaction date and direction, import mappings, and remaining units.</div>
+</section>
+<section class="section">
+<span id="managing-transactions"></span>
+<h2 id="transactions">04. Transactions</h2>
+<div class="screenshot">
+  <img src="assets/03-transaction-history.jpg" alt="The updated synthetic trades and example FD activity in Transaction History">
+  <div class="screenshot-caption">The updated synthetic trades and example FD activity in Transaction History</div>
+</div>
+<h3 id="transaction-history">Transaction History</h3>
+<ol>
+<li>Select Transactions, then choose Portfolio. Choose Asset after the portfolio has loaded. Keep All Assets for the full set.</li>
+<li>Choose Type and use the date controls to narrow the results. The live type list includes Buy, Sell, Dividend, DRIP, Coupon, Split, Bonus, Merger, Demerger, RSU Vest, and ESPP Purchase. It has no dedicated FD Deposit or FD Maturity filter.</li>
+<li>Review each row&#x27;s date, asset, type, quantity, price, and total. Use pagination when present. Use Reset to clear filters.</li>
+<li>Use Edit to correct a record. Review the consequences before selecting Delete and confirming, especially if related lots or actions exist.</li>
+</ol>
+<h3 id="adding-transaction">Entering a transaction</h3>
+<div class="screenshot">
+  <img src="assets/18-add-transaction.jpg" alt="Add Transaction form showing the controls for a stock purchase in the demo portfolio">
+  <div class="screenshot-caption">Add Transaction form showing the controls for a stock purchase in the demo portfolio</div>
+</div>
+<ol>
+<li>Open Portfolios → your portfolio → Add Transaction.</li>
+<li>Select the asset type. Search for the asset by ticker or name. Confirm the exchange, identifier, or fund plan before selecting a result.</li>
+<li>Choose the transaction type. Complete the date, units, unit price, currency, fees, and any fields displayed for the selected type.</li>
+<li>Select Save Transaction. Check both Transaction History and Holdings.</li>
+<li>For a sell, check your available units on that date and any lot controls. FIFO uses oldest available units first. When an applicable screen offers another method or specific lots, confirm the selected lots before saving. Check filing treatment separately from the record-entry workflow.</li>
+</ol>
+<div class="callout callout-tip">Examples. Buy 10 at ₹1,000, then sell 3 at ₹1,150 with fees zero. Sale proceeds are ₹3,450 and the sold lot basis is ₹3,000, giving a gross gain of ₹450. Seven units and ₹7,000 of cost basis remain. For a USD example, a purchase of 10 shares at $100 with USD/INR 80 costs ₹80,000 before fees. A sale of 4 shares at $110 with rate 82 yields ₹36,080 before fees. The proportional INR acquisition basis is ₹32,000 in this single-lot example. Compare displayed native amounts, applicable exchange rates, and how the report expresses the gain. A tax report may use a different conversion convention.</div>
+<h3 id="corporate-actions">Corporate actions</h3>
+<ol>
+<li>Open <strong>Add Transaction</strong>, select the source asset, set <strong>Transaction Type</strong> to <strong>Corporate Action</strong>, then choose <strong>Action Type</strong>.</li>
+<li>For <strong>Dividend</strong>, enter the cash details and use <strong>Reinvest Dividend?</strong> when the distribution buys additional units. For <strong>Stock Split</strong> and <strong>Bonus Issue</strong>, confirm the date and ratio against the notice.</li>
+<li>For <strong>Demerger/Spin-off</strong>, enter <strong>Record Date</strong>, <strong>Demerger Ratio (new:old)</strong>, <strong>Cost Allocation to Demerged (%)</strong>, and <strong>Demerged Company Ticker</strong>. For <strong>Merger/Amalgamation</strong>, confirm the destination security and enter the announced exchange ratio in the displayed fields. For <strong>Ticker Rename</strong>, verify the replacement ticker and effective date.</li>
+<li>Select <strong>Save Transaction</strong>. Verify resulting units and basis in both Holdings and Transaction History. Check <strong>Automated Activity Receipts</strong> before adding an event that the app may already have recorded.</li>
+</ol>
+<div class="callout callout-tip">Examples. A 2-for-1 split on 10 shares with ₹1,000 basis leaves 20 shares with ₹50 per share and unchanged total basis. For a demerger followed by a merger, start with 100 parent shares at ₹100 and one destination share at ₹10. A 1-for-2 demerger allocating 25% of the parent&#x27;s basis adds 50 destination shares with ₹2,500 in basis. A later 1-for-4 merger of the remaining 100 parent shares adds 25 more destination shares and transfers ₹7,500 of basis. The destination ends with 76 shares and ₹10,010 total basis. Enter the events on their respective dates and verify the first event before entering the second.</div>
+<div class="callout callout-info">Troubleshooting. An empty list can be a portfolio, asset, or date mismatch. An oversell can occur when a buy was dated after a sell or opening holdings are incomplete. Fix the source history before repeating the sell.</div>
+</section>
+<section class="section">
+<h2 id="asset-types">05. Asset Types</h2>
+<p>Stocks, ETFs, and foreign equities. Select the appropriate supported type in Add Transaction. Confirm exchange, ticker, currency, units, trade price and fees. Review quote availability, lot dates, and FX in the holding view. Example. Two stocks with similar tickers can belong to different exchanges. Verify the listed company and currency before selecting either.</p>
+<p>Mutual funds. Search for the exact plan and option. Confirm identifiers and units against the statement. Enter purchase or redemption using the relevant NAV and date. Distinguish direct and regular plans and growth and payout options. If a NAV is unavailable, check the fund mapping and transaction history before changing data.</p>
+<p>Bonds. Search for the security and enter the investment using the required fields. Confirm face value, coupon rate, coupon schedule, and maturity against the issuer. Inspect the bond holding after saving. Review coupon activity and maturity redemptions in history and receipts. Example. The annual coupon amount at 8% on ₹10,000 face value is ₹800 before any frequency or schedule adjustments. Market value can differ from face value.</p>
+<h3 id="tracking-fixed-deposits">Fixed deposits</h3>
+<ol>
+<li>Select Add Transaction → Fixed Deposit, or choose the matching FD statement in Import.</li>
+<li>Enter institution, principal, annual rate, start and maturity dates, compounding frequency, and payout frequency when shown. Verify the inputs against the deposit advice. Save.</li>
+<li>Open Holdings → Deposits and select the deposit. Compare principal, accrued or current value, projected maturity, and any payout history.</li>
+<li>For a matured deposit, open <strong>Transactions</strong>, select the same <strong>Portfolio</strong>, and leave <strong>Type</strong> on <strong>All</strong>. Use <strong>Start Date</strong> and <strong>End Date</strong> to narrow the list. Look for <strong>FD_DEPOSIT</strong> and <strong>FD_MATURITY</strong>, compare the <strong>Total Value (INR)</strong> amounts, and use <strong>View details</strong> to confirm the asset and date. Review these records before entering another maturity event.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/10-fd-maturity-history.jpg" alt="Transaction History with the ₹10,000 synthetic deposit and the ₹10,799.43 maturity row">
+  <div class="screenshot-caption">Transaction History with the ₹10,000 synthetic deposit and the ₹10,799.43 maturity row</div>
+</div>
+<p>The demo records show a ₹10,000 deposit and a recorded maturity amount of ₹10,799.43. A simplified example using exactly one annual interest period at 8% gives ₹10,800. Compare the recorded result with your deposit advice and check the dates, compounding and payout settings if amounts differ.</p>
+<h3 id="tracking-recurring-deposits">Recurring deposits</h3>
+<p>Choose Recurring Deposit. Enter institution, installment, start date, tenure, rate, and compounding where offered. Open Deposits to see the detail and projected maturity. For ₹1,000 paid twelve times, total scheduled contributions are ₹12,000. Interest depends on when each installment is credited. Verify elapsed payments before reconciling value.</p>
+<h3 id="tracking-ppf">PPF</h3>
+<p>Choose PPF Account. On first setup, enter the institution, opening date, account details, and first contribution. For later contributions select the existing account and enter the amount and date. Find the Government Schemes section and open its passbook for balances, contributions, and interest credits. If credits differ, check the contribution date and the app&#x27;s configured rates for that period. Keep account numbers outside screenshots and support attachments.</p>
+</section>
+<section class="section">
+<span id="espp-rsu"></span>
+<h2 id="employee-plans">06. Employee Awards</h2>
+<ol>
+<li>Open the portfolio → Additional actions → Add ESPP/RSU Award.</li>
+<li>For an RSU vest, supply stock, vest date, quantity, and vest-date fair market value. Record sell-to-cover if it applies and reconcile gross units, units withheld or sold, and remaining units.</li>
+<li>For an ESPP purchase, enter stock, purchase date, quantity, purchase price, and purchase-date FMV in the fields shown.</li>
+<li>Review the recorded lot and the related transactions. When shares are sold later, check the lot and basis with the award and sale statements.</li>
+</ol>
+<div class="callout callout-tip">Example. A 10-share vest and a 3-share sell-to-cover leaves 7 shares in a simplified example. Verify dates, currency, FMV, and net share quantity. If basis looks wrong, check whether the purchase price, FMV, or withholding amount was entered into the wrong field.</div>
+</section>
+<section class="section">
+<span id="importing-transactions"></span>
+<h2 id="import">07. Import Transactions</h2>
+<div class="screenshot">
+  <img src="assets/02-import-preview.jpg" alt="Generic CSV Import Preview with three new trades in the empty Handbook Import Preview Demo portfolio">
+  <div class="screenshot-caption">Generic CSV Import Preview with three new trades in the empty Handbook Import Preview Demo portfolio</div>
+</div>
+<ol>
+<li>Open Import. Under Select Portfolio, choose the target account portfolio.</li>
+<li>Choose Statement Type using the exact report name below. Select Upload a file, choose the file, then select Upload and Preview.</li>
+<li>If the app prompts to unlock an encrypted PDF, enter the document password. Keep the password and the statement out of support images.</li>
+<li>In Import Preview, review New Transactions, duplicates, mapping requirements, and invalid rows when present. Check dates, quantities, prices, fees, instrument and direction. For deposits reconcile principal, maturity values and dates against the advice.</li>
+<li>For a row requiring mapping, use the offered Map Ticker action, look up the exact security or scheme, verify its identifier and select the matching asset. Leave uncertain rows unselected. Confirm what status they move to after mapping.</li>
+<li>Review selected rows and the count on Commit. Duplicates are typically left unselected. Re-importing the same file should not add those rows by default. An explicit override can create an extra record. Verify why a flagged row should be included before selecting it.</li>
+<li>Commit, open Transactions, choose the same portfolio and date range, and match the persisted rows. For FD imports also inspect Deposits. If a response is interrupted, check history before repeating the commit.</li>
+</ol>
+<h3 id="import-duplicates">Reviewing potential duplicates</h3>
+<p>Compare flagged rows with <strong>Transaction History</strong> for the selected portfolio. Check the ticker, date, transaction type, quantity, and unit price. Leave matching rows unselected. If all rows are duplicates, <strong>Commit 0 Transactions</strong> is disabled by default. Select a flagged row only after verifying that it represents a separate transaction.</p>
+<p>Try <a href="assets/Handbook_Demo_Generic_Import.csv">Handbook_Demo_Generic_Import.csv</a> as <strong>Generic CSV</strong>. An empty demo portfolio shows three new rows. After committing, look for two buys (₹10,000 and ₹11,250) and one sale (₹3,450), with zero fees. Previewing the same file again in that portfolio should show <strong>Potential Duplicates (3)</strong> and a disabled <strong>Commit 0 Transactions</strong> button.</p>
+<div class="screenshot">
+  <img src="assets/07-duplicate-preview.jpg" alt="Generic CSV preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit">
+  <div class="screenshot-caption">Generic CSV preview in Handbook Demo Portfolio with three potential duplicates and disabled Commit</div>
+</div>
+<h3 id="statement-type-reference">Statement Type reference</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Statement Type</th><th>Asset Class &amp; Notes</th></tr></thead>
+<tbody>
+<tr><td><strong>Generic CSV</strong></td><td>Use the <a href="assets/Handbook_Demo_Generic_Import.csv">sample header</a> and enter dates as <code>YYYY-MM-DD</code></td></tr>
+<tr><td><strong>Zerodha Tradebook (CSV)</strong></td><td>Download the equity tradebook CSV from your Zerodha account and upload it in its original format</td></tr>
+<tr><td><strong>ICICI Direct Tradebook (CSV)</strong></td><td>Download the tradebook CSV from your ICICI Direct account and upload it in its original format</td></tr>
+<tr><td><strong>ICICI Direct Portfolio Equity (CSV/XLS)</strong></td><td>Supported equity portfolio export layout (file extension alone is insufficient)</td></tr>
+<tr><td><strong>MFCentral CAS (XLSX) - Mutual Funds</strong></td><td>Consolidated mutual fund statement workbook</td></tr>
+<tr><td><strong>CAMS Statement (XLSX) - Mutual Funds</strong></td><td>CAMS mutual fund transaction workbook</td></tr>
+<tr><td><strong>Zerodha Coin (CSV/XLSX) - Mutual Funds</strong></td><td>Coin mutual fund transaction export</td></tr>
+<tr><td><strong>KFintech Statement (PDF) - Mutual Funds</strong></td><td>KFintech mutual fund transaction PDF</td></tr>
+<tr><td><strong>KFintech Transaction (XLS) - Mutual Funds</strong></td><td>KFintech mutual fund transaction workbook</td></tr>
+<tr><td><strong>ICICI Securities MF (PDF) - Mutual Funds</strong></td><td>ICICI Securities mutual fund PDF</td></tr>
+<tr><td><strong>Zerodha Dividend (XLSX) - Equity</strong></td><td>Equity dividend workbook</td></tr>
+<tr><td><strong>ICICI DEMAT Dividend (PDF) - Equity</strong></td><td>DEMAT dividend statement</td></tr>
+<tr><td><strong>HDFC Bank FD Statement (PDF) - FD</strong></td><td>HDFC Bank fixed deposit statement</td></tr>
+<tr><td><strong>ICICI Bank FD Statement (PDF) - FD</strong></td><td>ICICI Bank fixed deposit statement</td></tr>
+<tr><td><strong>SBI FD Statement (PDF) - FD</strong></td><td>SBI fixed deposit statement</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="direct-broker-api-sync-icici-breeze">Direct Broker API Sync (ICICI Breeze)</h3>
+<ol>
+<li>Open Profile &amp; Settings → Broker Integrations and configure ICICI Breeze. Complete the provider&#x27;s authentication steps and verify status.</li>
+<li>Return to Import → Direct Broker API Sync (ICICI Breeze). Choose Target Portfolio and Import Mode.</li>
+<li>Current Holdings Snapshot uses a snapshot date and current positions. The broker snapshot does not supply original buy dates. Check Import Date for All Holdings. Use Trade Book History when actual trade dates in the available history are needed.</li>
+<li>Review the returned data and verify the saved rows before repeating. For Zerodha trades, choose the corresponding file upload option. Profile &amp; Settings describes the separate Zerodha quote connection.</li>
+</ol>
+<div class="callout callout-info">Troubleshooting. For zero rows, check the selected format, report subtype, date range, and password. An alternate portfolio spreadsheet can have the right extension and an unsupported layout. For missing sell lots, import the opening holdings or earlier buys first. If a fund label is ambiguous, match the plan, option, and identifier before committing. For an expired broker session, re-authenticate in Broker Integrations and review the portfolio before retrying.</div>
+</section>
+<section class="section">
+<span id="managing-goals"></span>
+<h2 id="goals">08. Goals</h2>
+<ol>
+<li>Open <strong>Goals → Create Goal</strong>. Fill <strong>Goal Name</strong>, <strong>Target Amount</strong>, <strong>Target Date</strong>, and <strong>Expected Annual Return (%)</strong>, then select <strong>Create Goal</strong>.</li>
+<li>Open the goal. Select <strong>Link Item</strong>, choose a portfolio or search for an asset, and select <strong>Link</strong>. Confirm that it appears under <strong>Linked Items</strong>.</li>
+<li>Compare <strong>Current Amount</strong>, <strong>Projected Future Value</strong>, <strong>Required Monthly SIP</strong>, <strong>Goal Status</strong>, and the <strong>Growth Projection Path</strong>. Review the return assumption, target date, and current value together.</li>
+<li>Update targets or links when plans change. Review the goal before using its delete control.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/11-goal-setup.jpg" alt="Create New Goal form for a fictional ₹1,00,000 education goal">
+  <div class="screenshot-caption">Create New Goal form for a fictional ₹1,00,000 education goal</div>
+</div>
+<div class="screenshot">
+  <img src="assets/12-goal-projection.jpg" alt="Light mode Growth Projection Path with the Projected Value and Target Path lines, both legend entries, date and rupee axis labels, and the linked demo portfolio">
+  <div class="screenshot-caption">Light mode Growth Projection Path with the Projected Value and Target Path lines, both legend entries, date and rupee axis labels, and the linked demo portfolio</div>
+</div>
+<div class="callout callout-tip">Example. ₹20,000 linked to a ₹100,000 target is 20% funded before any projection. If the progress looks wrong, check linked holdings, current quotes, valuation, and goal dates. A projection depends on its assumptions.</div>
+</section>
+<section class="section">
+<h2 id="market-research">09. Research &amp; News</h2>
+<div class="screenshot">
+  <img src="assets/04-research-news.jpg" alt="Research and News with category tabs and demo holding filters">
+  <div class="screenshot-caption">Research and News with category tabs and demo holding filters</div>
+</div>
+<p>Open Markets &amp; Research → Research &amp; News. Choose All Holdings or select a ticker to narrow the feed. Use the five tabs to separate the content.</p>
+<ul>
+<li>All Insights combines the available research categories.</li>
+<li>News &amp; Pulse shows market news and company announcements.</li>
+<li>Broker Targets shows broker research, headline ratings, and targets when available. Open the source for call date, broker, and assumptions.</li>
+<li>Earnings Concalls shows recordings or filings and Analyze Concall.</li>
+<li>Quarterly Results shows selected company reporting articles and filings.</li>
+</ul>
+<p>Click Sync Now once. It can run in the background for several minutes. Read the final fetched and saved or updated counts and the provider summary. A completion can list a failed provider. If a card names the wrong issuer or period, open its source filing to confirm the company, ticker and reporting period. Ticker tags and card labels are matched automatically. Headline age and refresh time measure different things.</p>
+<h3 id="analyze-concall">Analyze Concall</h3>
+<ol>
+<li>Open Earnings Concalls, find the call and select Listen Concall Audio or Read Filing PDF when available. Verify the company and quarter.</li>
+<li>Select Analyze Concall, then Transcribe &amp; Analyze Audio for an audio-only item. The CPU estimate is 10–20 minutes. If the initial request stops waiting and the dialog reports background processing, let the periodic check run or use Refresh &amp; Check Results.</li>
+<li>To use the issuer transcript, select Paste Custom Transcript. Paste the discussion and Q&amp;A text, then select Analyze Text. A saved report can offer Re-analyze with Custom Text.</li>
+<li>Reopen saved output with View AI Insights. The source tag identifies audio-derived or user-pasted input. Read tone, hedging, aspect scores, risk flags, targets, and extracted takeaways when present.</li>
+<li>Verify extracted financial amounts and periods in the official source. For example, the audio may preserve revenue but mishear a profit value.</li>
+</ol>
+<div class="callout callout-info">Troubleshooting. Check holdings or watchlist coverage, the ticker filter, and source availability for an empty feed. If analysis remains pending after a page reset, revisit the card and check for View AI Insights before starting again. Ask an administrator to check shared models if audio analysis repeatedly fails.</div>
+</section>
+<section class="section">
+<h2 id="watchlists">10. Watchlists</h2>
+<ol>
+<li>Open <strong>Markets &amp; Research → Watchlists</strong>. Select <strong>Create Watchlist</strong>, enter <strong>Watchlist Name</strong>, select <strong>Save</strong>, and choose it under <strong>My Watchlists</strong>.</li>
+<li>Select <strong>Add Asset</strong>, search by ticker or company name, choose the correct listing, and select <strong>Add to Watchlist</strong>.</li>
+<li>Use the available list and row actions to switch lists, edit a list or remove tracked items. Watchlist membership alone records no trade.</li>
+<li>Read quotes together with the timestamp and availability where shown. Check a particular ticker in Research &amp; News for related cards.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/13-watchlist.jpg" alt="Light mode Demo Market Watch with TCS selected in Add Asset to Watchlist, showing the full name TATA CONSULTANCY SERVICES LTD.">
+  <div class="screenshot-caption">Light mode Demo Market Watch with TCS selected in Add Asset to Watchlist, showing the full name TATA CONSULTANCY SERVICES LTD.</div>
+</div>
+<p>If a company name is shortened in the watchlist table, open <strong>Add Asset</strong> and select the matching search result to read the full name. Select <strong>Cancel</strong> to close the dialog after checking the name.</p>
+<div class="callout callout-tip">Example. Create “Demo Market Watch” and add INFY and TCS. If a quote is N/A, check the listing or source availability. Close the add dialog with Cancel or Escape if you opened it by accident.</div>
+</section>
+<section class="section">
+<h2 id="tax-readiness">11. Income &amp; Tax Hub</h2>
+<p>Open Tax &amp; Income → Income &amp; Tax Hub. Use its three views.</p>
+<h3 id="income-tds-ledger">Income &amp; TDS Ledger</h3>
+<ol>
+<li>Select + Add Source and identify the income source or category.</li>
+<li>Select <strong>+ Log Income Entry</strong> and choose the source. Enter <strong>Financial Year</strong>, <strong>Entry Date</strong>, <strong>Gross Amount (₹)</strong>, and <strong>TDS Deducted (₹)</strong>. Review the calculated <strong>Net Received (₹)</strong> and enter optional notes.</li>
+<li>For Salary, complete the relevant salary breakdown and HRA inputs where shown, including rent and the applicable location setting.</li>
+<li>Select <strong>Log Entry</strong> and check <strong>Defined Income Sources</strong> and <strong>Income Log Ledger</strong>.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/14-income-tds-ledger.jpg" alt="Income &amp; TDS Ledger with a fictional consulting source and gross, withheld and net amounts">
+  <div class="screenshot-caption">Income &amp; TDS Ledger with a fictional consulting source and gross, withheld and net amounts</div>
+</div>
+<div class="callout callout-tip">Example. An entry with ₹10,000 gross and ₹1,000 TDS has ₹9,000 net if there are no other adjustments. Compare the saved entry with your record.</div>
+<h3 id="tax-deductions-chapter-vi-a">Tax Deductions (Chapter VI-A)</h3>
+<ol>
+<li>Open the tab and choose the financial year if offered.</li>
+<li>Select <strong>+ Log Tax Deduction</strong>, choose <strong>Deduction Section</strong>, and enter the title, amount and payment date. Select <strong>Save Deduction</strong> and check <strong>Tax Deduction Entries</strong> and <strong>Statutory Section Limits &amp; Progress</strong>.</li>
+<li>Review which amounts the summary counts under each regime. Consult current filing guidance for the applicable year and your circumstances.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/15-tax-deductions.jpg" alt="Tax deductions tab showing one synthetic ₹2,500 entry and progress by section">
+  <div class="screenshot-caption">Tax deductions tab showing one synthetic ₹2,500 entry and progress by section</div>
+</div>
+<div class="callout callout-tip">Example. The demo uses one ₹2,500 entry. Check for duplication before adding more entries.</div>
+<h3 id="tax-readiness-summary">Tax Readiness Summary</h3>
+<ol>
+<li>Select the financial year and review Gross Income &amp; TDS Credits and Chapter VI-A Deductions.</li>
+<li>Compare Old Tax Regime and New Tax Regime estimates. Open relevant breakdowns and check the result against ledger records.</li>
+<li>Use CSV Export and other export controls if shown in your build.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/16-tax-readiness-summary.jpg" alt="Tax Readiness Summary with financial-year and export controls, both regime comparisons, and the supporting income and deduction totals">
+  <div class="screenshot-caption">Tax Readiness Summary with financial-year and export controls, both regime comparisons, and the supporting income and deduction totals</div>
+</div>
+<div class="callout callout-info">Troubleshooting. If a figure is blank or inconsistent, confirm the financial year, dates, source, and gross versus net input before retrying.</div>
+</section>
+<section class="section">
+<h2 id="capital-gains">12. Capital Gains and Tax Reports</h2>
+<div class="screenshot">
+  <img src="assets/05-tax-reports.jpg" alt="Capital Gains tab showing fictional realized gains, the net taxable summary, exemption headroom, and the Loss Ledger control">
+  <div class="screenshot-caption">Capital Gains tab showing fictional realized gains, the net taxable summary, exemption headroom, and the Loss Ledger control</div>
+</div>
+<p>Open Tax &amp; Income → Capital Gains. The screen is titled Tax Reports. Check Financial Year and Tax Slab (%) where displayed. These controls affect the estimate. They do not edit historical trade prices.</p>
+<h3 id="capital-gains-tab">Capital Gains tab</h3>
+<ol>
+<li>Choose the financial year. Review Total STCG, Total LTCG, the tax estimates, the Net Taxable Capital Gains Summary, and realized rows.</li>
+<li>Select Loss Ledger to inspect eligible carry-forward entries or add a supported entry. Check financial year, category, and amounts against the records you intend to use.</li>
+<li>Review Unrealized Capital Gains &amp; Exemption Headroom and select View Lot Breakdown to inspect the acquisition date, holding period, remaining units, and estimated gain.</li>
+<li>Inspect Tax-Loss Harvesting Opportunities and ITR-2 Schedule CG (Advance Tax Breakdown) when present. These views model or summarize amounts. A holding remains open until a transaction is recorded.</li>
+<li>Select Export CSV where shown, then compare the exported year, categories, and sums with the screen.</li>
+</ol>
+<div class="callout callout-tip">Example. The synthetic sale in the demo fixture realizes ₹450 of gross gain. Other years or recorded losses can change the report summary.</div>
+<h3 id="loss-ledger">Loss Ledger</h3>
+<ol>
+<li>From <strong>Tax Reports → Capital Gains</strong>, select <strong>Loss Ledger</strong> to open <strong>Carry-Forward Capital Loss Ledger</strong>.</li>
+<li>Under <strong>Add Brought-Forward Loss Record</strong>, enter <strong>Financial Year (FY)</strong>, <strong>Assessment Year (AY)</strong>, the <strong>ITR Filed On Time</strong> selection, and the respective <strong>STCL Amount (₹)</strong> or <strong>LTCL Amount (₹)</strong>.</li>
+<li>Select <strong>Save Loss Entry</strong>. Verify the saved year, amounts, filing status and <strong>8-Year Meter</strong> under <strong>Brought-Forward Loss Records</strong>.</li>
+</ol>
+<div class="screenshot">
+  <img src="assets/17-loss-ledger.jpg" alt="Carry-Forward Capital Loss Ledger showing one fictional record, all add-record fields, and the Close and Save Loss Entry controls">
+  <div class="screenshot-caption">Carry-Forward Capital Loss Ledger showing one fictional record, all add-record fields, and the Close and Save Loss Entry controls</div>
+</div>
+<h3 id="schedule-fa-foreign-assets">Schedule FA (Foreign Assets)</h3>
+<p>Open the tab and select the period controls offered. Review the foreign asset detail, issuer, currency and report values. Reconcile the units, dates and money amounts from the statement before using an export.</p>
+<h3 id="dividend-report">Dividend Report</h3>
+<p>Open the tab and review dividend dates, issuers, amounts, and currencies. Check whether the source event was imported or entered manually. Review the year and rows before exporting. Troubleshooting. A lot can be missing because the buy was never recorded, the symbol or dates differ, or the report window excludes it. A foreign gain can be presented separately in native currency. Use the guidance shown in the report for your chosen period, alongside source records.</p>
+</section>
+<section class="section">
+<h2 id="profile">13. Profile &amp; Settings</h2>
+<p>Account &amp; Security. Open this tab, update permitted profile fields, and select Save Changes. To change a password, use the fields in Change Password and select Update Password. Use a password manager if appropriate. If the control is disabled, check fields for changes or validation errors.</p>
+<h3 id="risk-profile">Risk Profile</h3>
+<div class="screenshot">
+  <img src="assets/06-risk-questionnaire.jpg" alt="First step of the demo Risk Tolerance Profile">
+  <div class="screenshot-caption">First step of the demo Risk Tolerance Profile</div>
+</div>
+<p>Open the tab to start the 13-step Risk Tolerance Profile. Choose a response and select Next. Use Back to review earlier answers. At the end select Submit and read the result and any allocation summary. A fresh account may be redirected here before reaching Dashboard. The result reflects your answers and their scoring.</p>
+<p>Broker Integrations. Choose the broker, complete only the credential fields requested by your app and provider, and complete authentication. Check the connection state and re-authenticate if the session expires. Keep credentials out of backups you share, screenshots, and support logs. See Import for the distinctions between Breeze snapshot and trade history, Zerodha file import, and quote connectivity.</p>
+<h3 id="backup-restore">Data &amp; System</h3>
+<div class="screenshot">
+  <img src="assets/09-backup-restore.jpg" alt="Demo account Backup and Restore controls">
+  <div class="screenshot-caption">Demo account Backup and Restore controls</div>
+</div>
+<ol>
+<li>Open Backup &amp; Restore and select Download Backup. Store the JSON somewhere private. The export can contain account financial data.</li>
+<li>Before restoring, verify the active account and export its current data if it may be needed.</li>
+<li>Choose the intended JSON in Import Data. Select Restore from Backup and review the confirmation. Restore replaces the current account&#x27;s data. Confirm only after checking the destination and backup.</li>
+<li>Reopen Portfolios and Transactions. Match sample rows, holdings and totals with the backup. If needed, re-export and compare the data.</li>
+</ol>
+<p>AI &amp; Intelligence is marked Coming Soon in this profile view. Use Research &amp; News for the current concall workflow. If a settings tab or action is unavailable, check role, build, and deployment mode.</p>
+</section>
+<section class="section">
+<h2 id="admin">14. Administration</h2>
+<p>Server administrators can open Administration from the app menu. Availability of the controls differs in single-user deployments. Use a separate demo or test account when writing examples.</p>
+<h3 id="user-management">User Management</h3>
+<ol>
+<li>Open User Management and choose Create New User. Enter Full Name, Email and Password. Leave Administrator clear for a standard user.</li>
+<li>Select Create User and verify the expected role. The table offers account edit and delete actions. Review the account identity, role and activity before changing or removing it.</li>
+</ol>
+<div class="callout callout-info">Troubleshooting. Check duplicate email and password requirements. For a missing Administration menu, confirm that the current account has access.</div>
+<h3 id="interest-rates">Interest Rates</h3>
+<p>Open Interest Rates. Select the scheme or rate history available in your build. Enter or edit the rate and effective date in the on-screen form. Review overlapping periods before saving. Verify the effective rate against the relevant scheme record before comparing PPF balances.</p>
+<h3 id="system-maintenance">System Maintenance</h3>
+<ul>
+<li>Asset Master Sync. Select Sync Assets. Read status and check asset search after completion. Respect any displayed cooldown. This refresh updates the asset reference data used by searches and mapping.</li>
+<li>Shared Edge ML Models. Use Refresh Model Status and review the FinBERT and Faster-Whisper availability. Confirm dependencies before removing a model. Removing a model may interrupt analysis for users.</li>
+<li>Cache &amp; API Rate Limit Diagnostics. Review cache counters, hit ratio, and per-provider limit windows. Use Refresh to reread them. Flush Cache can cause later requests to fetch data again.</li>
+<li>Automated Tasks. Review job, next run and status. Use Activity History for completed runs and errors. Run Now triggers the chosen job. Pause affects future scheduled runs. The screen can show valuation snapshots, bond and stock corporate actions, and market research feed sync. Before a manual job, check history for an already active or recent run.</li>
+</ul>
+<p>FMV Management. Open FMV 2018 Management and read About FMV 2018. Use Seed from BSE/AMFI when the reference seed is needed and verify the values for the instruments used by your reports. Compare a suspect value with a reliable original source before using a tax estimate.</p>
+<p>Symbol Aliases. Open Symbol Aliases and select Add Alias. Verify the source label and canonical security, exchange, or fund plan before saving. Test the affected import preview to confirm the intended mapping. If the alias maps several unrelated assets, review its source and identifier before import.</p>
+</section>
+<section class="section">
+<h2 id="getting-help">15. Help and Release Highlights</h2>
+<p>Use the sidebar or press <code>Ctrl+F</code> (<code>Cmd+F</code> on macOS) to search by page name or control label, or click the <strong>?</strong> help icon inside the app to jump directly to the matching section. Before making bulk edits or restoring data, export a backup under <strong>Profile &amp; Settings → Data &amp; System</strong>.</p>
+<h3 id="quick-troubleshooting-index">Quick troubleshooting index</h3>
+<ul>
+<li><strong>Browser signs out:</strong> Sign in again, reopen your workflow, and check <strong>Transaction History</strong> or saved results before repeating a commit.</li>
+<li><strong>Wrong figure:</strong> Check transaction date, units, cost basis, quote or NAV, currency, and financial year, then compare with your source statement.</li>
+<li><strong>No portfolio or empty page:</strong> Inspect the active account, portfolio selector, and date/asset filters.</li>
+<li><strong>Unexpected duplicate:</strong> Review <strong>Potential Duplicates</strong> in Import Preview and compare against existing <strong>Transaction History</strong> before selecting rows.</li>
+<li><strong>PDF or file rejected:</strong> Confirm you selected the exact <strong>Statement Type</strong> and entered any document password only in the upload prompt.</li>
+<li><strong>Sync reports a provider failure:</strong> Read the completion banner for the affected feed, verify existing data, and retry or report the provider name.</li>
+<li><strong>Audio estimate looks wrong:</strong> Open the official audio or filing PDF (<code>Read Filing PDF</code>) and verify the issuer, period, and exact numbers.</li>
+<li><strong>Missing feature or menu:</strong> Check your deployment mode (<strong>Desktop</strong> vs <strong>Server</strong>), account role, and release version. Server administrators can inspect <strong>Administration → System Maintenance</strong> (<strong>System Logs</strong>, <strong>Automated Tasks</strong>, and <strong>Shared Edge ML Models</strong>).</li>
+</ul>
+<h3 id="reporting-an-issue">Reporting an issue</h3>
+<p>When reporting a bug to your server administrator or on GitHub Issues, include:</p>
+<ul>
+<li>App version, deployment mode (<strong>Desktop</strong> / <strong>Server</strong> / <strong>Android</strong>), and user role</li>
+<li>Page URL, active filters, and timestamp</li>
+<li>Expected vs. actual result, plus a minimal synthetic demo file or sanitized screenshot if reproducible</li>
+</ul>
+<div class="callout callout-info">Note: Never include account numbers, passwords, API keys/secrets, tax identifiers, or unredacted personal financial statements in screenshots or bug reports.</div>
+<h3 id="whats-new">What&#x27;s New in v1.5.0</h3>
+<ul>
+<li><strong>Market Research &amp; Edge AI Concall Intelligence:</strong> Portfolio-filtered <strong>Research &amp; News</strong> (NSE/BSE filings, Trendlyne concalls, Yahoo Finance, broker targets), background <strong>Sync Now</strong> with provider status, and on-device <strong>Faster-Whisper + FinBERT-Tone</strong> concall analysis (Tone Divergence Alerts, Hedging Index, 4-Aspect Scorecards, Extractive Red Flags).</li>
+<li><strong>Direct Broker API Sync:</strong> <strong>ICICI Breeze</strong> direct holdings/tradebook sync and <strong>Zerodha Kite / ICICI Breeze</strong> live market quote connectivity with encrypted credential storage.</li>
+<li><strong>Automated Tasks &amp; Activity Receipts:</strong> In-process background scheduler (<code>APScheduler</code>), Admin <strong>Automated Tasks</strong> dashboard, and <strong>Automated Activity Receipts</strong> for scheduled bond coupons, maturities, and stock corporate actions.</li>
+<li><strong>Navigation &amp; Menu Reorganization:</strong> Collapsible sidebar groups (<strong>Markets &amp; Research</strong>, <strong>Tax &amp; Income</strong>, <strong>Administration</strong>) and tabbed <strong>Profile &amp; Settings</strong> (<strong>Account &amp; Security</strong>, <strong>Risk Profile</strong>, <strong>Broker Integrations</strong>, <strong>Data &amp; System</strong>, <strong>AI &amp; Intelligence</strong>).</li>
+<li><strong>Admin, Security &amp; Accessibility:</strong> <strong>AI Model Management</strong>, <strong>Cache &amp; API Rate Limit Diagnostics</strong>, admin JWT protection on system endpoints, <strong>Privacy Mode</strong> chart masking, and keyboard navigation (<code>Escape</code> to close dialogs, arrow keys on Dashboard range tabs).</li>
+</ul>
+</section>
+<section class="section">
+<h2 id="glossary">Glossary</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Term</th><th>Meaning in the handbook</th></tr></thead>
+<tbody>
+<tr><td><strong>Cost basis / lot</strong></td><td>A lot is an acquisition record for a quantity of an asset. Its basis is the amount used when comparing those units with proceeds or value. Check how your view handles fees, currency and corporate actions.</td></tr>
+<tr><td><strong>LTP / NAV</strong></td><td>Last traded price for a traded security and net asset value per unit for a fund. A quote&#x27;s date matters when comparing it with a statement value.</td></tr>
+<tr><td><strong>P/L</strong></td><td>Profit or loss. Realized P/L is based on disposed units. Unrealized P/L compares a current value with the basis of units still held.</td></tr>
+<tr><td><strong>XIRR</strong></td><td>An annualized return calculated from cash flows on their actual dates. Read the fee convention on the result.</td></tr>
+<tr><td><strong>FX</strong></td><td>Foreign exchange. Check the original currency, conversion rate, and applicable date.</td></tr>
+<tr><td><strong>TDS / HRA</strong></td><td>Tax deducted at source and house rent allowance. The income screens use these as inputs to estimates.</td></tr>
+<tr><td><strong>STCG / LTCG</strong></td><td>Short-term and long-term capital gains. Check the report&#x27;s year and category for each lot.</td></tr>
+<tr><td><strong>FMV</strong></td><td>Fair market value. Award-entry FMV and the FMV 2018 reference used for certain tax calculations have distinct purposes.</td></tr>
+<tr><td><strong>ISIN</strong></td><td>A security identifier useful when two names or ticker strings look similar.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
     </main>
   </div>
 </body>

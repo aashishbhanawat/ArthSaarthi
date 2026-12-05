@@ -31,6 +31,14 @@ def _serialize_decimal(d: Decimal | None) -> float | None:
     return float(d)
 
 
+def _parse_decimal(v: Any, default: str = "0") -> Decimal:
+    if v is None:
+        return Decimal(default)
+    if isinstance(v, Decimal):
+        return v
+    return Decimal(str(v))
+
+
 def _parse_date(d: Any) -> date | None:
     if not d:
         return None
@@ -41,6 +49,23 @@ def _parse_date(d: Any) -> date | None:
     if isinstance(d, str):
         cleaned = d.split("T")[0]
         return datetime.strptime(cleaned, "%Y-%m-%d").date()
+    return None
+
+
+def _parse_datetime(d: Any) -> datetime | None:
+    if not d:
+        return None
+    if isinstance(d, datetime):
+        return d
+    if isinstance(d, date):
+        return datetime.combine(d, datetime.min.time())
+    if isinstance(d, str):
+        try:
+            return datetime.fromisoformat(d.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = _parse_date(d)
+            if parsed is not None:
+                return datetime.combine(parsed, datetime.min.time())
     return None
 
 
@@ -344,8 +369,8 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
                     bond_in = schemas.BondCreate(
                         asset_id=asset.id,
                         bond_type=bond_data["bond_type"],
-                        face_value=Decimal(bond_data["face_value"]),
-                        coupon_rate=Decimal(bond_data["coupon_rate"]),
+                        face_value=_parse_decimal(bond_data["face_value"]),
+                        coupon_rate=_parse_decimal(bond_data["coupon_rate"]),
                         maturity_date=_parse_date(bond_data["maturity_date"]),
                         isin=isin,
                     )
@@ -358,8 +383,8 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
                     fd_in = schemas.FixedDepositCreate(
                         name=fd_data["institution"],
                         account_number=fd_data["account_number"],
-                        principal_amount=Decimal(fd_data["principal"]),
-                        interest_rate=Decimal(fd_data["interest_rate"]),
+                        principal_amount=_parse_decimal(fd_data["principal"]),
+                        interest_rate=_parse_decimal(fd_data["interest_rate"]),
                         start_date=_parse_date(fd_data["start_date"]),
                         maturity_date=_parse_date(fd_data["maturity_date"]),
                         compounding_frequency=fd_data.get("compounding_frequency"),
@@ -377,8 +402,8 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
                     rd_in = schemas.RecurringDepositCreate(
                         name=rd_data["institution"],
                         account_number=rd_data["account_number"],
-                        monthly_installment=Decimal(rd_data["monthly_installment"]),
-                        interest_rate=Decimal(rd_data["interest_rate"]),
+                        monthly_installment=_parse_decimal(rd_data["monthly_installment"]),
+                        interest_rate=_parse_decimal(rd_data["interest_rate"]),
                         start_date=_parse_date(rd_data["start_date"]),
                         tenure_months=rd_data.get("tenure_months", 12),
                         portfolio_id=portfolio_map[p_name],
@@ -486,10 +511,10 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
                 tx_in = schemas.TransactionCreate(
                     asset_id=asset.id,
                     transaction_type=t_type,
-                    quantity=Decimal(tx_data["quantity"]),
-                    price_per_unit=Decimal(tx_data["price_per_unit"]),
-                    transaction_date=_parse_date(tx_data["transaction_date"]),
-                    fees=Decimal(tx_data.get("fees", 0)),
+                    quantity=_parse_decimal(tx_data["quantity"]),
+                    price_per_unit=_parse_decimal(tx_data["price_per_unit"]),
+                    transaction_date=_parse_datetime(tx_data["transaction_date"]),
+                    fees=_parse_decimal(tx_data.get("fees", 0)),
                     details=tx_data.get("details"),
                 )
                 crud.transaction.create_with_portfolio(
@@ -500,7 +525,7 @@ def restore_backup(db: Session, user_id: uuid.UUID, backup_data: Dict[str, Any])
             for g_data in data.get("goals", []):
                 g_in = schemas.GoalCreate(
                     name=g_data["name"],
-                    target_amount=Decimal(g_data["target_amount"]),
+                    target_amount=_parse_decimal(g_data["target_amount"]),
                     target_date=_parse_date(g_data["target_date"]),
                 )
                 goal = crud.goal.create_with_owner(db, obj_in=g_in, user_id=user_id)

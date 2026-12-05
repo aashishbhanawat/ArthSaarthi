@@ -45,7 +45,7 @@ const ScheduleFACard: React.FC<ScheduleFACardProps> = ({ entry }) => {
                 </div>
                 <div className="text-right">
                     <span className="block text-[10px] text-gray-500 uppercase tracking-tight font-bold">Peak Value</span>
-                    <span className="text-xs font-semibold text-green-600 dark:text-green-400">{formatVal(entry.peak_value, entry.currency)}</span>
+                    <span className="text-xs font-semibold text-green-700 dark:text-green-400">{formatVal(entry.peak_value, entry.currency)}</span>
                     {entry.peak_value_date && (
                         <div className="text-[8px] text-gray-400">
                             on {new Date(entry.peak_value_date).toLocaleDateString('en-IN')}

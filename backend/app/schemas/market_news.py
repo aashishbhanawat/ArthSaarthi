@@ -1,7 +1,16 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
+from pydantic.version import VERSION
+
+try:
+    if VERSION.startswith("2."):
+        from pydantic import ConfigDict
+    else:
+        ConfigDict = None
+except ImportError:
+    ConfigDict = None
 
 
 class MarketNewsArticleBase(BaseModel):
@@ -24,7 +33,12 @@ class MarketNewsArticleOut(MarketNewsArticleBase):
     id: str
     created_at: datetime
 
-    model_config = ConfigDict(from_attributes=True)
+    if ConfigDict:
+        model_config = ConfigDict(from_attributes=True)
+    else:
+
+        class Config:
+            orm_mode = True
 
 
 class ResearchFeedResponse(BaseModel):
@@ -41,11 +55,30 @@ class ResearchFeedSummary(BaseModel):
     latest_items: List[MarketNewsArticleOut] = []
 
 
+class ProviderSyncResult(BaseModel):
+    name: str
+    status: str  # ok, empty, failed, skipped
+    articles_fetched: int = 0
+    error: Optional[str] = None
+
+
 class NewsRefreshResponse(BaseModel):
     message: str
     articles_fetched: int
     articles_inserted: int
     status: str = "success"
+    providers: List[ProviderSyncResult] = []
+
+
+class NewsRefreshStatusResponse(BaseModel):
+    status: str = "idle"  # idle, running, completed, failed
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    message: str = ""
+    articles_fetched: int = 0
+    articles_inserted: int = 0
+    providers: List[ProviderSyncResult] = []
+    error: Optional[str] = None
 
 
 class ConcallAnalysisRequest(BaseModel):

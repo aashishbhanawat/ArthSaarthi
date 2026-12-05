@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { useAssetAnalytics, useAssetTransactions } from '../../hooks/usePortfolios';
 import { Holding } from '../../types/holding';
 import { Transaction } from '../../types/portfolio';
-import { formatCurrency, formatDate } from '../../utils/formatting';
+import { formatDate, usePrivacySensitiveCurrency } from '../../utils/formatting';
 
 interface PpfHoldingDetailModalProps {
   isOpen: boolean;
@@ -23,6 +23,8 @@ const PpfHoldingDetailModal: React.FC<PpfHoldingDetailModalProps> = ({
   holding,
   portfolioId,
 }) => {
+  const formatCurrency = usePrivacySensitiveCurrency();
+
   const {
     data: transactions,
     isLoading,

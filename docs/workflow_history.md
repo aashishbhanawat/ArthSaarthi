@@ -1,3 +1,315 @@
+## 2026-12-05: Server-Side Logout Token Revocation (`revoked_tokens`)
+
+**Task:** Verified, fixed test act/waitFor issues, and committed server-side JWT logout invalidation:
+1. **Backend (`auth.py`, `dependencies.py`, `security.py`, `revoked_tokens` model & Alembic `n14a6b7c8d9e`):** Added `POST /api/v1/auth/logout` jti revocation persisted to `revoked_tokens` and checked on authenticated requests.
+2. **Frontend (`AuthContext.tsx`):** Called `/api/v1/auth/logout` on user-initiated logout, cleared local auth on 401/403 without re-calling `/logout`, and synced logout across tabs via `storage` event.
+3. **Tests:** Verified `test_auth.py` (`22 passed`) and `AuthContextLogout.test.tsx` (`3 passed`, fixed missing `act` import and `waitFor`).
+
+**Verification:** `ruff check .`, `pytest app/tests/api/v1/test_auth.py`, `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/context/AuthContextLogout.test.tsx` all passed.
+
+---
+
+## 2026-12-05: Filter Stale >30d News Articles & Sanitize `NULL` Summaries
+
+**Task:** Fixed Market & Research showing 893–956 day old articles and literal `"NULL"` summaries:
+1. **`backend/app/services/news_service.py`:** Skipped articles older than 30 days during `sync_all_feeds()` before sentiment analysis/DB insertion, and normalized literal `"NULL"` summaries (from Moneycontrol Results) to `""`.
+2. **`backend/app/crud/crud_news.py`:** Added a 30-day `published_at >= cutoff` filter in `get_feed()` and `get_summary_counts()` so pre-existing stale articles are never surfaced.
+3. **Tests:** Added `test_news_feed_excludes_stale_articles` in `backend/app/tests/api/v1/test_news.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_news.py` passed (`6 passed`).
+
+---
+
+## 2026-12-05: Fix Pie Chart Decimal Formatting & Portfolio/PPF Privacy Mode Masking
+
+**Task:** Fixed pie chart floating-point decimal display and missing Privacy Mode masking on Portfolio/PPF views:
+1. **`frontend/src/components/Dashboard/AssetAllocationChart.tsx`:** Formatted `ctx.parsed` and screen-reader slice summary values using `formatCurrency(...)` (max 2 decimals) instead of raw unformatted floats.
+2. **`frontend/src/components/Portfolio/DiversificationCharts.tsx`:** Formatted pie chart tooltip values (`maximumFractionDigits: 2`, percentage `toFixed(2)`) and masked rupee amounts (`₹ ••••••`) when `isPrivacyMode` is enabled.
+3. **`frontend/src/components/Portfolio/HoldingsTable.tsx`, `frontend/src/components/Portfolio/PpfHoldingDetailModal.tsx`, `frontend/src/components/Portfolio/SchemeHoldingRow.tsx`:** Switched from `formatCurrency` to `usePrivacySensitiveCurrency()` so PPF / Government Schemes section totals, rows, and modal values are masked in Privacy Mode.
+
+**Verification:** `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/components/Dashboard/AssetAllocationChart.test.tsx` (`4 passed`).
+
+---
+
+## 2026-12-05: Fix Float-to-Decimal Precision Drift in Backup Restore (`Decimal(str(v))`)
+
+**Task:** Fixed `400: Insufficient holdings to sell. Current holdings: 1101.79800000, trying to sell: 1101.798000000000001818989403545856475830078125` during `restore_backup()`:
+1. **`backend/app/services/backup_service.py`:** Added `_parse_decimal(v, default="0")` using `Decimal(str(v))` instead of `Decimal(float_val)` across all 10 numeric fields in `restore_backup()` (transactions, bonds, FDs, RDs, goals) so JSON floats like `1101.798` are not expanded to their binary IEEE-754 representation.
+2. **Tests:** Added `test_backup_restore_float_decimal_precision` in `backend/app/tests/api/v1/test_backup_restore.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_backup_restore.py` passed (`5 passed`).
+
+---
+
+## 2026-12-04: Add Pydantic v1 `orm_mode = True` to `market_news`, `corporate_action`, and `scheduler` Schemas
+
+**Task:** Fixed "Unable to load market research intelligence feed" on Android 1.5.0 (`pydantic==1.10.13`):
+1. **`backend/app/schemas/market_news.py` (`MarketNewsArticleOut`), `backend/app/schemas/corporate_action.py` (`CorporateActionEventOut`), `backend/app/schemas/scheduler.py` (`JobInfo`, `ScheduledJobLogResponse`):** Added the Pydantic v1/v2 `VERSION.startswith("2.")` guard so Pydantic v1 uses `class Config: orm_mode = True` instead of ignoring `model_config = ConfigDict(from_attributes=True)`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_news.py app/tests/api/v1/test_corporate_actions.py app/tests/api/v1/test_scheduler.py` passed (`13 passed`).
+
+---
+
+## 2026-12-04: Fix Android 1.5.0 `model_validate` Pydantic v1 Crash & ONNX Log Spam
+
+**Task:** Fixed two Android 1.5.0 runtime issues observed in system logs:
+1. **`backend/app/crud/crud_news.py`, `backend/app/api/v1/endpoints/corporate_actions.py`, `backend/app/api/v1/endpoints/scheduler.py`:** Replaced direct Pydantic v2 `.model_validate(...)` calls (`MarketNewsArticleOut.model_validate`, `CorporateActionEventOut.model_validate`, `ScheduledJobLogResponse.model_validate`) with `app.utils.pydantic_compat.model_validate(...)` so Android's Pydantic v1 (`1.10.13`) does not crash with `AttributeError: type object '...' has no attribute 'model_validate'`.
+2. **`backend/app/ml/sentiment_engine.py`:** Cached `self._onnx_unavailable = True` on `ImportError` (`No module named 'onnxruntime'`) so the fallback warning is logged once per process instead of repeating on every news article.
+3. **Tests:** Added `test_sentiment_engine_logs_missing_onnxruntime_once` in `backend/app/tests/test_ml.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/test_ml.py app/tests/api/v1/test_news.py app/tests/api/v1/test_corporate_actions.py app/tests/api/v1/test_scheduler.py` passed (`25 passed`).
+
+---
+
+## 2026-12-04: Fix Android 1.5.0 Backup Download (`MediaStore.Downloads` Native Bridge)
+
+**Task:** Fixed backup download silently doing nothing on Android WebView (`arthsaarthi_backup.json` never saved):
+1. **`frontend/android/app/src/main/java/com/arthsaarthi/app/PythonBackendPlugin.kt`:** Added `@PluginMethod fun saveFileToDownloads(call: PluginCall)` using `MediaStore.Downloads` (Android 10+) and app external Downloads directory fallback (Android 8/9), with `Log.i`/`Log.e` diagnostics for `logcat`.
+2. **`frontend/src/plugins/PythonBackend.ts` & `frontend/src/services/userApi.ts`:** Updated `downloadBackup()` to route through `PythonBackend.saveFileToDownloads` when `Capacitor.isNativePlatform()` is true, while keeping the `<a download>` + `URL.revokeObjectURL` flow on web/desktop.
+3. **`frontend/src/components/Profile/BackupRestoreCard.tsx`:** Updated toast to display the saved location (`Backup saved to Downloads/arthsaarthi_backup.json`) and log errors to console.
+4. **Tests:** Added `frontend/src/__tests__/services/userApiBackup.test.ts`.
+
+**Verification:** `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/services/userApiBackup.test.ts` (2/2 passed).
+
+---
+
+## 2026-12-03: Fix Android 1.5.0 Backup Restore `TransactionCreate` Validation & Whisper Unsupported Guard
+
+**Task:** Fixed two Android 1.5.0 bugs caught via `adb logcat` (`SM_S918B`):
+1. **`backend/app/services/backup_service.py`:** Added `_parse_datetime()` and used it for `TransactionCreate.transaction_date` instead of `_parse_date()`. Pydantic v1 (`pydantic==1.10.13` on Android Chaquopy) rejects `datetime.date` objects for `datetime` fields (`ValidationError: invalid type; expected datetime, string, bytes, int or float`), whereas `_parse_datetime()` returns a `datetime` object compatible with both Pydantic v1 and v2.
+2. **`backend/app/ml/model_manager.py` & `backend/app/api/v1/endpoints/ml.py`:** Excluded `faster_whisper` models (`whisper_tiny_en`) from `list_models()` when `DEPLOYMENT_MODE == "android"`, and raised `NotImplementedError` (mapped to HTTP 400 in `/models/{model_id}/download`) instead of failing asynchronously with `ModuleNotFoundError: No module named 'faster_whisper'`.
+3. **Tests:** Added regression tests in `backend/app/tests/api/v1/test_backup_restore.py` (`test_parse_datetime_returns_datetime_not_date`) and `backend/app/tests/test_ml.py` (`test_whisper_disabled_on_android`).
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_backup_restore.py app/tests/test_ml.py app/tests/ml/` passed (31/31).
+
+---
+
+## 2026-12-03: Add `apscheduler` to Android Chaquopy Pip & Guard Scheduler Import
+
+**Task:** Fixed `ModuleNotFoundError: No module named 'apscheduler'` caught via `adb logcat` on Android 1.5.0:
+1. **`frontend/android/app/build.gradle.kts`:** Added `install("apscheduler==3.10.4")` to the Chaquopy `pip` block.
+2. **`backend/app/core/scheduler.py`:** Added a defensive `ImportError` fallback so `app.main` never crashes on import if `apscheduler` is absent in minimal embedded builds.
+
+**Verification:** `ruff check .` and `pytest app/tests/api/v1/test_scheduler.py` (or `test_news.py`).
+
+---
+
+## 2026-12-03: Fix Android 1.5.0 Startup Crash (`PermissionError: 'data/models'`)
+
+**Task:** Fixed `PermissionError: [Errno 13] Permission denied: 'data/models'` caught via `adb logcat` on Android 1.5.0:
+1. **`frontend/android/app/src/main/python/run_server.py`:** Set `os.environ["ARTHSAARTHI_DATA_DIR"] = db_dir` before importing `app.main`.
+2. **`backend/app/ml/model_manager.py`:** Used `_get_app_dir() / "models"` when `DEPLOYMENT_MODE` is `"desktop"` or `"android"` and added a `tempfile.gettempdir()` fallback if `mkdir` hits `OSError` / `PermissionError` in read-only working directories.
+
+**Verification:** `ruff check .` and `pytest app/tests/ml/ app/tests/api/v1/test_ml.py` (if present) / `test_news.py`.
+
+---
+
+## 2026-12-03: Fix Faster-Whisper Badge Engine Label & Storage Path in AIModelManagementCard
+
+**Task:** Fixed `AIModelManagementCard.tsx`, `mlApi.ts`, and `backend/app/api/v1/endpoints/ml.py` so `whisper_tiny_en` displays its actual engine (`Active (CTranslate2 INT8)`) and actual storage path (`data/models/whisper/models--Systran--faster-whisper-tiny.en`) instead of hardcoded `ONNX Inference` and `data/models/whisper_tiny_en.onnx`.
+
+---
+
+## 2026-12-03: Fix Desktop PyInstaller Faster-Whisper VAD Asset & Freeze Support
+
+**Task:** Fixed `ONNXRuntimeError: Load model .../faster_whisper/assets/silero_vad_v6.onnx failed` and `No such option '-B'` in the macOS/Desktop PyInstaller bundle:
+1. **`backend/build-backend.spec`:** Added `collect_data_files('faster_whisper')` so `silero_vad_v6.onnx` is bundled into `_internal/faster_whisper/assets/`.
+2. **`backend/app/ml/whisper_engine.py`:** Guarded `vad_filter=True` by checking that `silero_vad_v6.onnx` exists, gracefully falling back to `vad_filter=False` with a warning if missing.
+3. **`backend/run_cli.py`:** Added `multiprocessing.freeze_support()` under `if __name__ == "__main__":` so frozen child-process spawns do not pass `-B` to Typer.
+
+**Verification:** `ruff check .` and `pytest app/tests/ml/test_whisper_engine.py app/tests/api/v1/test_news.py`.
+
+---
+
+## 2026-11-30: Fix Admin User Deletion FK Blocker & Dashboard History Cross-User Leak
+
+**Task:** Fixed two admin/multi-user isolation bugs:
+1. **Admin Account Deletion (`backend/app/api/v1/endpoints/users.py`):** Before deleting a user in `DELETE /api/v1/users/{user_id}`, nullified `AuditLog.user_id` and deleted dependent rows lacking SQLAlchemy `delete-orphan` cascades on `User` (`UserRiskProfile`, `CapitalLossLedger`, `CorporateActionEvent`, `IncomeEntry`, `GoalLink`), and guarded `request.client` so one admin can delete another admin without FK constraint errors.
+2. **Dashboard History Cross-User Data Leak (`backend/app/crud/crud_dashboard.py`):** Fixed `_get_portfolio_history` so users with zero portfolios (`portfolio_ids == []`) return empty FD/RD/PPF lists instead of running unfiltered `.all()` queries across all users' FDs, RDs, and PPF holdings; also scoped `fd_query`, `rd_query`, `ppf_asset_query`, and `ppf_tx_query` unconditionally by `user.id`.
+
+**Verification:** `ruff check .` (`All checks passed!`) and `pytest app/tests/api/v1/test_users_admin.py app/tests/api/v1/test_dashboard.py` passing.
+
+---
+
+## 2026-11-29: Update User Guide & Web Handbook with v1.5.0 Handbook and 21 Fresh Screenshots
+
+**Task:** Updated [docs/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide.md), [frontend/public/user_guide.md](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide.md), [docs/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/docs/user_guide/index.html), and [frontend/public/user_guide/index.html](file:///media/data/AppData/CodeServer/pms4/ArthSaarthi/frontend/public/user_guide/index.html) from `ArthSaarthi User Handbook.md`:
+- Copied all 21 new Light-mode v1.5.0 screenshots (`01-dashboard.jpg`–`21-portfolio-benchmark.jpg`) and `Handbook_Demo_Equity_Tradebook.csv` into `docs/user_guide/assets/` and `frontend/public/user_guide/assets/`.
+- Preserved all 37 existing `/user_guide/index.html#<sectionId>` anchor IDs used by `<HelpLink>` and in-app help links (`0` missing IDs, `21/21` images verified).
+
+---
+
+## 2026-11-29: Fix Research & News Sync Timeout, Ticker Attribution, Period Parsing, and Concall Progress UX
+
+**Task:** Fixed all 6 findings from the Research & News functional QA report:
+1. **P2 · Sync Now Timeout & Provider Status (`news.py`, `market_news.py`, `news_service.py`, `newsApi.ts`, `ResearchIntelligenceFeed.tsx`):** Added `async_mode=true` background execution on `POST /api/v1/news/refresh` + `GET /api/v1/news/refresh/status` polling, and tracked per-provider `ok`/`empty`/`failed`/`skipped` results in `MarketNewsService.last_provider_results`.
+2. **P2 · SCI Ticker Misattribution (`news_service.py`, `relevance_filter.py`):** Added `"shipping"`/`"oil"` to `GENERIC_NAME_BLACKLIST`, prevented `"Shipping Corporation of India Limited"` from stripping to `"Shipping"`, and rejected USPS/COSCO/Genco/Diana Shipping collisions in `TICKER_COLLISIONS["SCI"]`.
+3. **P2 · Q2 FY31 Period Bug (`news_service.py`):** Required 4-digit years `((?:19|20)\d{2})` in `extract_quarter_from_text` word-date regexes so `"quarter ended September 30"` does not parse day `30` as year `2030` (`Q2 FY31`).
+4. **P2 · General Market News in Broker Targets (`news_service.py`, `relevance_filter.py`):** Demoted pre-market/GIFT Nifty/global-market wrap articles lacking broker call signals from `BROKER_REPORT` to `NEWS`, and tightened `TICKER_COLLISIONS["OIL"]` so `"crude oil"` does not match `OIL` (Oil India Ltd).
+5. **P2 · Audio Financial Figure Caveat & Cleanup (`whisper_engine.py`, `ConcallAnalysisModal.tsx`):** Added double-decimal ASR cleanup (`500.35.4` -> `535.4`) and a `WHISPER_AUDIO` verification notice above extracted takeaways.
+6. **P3 · Concall Progress Copy & State (`ConcallAnalysisModal.tsx`):** Updated audio runtime copy to `10–20 minutes on CPU`, hid `"No Concall Analysis Generated Yet"` while `isBackgroundProcessing` is active, and showed text-analysis progress copy when analyzing pasted transcripts.
+
+**Verification:** Backend `pytest app/tests/api/v1/test_news.py app/tests/services/test_news_service.py`, frontend `npx tsc --noEmit`, ESLint on modified files, and `59/59` Jest suites (`227/227` tests).
+
+---
+
+## 2026-11-29: Fix Cross-Page Light/Dark Theme, Contrast, and Loss Ledger Dialog Semantics
+
+**Task:** Fixed all 4 P2 findings from the 17-route Light/Dark theme audit:
+1. **Capital Gains Light Mode Surfaces (`CapitalGainsNetSummaryCard.tsx`, `TaxLossHarvestingCard.tsx`, `CapitalLossLedgerModal.tsx`):** Replaced hardcoded `bg-slate-900`/`bg-slate-950`/`text-slate-100` dark-only classes with light-first surfaces (`bg-white dark:bg-slate-900`, `bg-gray-50 dark:bg-slate-950/70`, `text-gray-900 dark:text-slate-100`, `text-emerald-700 dark:text-emerald-400`, `text-rose-700 dark:text-rose-400`).
+2. **Benchmark Alpha Card Dark Mode Contrast (`BenchmarkComparison.tsx`):** Added `dark:bg-blue-900/20 dark:border-blue-800`, `dark:bg-red-900/20 dark:border-red-800`, `dark:bg-gray-700/50`, `dark:bg-green-900/20`, and `text-gray-600 dark:text-gray-300` across the benchmark KPI cards so the Alpha label maintains contrast in Dark mode.
+3. **Small Tax Values & Action Contrast (`CapitalGainsPage.tsx`, `UnrealizedGainsCard.tsx`, `GainCard.tsx`, `Gain112ACard.tsx`, `ForeignGainCard.tsx`, `ScheduleFACard.tsx`, `DividendCard.tsx`):** Updated `text-green-600` to `text-green-700 dark:text-green-400` and darkened the `View Lot Breakdown` button to `bg-emerald-700 hover:bg-emerald-800` in Light mode (>= 4.5:1 contrast).
+4. **Loss Ledger Dialog Semantics, Keyboard & 320px Layout (`CapitalLossLedgerModal.tsx`):** Added `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, initial focus, `Tab`/`Shift+Tab` focus trap, `Escape` closing, unmount-safe trigger focus restoration, and a `flex-col max-h-[92vh] overflow-hidden` dialog with a pinned `shrink-0` header and scrollable `overflow-y-auto` body so the title and Close button remain visible while scrolling at `320 × 733`.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all 10 modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
+## 2026-11-29: Fix Remaining UI/A11y QA Retest Items (StrictMode Focus Restore, Privacy Summaries, Chart Labels, Dialog Escape, Range Tab Arrows)
+
+**Task:** Resolved all 5 remaining items from the live UI/a11y QA retest:
+1. **Transaction Dialog Focus Restoration (`TransactionFormModal.tsx`):** Guarded `previousFocusRef.current` capture against React 18 `StrictMode` double-invocation and moved focus restoration into the `useEffect` cleanup (`requestAnimationFrame` checking `!dialogNode?.isConnected`) so focus restores reliably to the `Add Transaction` trigger button even when `PortfolioDetailPage` conditionally unmounts the modal on Escape/Cancel.
+2. **Dashboard Privacy Mode Chart Masking (`PrivacyContext.tsx`, `PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Exported `PrivacyContext`, masked `sr-only` chart summaries and `AssetAllocationChart` tooltips when `isPrivacyMode` is enabled, and replaced the visible `PortfolioHistoryChart` line/numeric-axis canvas with a masked privacy-mode placeholder when `isPrivacyMode` is `true`.
+3. **Portfolio Visualization Accessible Names (`DiversificationCharts.tsx`, `BenchmarkComparison.tsx`):** Added descriptive `aria-label` attributes to all 6 diversification `<Pie>` canvases, the benchmark `<Line>` canvas, and the benchmark `<select>` (`"Select benchmark"`).
+4. **Dialog Escape & Initial Focus (`AddAssetToWatchlistModal.tsx`, `CreatePortfolioModal.tsx`, `GoalFormModal.tsx`):** Added `Escape` key closing across all 3 dialogs, plus `aria-modal="true"` and initial focus on `#asset-search-input` in `AddAssetToWatchlistModal.tsx`.
+5. **Dashboard Range Tabs Arrow Navigation (`PortfolioHistoryChart.tsx`):** Added `ArrowLeft`, `ArrowRight`, `Home`, and `End` keyboard navigation with roving `tabIndex` across the `7D, 30D, 1Y, All` range tabs.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all 9 modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
+## 2026-11-29: Polish Remaining Partial UI QA Findings (Allocation Top-12 Grouping, Modal Focus Restore, Watchlists H1)
+
+**Task:** Fixed the 3 partial items from the live UI retest:
+1. **Asset Allocation Legend & Summary (`AssetAllocationChart.tsx`):** Filtered out zero-value slices, sorted descending, displayed Top 12 holdings + `"Other (N)"` bucket so all legend entries fit cleanly without clipping, and updated the `sr-only` summary to report the top 5 non-zero allocations.
+2. **Modal Focus Restoration (`TransactionFormModal.tsx`):** Deferred `targetToRestore.focus()` to `requestAnimationFrame` on close so focus returns reliably to the trigger button after the dialog unmounts.
+3. **Watchlists Heading (`WatchlistsPage.tsx`):** Added a top-level `text-3xl font-bold` `<h1>Watchlists</h1>` heading so Watchlists always exposes an `h1` whether empty or populated.
+
+**Verification:** `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
+## 2026-11-29: Resolve Visual, Responsive, and Accessibility UI QA Findings
+
+**Task:** Fixed all 5 open UI/UX findings from the 29 Nov 2026 visual and responsive QA report:
+1. **Dashboard Chart Readability & Accessible Names (`PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Added reactive dark/light theme tick, grid, and legend text colors (`MutationObserver` on `document.documentElement.classList`), moved Asset Allocation legend to `position: 'bottom'` in a taller `h-80 sm:h-96` container, and added `aria-label` + `sr-only` summaries on both chart canvases.
+2. **Duplicate Chart Headings (`DashboardPage.tsx`, `PortfolioHistoryChart.tsx`, `AssetAllocationChart.tsx`):** Passed `hideTitle` from `DashboardPage.tsx` so each card renders a single `<h2>` and no nested `.card`.
+3. **320px Narrow-Screen Overflow (`PortfolioDetailPage.tsx`, `PortfolioHistoryChart.tsx`):** Added `flex-wrap`, `min-w-0 break-words`, and responsive button padding/gaps on portfolio header actions and Dashboard range tabs.
+4. **Modal Keyboard Focus (`TransactionFormModal.tsx`):** Added synchronous dialog focus on open, `Tab`/`Shift+Tab` focus trapping, `Escape` to close, and focus restoration to the trigger on close.
+5. **Heading Hierarchy (`IncomePage.tsx`, `WatchlistsPage.tsx`, `SystemMaintenancePage.tsx`):** Standardized main `<h1>` titles to `text-3xl font-bold`.
+
+**Verification:** `npx tsc --noEmit`, ESLint on all modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
+## 2026-11-29: Surface Import 400 Details in UI & Label Gross XIRR Convention
+
+**Task:** Address remaining UX gaps from the 28 Nov 2026 v1.5.0 QA Report:
+1. **Import Error Surfacing (`DataImportPage.tsx`, `icici_parser.py`, `icici_portfolio_parser.py`):** Displayed `response.data.detail` (falling back to `error.message`) in `DataImportPage.tsx` instead of Axios's generic `"Request failed with status code 400"`, and raised `ValueError` with missing vs. found column names in `IciciParser` and `IciciPortfolioParser` when required columns are absent.
+2. **Gross XIRR Labeling (`AnalyticsCard.tsx`, `HoldingDetailModal.tsx`):** Added gross cash-flow tooltips (`"Annualized return ... (excluding trade fees)"`) and `"Excludes trade fees"` helper text while preserving existing `XIRR` label text.
+
+**Verification:** `test_icici_portfolio_parser.py` + `test_import_sessions.py` (`20/20` passing), `npx tsc --noEmit`, ESLint on modified files, and `59/59` frontend Jest suites (`227/227` tests) passing.
+
+---
+
+## 2026-11-27: Cap Payout FD Synthetic Dividends to Today in BenchmarkService
+
+**Task:** Fix HTTP 500 `ValidationError: Transaction date cannot be in the future` in `GET /portfolios/{id}/benchmark-comparison`:
+- **`backend/app/services/benchmark_service.py`:** Capped the synthetic `DIVIDEND` payout loop in `_generate_synthetic_transactions` to `curr_date <= date.today()` so active Payout FDs with future maturity dates do not emit future-dated synthetic transactions.
+- **`backend/app/tests/api/v1/test_analytics.py`:** Added `test_benchmark_comparison_active_payout_fd_no_future_date_error`.
+
+**Verification:** `pytest app/tests/api/v1/test_analytics.py` (`13/13` passing).
+
+---
+
+## 2026-11-27: Resolve Final QA Report Defects (Merger TZ, FD Pagination, Benchmark Resilience, Import 400s)
+
+**Task:** Triaged and fixed all valid code defects from the v1.5.0 Final QA Report on `fix/v1.5.0-qa-blockers`:
+1. **P1 · Merger after demerger (`crud_corporate_action.py`):** Normalized timezone-aware `record_date` (from browser ISO `...Z` strings) against naive DB `transaction_date` values before comparing prior `SPLIT`/`DEMERGER` dates in `handle_merger`, and guarded missing destination assets and `None` `cost_allocation_pct` in `handle_merger`/`handle_demerger`.
+2. **P2 · History pagination (`transactions.py`, `crud_transaction.py`):** Added `limit: Optional[int]` to `get_multi_by_user_with_filters` and paginated the combined DB + synthetic FD list (`skip`/`limit`) with deterministic `(transaction_date, id)` sorting and date-range filtering so FD entries no longer repeat on every page.
+3. **P2 · Benchmark availability (`benchmark_service.py`, `BenchmarkComparison.tsx`):** Guarded `start_date > end_date`, empty `chart_data`, and `get_index_history` exceptions in `_run_simulation`/`_calc_bench_xirr`, and kept the benchmark selector mounted when an error occurs.
+4. **P2 · Import validation (`import_sessions.py`):** Replaced generic `"An error occurred during file parsing."` HTTP 400 messages with specific empty-file / format-verification details.
+
+**Verification:** `test_corporate_actions.py` (`17/17`), `test_transactions.py` (`6/6`), `test_import_sessions.py` (`16/16`), `npx tsc --noEmit`, `npx eslint .`, and `58/58` frontend Jest suites (`224/224` tests) passing.
+
+---
+
+## 2026-11-27: Fix Duplicate Detection for IDCW Reinvestment (ISIN2) Mutual Funds
+
+**Task:** Fix remaining 64 missed duplicates in KFintech PDF re-imports (`INF740K01052`, `INF200K01461`, `INF090I01EU5`):
+- **`backend/app/api/v1/endpoints/import_sessions.py`:** Extracted `_resolve_external_isin_asset` in `get_import_session_preview` to check `crud.asset.get_by_ticker(db, ticker_symbol=resolved_ticker)` before constructing a transient `Asset`. IDCW Reinvestment schemes appear in CAS PDFs under their 2nd AMFI ISIN (`isin2`) while the persisted DB `Asset` stores `isin1` (Payout ISIN), so checking the resolved AMFI scheme code in DB ensures persisted assets are matched and `crud.transaction.get_by_details` detects all duplicates.
+- **`backend/app/tests/api/test_import_sessions.py`:** Added `test_preview_then_commit_idcw_reinvestment_isin2_detects_duplicates`.
+
+**Verification:** `pytest app/tests/api/test_import_sessions.py` (`16/16` passing).
+
+---
+
+## 2026-11-27: Fix Duplicate Detection on Re-Imported ISIN-Prefixed Mutual Funds
+
+**Task:** Fix duplicate detection returning `0` duplicates when re-uploading a KFintech/CAMS PDF:
+- **`backend/app/api/v1/endpoints/import_sessions.py`:** Updated `resolve_asset_for_import_transaction` to extract `effective_isin` from `ISIN:<isin>` ticker symbols when `isin` is `None`. Previously, `get_import_session_preview` fell through to creating a transient unpersisted `Asset` instead of matching the persisted DB `Asset`, skipping `crud.transaction.get_by_details` duplicate detection.
+- **`backend/app/tests/api/test_import_sessions.py`:** Extended `test_preview_then_commit_isin_ticker_preserves_isin` to re-preview the same parsed file after commit and assert `0` new and `1` duplicate.
+
+**Verification:** `pytest app/tests/api/test_import_sessions.py` (`15/15` passing).
+
+---
+
+## 2026-11-26: Preserve ISIN Across Import Preview -> Commit for Mutual Funds
+
+**Task:** Fix KFintech/CAMS mutual fund import commit failing with `Asset '<Fund Name>' not found during commit`:
+- **`backend/app/api/v1/endpoints/import_sessions.py`:** Preserved `parsed_transaction.isin` from `ISIN:<isin>` (or `asset.isin`) in `get_import_session_preview` before overwriting `parsed_transaction.ticker_symbol` with the fund's display name, allowing `commit_import_session` to resolve and create transient AMFI mutual fund assets by ISIN.
+- **`backend/app/tests/api/test_import_sessions.py`:** Added end-to-end `test_preview_then_commit_isin_ticker_preserves_isin`.
+
+**Verification:** `pytest app/tests/api/test_import_sessions.py` (`15/15` passing).
+
+---
+
+## 2026-11-26: Guard Empty Import Commits & Prevent Redundant Post-Commit Preview
+
+**Task:** Prevent silent 0-transaction import commits (`200 OK` -> `0` holdings/transactions) and eliminate the redundant `POST /preview` triggered on commit success:
+1. **Backend (`import_sessions.py`):** Rejected empty `transactions_to_commit` payloads in `commit_import_session` (and empty `fds_to_commit` in `commit_fd_import_session`) with HTTP `400` instead of marking the session `COMPLETED` with `0` transactions.
+2. **Frontend (`useImport.ts`, `ImportPreviewPage.tsx`, `import.ts`):** Removed `['importSessionPreview', sessionId]` invalidation from `useCommitImportSession.onSuccess` (which fired an unnecessary `POST /preview` while `ImportPreviewPage` waited to redirect), prevented auto-redirect when `0 transactions` are committed (showing `alert-warning` instead), and added optional `isin`/`name` fields to `ParsedTransaction`.
+3. **Tests (`test_import_sessions.py`):** Added `test_commit_import_session_empty_payload_rejected` and `test_commit_import_session_mutual_fund_by_isin`.
+
+**Verification:** `pytest app/tests/api/test_import_sessions.py` (`14/14` passing); `npx tsc --noEmit`, `npx eslint .`, and `npm test` (`58/58` suites, `224/224` tests passing).
+
+---
+
+## 2026-11-26: Fix v1.5.0 Live QA P2 & Security Header Findings (Issues #627, #629)
+
+**Task:** Resolve remaining live QA findings on `fix/v1.5.0-qa-blockers`:
+1. **P2-01 (`crud_holding.py`):** Included buy/sell trade fees in `total_invested` and `realized_pnl` for holdings parity with Capital Gains.
+2. **P2-02 (`TopMoversTable.tsx`):** Scaled `daily_change_percentage` by `100` to match `formatPercentage` (`+1.70%` instead of `+0.02%`).
+3. **P2-03 (`EquityHoldingRow.tsx`, `HoldingCard.tsx`):** Displayed `Quote N/A` / `—` when a market-traded holding's quote is unavailable (`current_price <= 0`) instead of `₹0.00` / `-100%`.
+4. **P2-04 (`crud_transaction.py`):** Added `Transaction.id.desc()` secondary sort key for deterministic same-day pagination.
+5. **P2-05 (`CapitalGainsPage.tsx`):** Used composite row keys (`${transaction_id}-${idx}`) for multi-lot sales.
+6. **P2-06 (`generic_parser.py`, `import_sessions.py`):** Added required CSV header validation and row error reporting (preserving `EmptyDataError` handling).
+7. **P1-05 (`import_sessions.py`):** Raised HTTP `422` when extracted FD rows fail validation instead of silently returning `0` rows.
+8. **Security P2 (`frontend/nginx.conf`):** Added `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, and `Content-Security-Policy` headers.
+
+**Verification:** `ruff check .` (0 errors), `test_import_sessions.py`, `test_dashboard.py`, `test_corporate_actions.py` passing, `npx tsc --noEmit`, `npx eslint .`, and `58/58` frontend Jest suites (`224/224` tests) passing.
+
+---
+
+## 2026-11-26: Fix v1.5.0 Live QA P1 Blockers (Issues #624–#628)
+
+**Task:** Resolve P1 release blockers discovered during live QA testing of v1.5.0:
+1. `#624` (P1-01): Replay chronological `SPLIT` ratios in `CapitalGainsService` and `crud_holding` linked-sell cost basis.
+2. `#625` (P1-02): Subtract prior `DEMERGER` cost allocations (and `SPLIT`/`SELL` consumption) inside `handle_merger`.
+3. `#626` (P1-03): Compute compounded maturity value on synthetic `FD_MATURITY` history entries (`_calculate_fd_current_value`).
+4. `#627` (P1-04 & P1-05): Catch `decimal.InvalidOperation` on non-numeric AMFI `NAVAll.txt` values (`"-"`, `""`) and coerce integer `account_number` in `ParsedFixedDeposit`.
+5. `#628` (Security P1): Clear React Query cache (`queryClient?.clear()`) in `AuthContext` on `logout` and `login` to prevent cross-account portfolio flashes.
+
+**AI Assistant:** Antigravity  
+**Role:** Lead Architect & Full-Stack Developer
+
+### Summary
+- Fixed `capital_gains_service.py`, `crud_holding.py`, `crud_corporate_action.py`, `transactions.py`, `amfi_provider.py`, `schemas/import_session.py`, and `AuthContext.tsx`.
+- Added regression unit tests in `test_amfi_provider.py` and `test_corporate_actions.py`.
+- Verified `ruff check .`, `59` backend pytest tests, `npx tsc --noEmit`, `npx eslint .`, and `AuthContextSessionTimeout.test.tsx`.
+
+---
+
 ## 2026-11-25: Release v1.5.0 Version Bump & Comprehensive Documentation Synchronization
 
 **Task:** Bump all application version strings from `1.4.0` to `1.5.0` and synchronize all project documentation (user guides, architecture, code flow, database schema, changelog, README, and release scope) ahead of real-data testing for Release v1.5.0 ("Infrastructure, Data & Automation").
@@ -4016,6 +4328,32 @@ Resolved all security vulnerabilities related to `tar`, `minimatch`, `rollup`, a
 
 ### Outcome
 **Success.** Backend pytest passed on PostgreSQL (6/6) and SQLite (6/6). Frontend TypeScript compilation and ESLint: 0 errors; Unit test suite: 55/55 passed (215 tests). Model download is completely optional and non-blocking, preserving universal compatibility across Android, Desktop, and Server.
+
+---
+
+## 2026-11-28: Server-Side Logout Invalidation (P1 QA Blocker)
+
+### Summary
+Implemented server-side JWT revocation on logout and cross-tab session invalidation so that logging out in one tab immediately rejects subsequent protected API requests from any other tab or client using the same token.
+
+### Changes
+- **Backend Token Revocation (`revoked_token.py`, `n14a6b7c8d9e_add_revoked_tokens_table.py`, `security.py`, `token.py`):**
+  - Added `jti` (UUID) claim to `create_access_token` and `jti`/`exp` fields to `TokenPayload`.
+  - Added `RevokedToken` SQLAlchemy model and Alembic migration (`n14a6b7c8d9e`) for the `revoked_tokens` table.
+- **Logout Endpoint & Dependency Check (`auth.py`, `dependencies.py`):**
+  - Added `POST /api/v1/auth/logout` to record the token's `jti` in `revoked_tokens`, opportunistically prune expired entries, and log `USER_LOGOUT` in `AuditLog`.
+  - Updated `get_current_user` in `dependencies.py` to reject revoked `jti` tokens with `401 Unauthorized`.
+- **Frontend Auth Context (`AuthContext.tsx`):**
+  - Updated `logout()` to call `POST /api/v1/auth/logout` before clearing local auth state and redirecting to `#/login`.
+  - Separated `clearLocalAuth()` for 403 interceptor / `fetchUserData` fallback (preventing recursive `/logout` calls) and added a `window` `storage` event listener for cross-tab logout.
+- **Tests:**
+  - Added `test_logout_revokes_token_and_rejects_subsequent_requests` in `backend/app/tests/api/v1/test_auth.py`.
+  - Added `frontend/src/__tests__/context/AuthContextLogout.test.tsx`.
+
+### Verification
+- Backend `test_auth.py`: 22/22 passed on PostgreSQL and SQLite.
+- Alembic migration (`upgrade head` -> `downgrade m13f5g6h7i8j` -> `upgrade head`): clean.
+- Frontend Jest auth tests: 3 suites, 9/9 passed; ESLint: 0 errors.
 
 
 

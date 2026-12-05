@@ -18,7 +18,7 @@ rm -rf backend/dist backend/build frontend/dist-electron
 
 # 1. Install Frontend Dependencies
 echo "Step 1: Installing frontend dependencies..."
-(cd frontend && npm install)
+(cd frontend && (npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 || npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000))
 
 # 2. Build Frontend
 echo "Step 2: Building frontend..."

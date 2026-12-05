@@ -75,7 +75,7 @@ const ForeignGainCard: React.FC<ForeignGainCardProps> = ({ gain }) => {
 
             <div className="mt-3 pt-3 border-t border-gray-50 dark:border-gray-700 flex justify-between items-center">
                 <span className="text-xs font-bold text-gray-600 dark:text-gray-400 uppercase tracking-tighter">Gain/Loss ({gain.currency})</span>
-                <span className={`text-sm font-extrabold ${isProfit ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                <span className={`text-sm font-extrabold ${isProfit ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                     {formatVal(gain.gain, gain.currency)}
                 </span>
             </div>

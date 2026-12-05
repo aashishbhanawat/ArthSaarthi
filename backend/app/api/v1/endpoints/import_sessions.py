@@ -188,19 +188,44 @@ async def create_import_session(
     except HTTPException:
         # Re-raise HTTP exceptions (like PASSWORD_REQUIRED) without wrapping
         raise
-    except Exception as e:
+    except pd.errors.EmptyDataError as e:
         log.error(f"Error parsing file {temp_file_path}: {e}", exc_info=True)
+        err_msg = "An error occurred during file parsing. The uploaded file is empty."
         crud.import_session.update(
             db,
             db_obj=import_session,
             obj_in={
                 "status": "FAILED",
-                "error_message": "An error occurred during file parsing.",
+                "error_message": err_msg,
             },
         )
-        raise HTTPException(
-            status_code=400, detail="An error occurred during file parsing."
+        raise HTTPException(status_code=400, detail=err_msg)
+    except ValueError as e:
+        log.warning(f"Validation error parsing file {temp_file_path}: {e}")
+        crud.import_session.update(
+            db,
+            db_obj=import_session,
+            obj_in={
+                "status": "FAILED",
+                "error_message": str(e),
+            },
         )
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        log.error(f"Error parsing file {temp_file_path}: {e}", exc_info=True)
+        err_msg = (
+            f"Could not parse '{source_type}' file ({type(e).__name__}). "
+            "Please verify the file format and required columns."
+        )
+        crud.import_session.update(
+            db,
+            db_obj=import_session,
+            obj_in={
+                "status": "FAILED",
+                "error_message": err_msg,
+            },
+        )
+        raise HTTPException(status_code=400, detail=err_msg)
 
     # 4. Save the list of Pydantic models to a JSON file (Android compatible)
     # Convert list of Pydantic models to a DataFrame for efficient storage
@@ -259,9 +284,16 @@ def resolve_asset_for_import_transaction(
     if not ticker_symbol and not isin and not name:
         return None
 
-    # 1. Try ISIN lookup first
-    if isin:
-        asset = crud.asset.get_by_isin(db, isin_code=isin)
+    # 1. Try ISIN lookup first (including ISIN:xxx ticker_symbol format)
+    effective_isin = isin
+    if (
+        not effective_isin
+        and ticker_symbol
+        and ticker_symbol.upper().startswith("ISIN:")
+    ):
+        effective_isin = ticker_symbol.split(":", 1)[1].strip()
+    if effective_isin:
+        asset = crud.asset.get_by_isin(db, isin_code=effective_isin)
         if asset:
             return asset
 
@@ -371,6 +403,28 @@ def get_import_session_preview(
     pending_alias_map = {
         alias.alias_symbol: alias.asset_id for alias in aliases_to_create
     }
+    external_lookup_cache: dict[str, Optional[dict]] = {}
+
+    def _cached_get_asset_details(lookup_key: str) -> Optional[dict]:
+        if lookup_key not in external_lookup_cache:
+            external_lookup_cache[lookup_key] = financial_data_service.get_asset_details(
+                lookup_key
+            )
+        return external_lookup_cache[lookup_key]
+
+    def _resolve_external_isin_asset(lookup_key: str) -> Optional[models.Asset]:
+        details = _cached_get_asset_details(lookup_key)
+        if not details:
+            return None
+        resolved_ticker = details.get("ticker_symbol") or lookup_key.upper()
+        existing = crud.asset.get_by_ticker(db, ticker_symbol=resolved_ticker)
+        if existing:
+            return existing
+        asset_in = schemas.AssetCreate(
+            ticker_symbol=resolved_ticker,
+            **{k: v for k, v in details.items() if k != "ticker_symbol"},
+        )
+        return models.Asset(**model_dump(asset_in))
 
     try:
         for _, row in df.iterrows():
@@ -398,37 +452,14 @@ def get_import_session_preview(
 
             # If ISIN lookup externally for new mutual funds (side-effect free preview)
             if not asset and isin_code:
-                details = financial_data_service.get_asset_details(
-                    f"ISIN:{isin_code}"
-                )
-                if details:
-                    # Validate and filter through schema to prevent TypeError
-                    asset_in = schemas.AssetCreate(
-                        ticker_symbol=(
-                            details.get("ticker_symbol")
-                            or f"ISIN:{isin_code}".upper()
-                        ),
-                        **{
-                            k: v for k, v in details.items() if k != "ticker_symbol"
-                        },
-                    )
-                    asset = models.Asset(**model_dump(asset_in))
+                asset = _resolve_external_isin_asset(f"ISIN:{isin_code}")
                 if asset:
                     log.debug(f"Found asset by ISIN: {isin_code} -> {asset.name}")
 
             # If ticker looks like "ISIN:XXX", try to find externally
             # (side-effect free preview)
             if not asset and ticker_symbol.upper().startswith("ISIN:"):
-                details = financial_data_service.get_asset_details(ticker_symbol)
-                if details:
-                    # Validate and filter through schema to prevent TypeError
-                    asset_in = schemas.AssetCreate(
-                        ticker_symbol=(
-                            details.get("ticker_symbol") or ticker_symbol.upper()
-                        ),
-                        **{k: v for k, v in details.items() if k != "ticker_symbol"},
-                    )
-                    asset = models.Asset(**model_dump(asset_in))
+                asset = _resolve_external_isin_asset(ticker_symbol)
                 if asset:
                     log.info(
                         f"Auto-matched (transient) by ISIN: {ticker_symbol} "
@@ -477,6 +508,12 @@ def get_import_session_preview(
                     price_per_unit=Decimal(str(row_data["price_per_unit"])),
                 )
 
+            # Preserve ISIN before replacing ticker_symbol for display so commit can resolve it
+            if ticker_symbol.upper().startswith("ISIN:") and not parsed_transaction.isin:
+                parsed_transaction.isin = ticker_symbol.split(":", 1)[1].strip()
+            if asset and getattr(asset, "isin", None) and not parsed_transaction.isin:
+                parsed_transaction.isin = asset.isin
+
             # For display: replace ISIN ticker with actual fund name/ticker
             if ticker_symbol.startswith("ISIN:") and asset:
                 parsed_transaction.ticker_symbol = asset.name or asset.ticker_symbol
@@ -524,6 +561,11 @@ def commit_import_session(
         raise HTTPException(
             status_code=400,
             detail=f"Cannot commit session with status '{import_session.status}'",
+        )
+    if not commit_payload.transactions_to_commit:
+        raise HTTPException(
+            status_code=400,
+            detail="No transactions selected to commit.",
         )
 
     try:
@@ -804,10 +846,18 @@ def get_fd_import_session_preview(
             else:
                 parsed_fds.append(parsed_fd)
 
+        if len(df) > 0 and not parsed_fds and not duplicates:
+            raise HTTPException(
+                status_code=422,
+                detail="FD rows were extracted from the file but failed validation.",
+            )
+
         return schemas.FDImportPreview(
             parsed_fds=parsed_fds,
             duplicates=duplicates,
         )
+    except HTTPException:
+        raise
     except Exception as e:
         log.error(f"Error in get_fd_import_session_preview: {e}", exc_info=True)
         raise HTTPException(
@@ -834,6 +884,11 @@ def commit_fd_import_session(
         raise HTTPException(
             status_code=400,
             detail=f"Cannot commit session with status '{import_session.status}'",
+        )
+    if not commit_payload.fds_to_commit:
+        raise HTTPException(
+            status_code=400,
+            detail="No fixed deposits selected to commit.",
         )
 
     try:

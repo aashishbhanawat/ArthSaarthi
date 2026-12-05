@@ -74,16 +74,18 @@ class RelevanceFilter:
     # Ticker-specific collision disambiguation rules
     TICKER_COLLISIONS: Dict[str, Dict[str, List[str]]] = {
         "SCI": {
-            # Disallow Supreme Court of India & Science news
+            # Disallow Supreme Court of India, Science news, and unrelated foreign/postal shipping
             "reject": [
                 r"\bsupreme\s*court\b", r"\bjunior\s*court\b", r"\bsci\.gov\.in\b",
                 r"\bhigh\s*court\b", r"\bjudge\b", r"\bcourt\s*assistant\b",
                 r"\bjudiciary\b", r"\blawyer\b", r"\bbench\b", r"\badvocate\b",
                 r"\bscience\b", r"\bscientist\b", r"\bscientific\b", r"\bjca\b",
+                r"\busps\b", r"\bholiday\s*shipping\b", r"\bcosco\b", r"\bgenco\b",
+                r"\bdiana\s*shipping\b", r"\bmaersk\b", r"\bnyse\s*:\s*dsx\b",
             ],
             # Allow Shipping Corporation of India
             "require_any": [
-                "shipping", "ship", "ships", "vessel", "vessels", "fleet", "psu",
+                "shipping corporation", "shipping corp", "sci", "psu",
                 "dividend", "shares", "stock", "profit", "results", "target",
                 "q1", "q2", "q3", "q4", "nse", "bse",
             ],
@@ -105,8 +107,12 @@ class RelevanceFilter:
             "require_any": ["fertiliser", "fertilizer", "chemicals", "psu", "shares", "stock"],
         },
         "OIL": {
-            "reject": [],
-            "require_any": ["oil india", "crude", "drilling", "psu", "dividend", "shares", "stock", "exploration"],
+            "reject": [
+                r"\bcrude\s*oil\b", r"\bpalm\s*oil\b", r"\bedible\s*oil\b",
+                r"\bcooking\s*oil\b", r"\bvegetable\s*oil\b", r"\bolive\s*oil\b",
+                r"\boil\s*prices?\b", r"\bbrent\b", r"\bwti\b", r"\bopec\b",
+            ],
+            "require_any": ["oil india", "oil india limited", "oil india ltd"],
         },
         "REC": {
             "reject": [r"\brec\s*room\b", r"\brec\s*center\b", r"\brecreation\b"],
@@ -192,7 +198,11 @@ class RelevanceFilter:
             # Long tickers (e.g. RELIANCE, TATAMOTORS, HDFCBANK) have negligible false positive rates
             return True
 
-        full_text = f"{title} {summary or ''}".lower()
+        raw_text = f"{title} {summary or ''}"
+        full_text = raw_text.lower()
+
+        if clean_sym == "OIL" and "oil india" in full_text:
+            return True
 
         # Check reject patterns
         for reject_pat in rule.get("reject", []):
@@ -208,6 +218,11 @@ class RelevanceFilter:
                 if re.search(pattern, full_text):
                     has_required = True
                     break
+            if not has_required and clean_sym == "OIL" and re.search(r"\bOIL\b", raw_text):
+                for equity_cue in ["psu", "dividend", "shares", "stock", "results", "target", "q1", "q2", "q3", "q4", "nse", "bse"]:
+                    if re.search(r"\b" + equity_cue + r"\b", full_text):
+                        has_required = True
+                        break
             if not has_required:
                 return False
 

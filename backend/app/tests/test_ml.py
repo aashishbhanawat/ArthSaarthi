@@ -305,3 +305,59 @@ def test_ml_api_authorization(client):
     finally:
         app.dependency_overrides.pop(get_current_active_user, None)
 
+
+def test_whisper_disabled_on_android(client, tmp_path):
+    from app.api.v1.endpoints.ml import get_current_active_user
+    from app.core.config import settings
+    from app.main import app
+    from app.models.user import User
+
+    user = User(
+        id=uuid.uuid4(),
+        email="android_user@example.com",
+        is_admin=False,
+        is_active=True,
+    )
+    app.dependency_overrides[get_current_active_user] = lambda: user
+    try:
+        with patch.object(settings, "DEPLOYMENT_MODE", "android"):
+            mgr = ModelManager(models_dir=tmp_path)
+            model_ids = [m.id for m in mgr.list_models()]
+            assert "finbert_int8" in model_ids
+            assert "whisper_tiny_en" not in model_ids
+
+            res = client.post("/api/v1/ml/models/whisper_tiny_en/download")
+            assert res.status_code == 400
+            assert "not supported on Android" in res.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_current_active_user, None)
+
+
+def test_sentiment_engine_logs_missing_onnxruntime_once(tmp_path, caplog):
+    import builtins
+    import logging
+
+    from app.ml.sentiment_engine import SentimentEngine
+
+    dummy_model = tmp_path / "finbert_int8.onnx"
+    dummy_model.write_bytes(b"0" * 2048)
+
+    engine = SentimentEngine()
+    real_import = builtins.__import__
+
+    def mock_import(name, *args, **kwargs):
+        if name == "onnxruntime":
+            raise ImportError("No module named 'onnxruntime'")
+        return real_import(name, *args, **kwargs)
+
+    with (
+        patch("app.ml.sentiment_engine.model_manager.get_model_path", return_value=dummy_model),
+        patch.object(builtins, "__import__", side_effect=mock_import),
+        caplog.at_level(logging.WARNING, logger="app.ml.sentiment_engine"),
+    ):
+        assert engine._get_onnx_session() is None
+        assert engine._get_onnx_session() is None
+
+    warnings = [r for r in caplog.records if "ONNX runtime not available" in r.message]
+    assert len(warnings) == 1
+

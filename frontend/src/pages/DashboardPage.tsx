@@ -78,14 +78,14 @@ const DashboardPage = () => {
             <h2 className="text-xl font-semibold">Portfolio History</h2>
             <HelpLink sectionId="dashboard-portfolio-history" />
           </div>
-          <PortfolioHistoryChart />
+          <PortfolioHistoryChart hideTitle />
         </div>
         <div className="card p-6">
           <div className="flex items-center mb-4">
             <h2 className="text-xl font-semibold">Asset Allocation</h2>
             <HelpLink sectionId="dashboard-asset-allocation" />
           </div>
-          <AssetAllocationChart />
+          <AssetAllocationChart hideTitle />
         </div>
       </div>
 

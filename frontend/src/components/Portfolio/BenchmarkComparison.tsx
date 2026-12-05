@@ -155,9 +155,8 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
         };
     }, [currentData?.chart_data, benchmarkLabel, showRiskFree, riskFreeRate]);
 
-    if (isLoading) return <div className="animate-pulse h-64 bg-gray-100 rounded-lg"></div>;
-    if (error) return <div className="text-red-500 p-4 bg-red-50 rounded-lg">Failed to load benchmark comparison.</div>;
-    if (!data) return null;
+    if (isLoading && !data) return <div className="animate-pulse h-64 bg-gray-100 rounded-lg"></div>;
+    if (!data && !error) return null;
 
     const handleSelectionChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const val = e.target.value;
@@ -186,6 +185,7 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                 </div>
                 <div className="mt-4 sm:mt-0 flex flex-col items-end space-y-2">
                     <select
+                        aria-label="Select benchmark"
                         value={benchmarkMode === 'hybrid' ? hybridPreset! : benchmarkMode === 'category' ? 'CATEGORY' : benchmarkTicker}
                         onChange={handleSelectionChange}
                         className="block w-64 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md"
@@ -226,7 +226,13 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                 </div>
             </div>
 
-            {benchmarkMode === 'category' && (
+            {error && (
+                <div className="text-red-500 p-4 bg-red-50 rounded-lg mb-4">
+                    Failed to load benchmark comparison. Please try another benchmark.
+                </div>
+            )}
+
+            {!error && benchmarkMode === 'category' && (
                 <div className="mb-4 border-b border-gray-200">
                     <nav className="-mb-px flex space-x-8" aria-label="Tabs">
                         <button
@@ -251,36 +257,36 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                 </div>
             )}
 
-            {noDataForCategory ? (
+            {!error && data && (noDataForCategory ? (
                 <div className="p-8 text-center text-gray-500 bg-gray-50 rounded-lg">
                     No {categoryTab} transactions found in this portfolio.
                 </div>
             ) : (
                 <>
                     <div className={`grid grid-cols-1 ${showRiskFree ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-6 mb-8`}>
-                        <div className="bg-gray-50 rounded-lg p-4 shadow-sm border border-gray-100">
-                            <p className="text-sm font-medium text-gray-500 text-center">Portfolio XIRR{annualizedLabel}</p>
-                            <div className={`text-3xl font-bold mt-2 text-center ${(currentData?.portfolio_xirr || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+                            <p className="text-sm font-medium text-gray-600 dark:text-gray-300 text-center">Portfolio XIRR{annualizedLabel}</p>
+                            <div className={`text-3xl font-bold mt-2 text-center ${(currentData?.portfolio_xirr || 0) >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                                 {formatPercent(currentData?.portfolio_xirr || 0)}
                             </div>
                         </div>
-                        <div className="bg-gray-50 rounded-lg p-4 shadow-sm border border-gray-100">
-                            <p className="text-sm font-medium text-gray-500 text-center break-words leading-tight">{benchmarkLabel} XIRR{annualizedLabel}</p>
-                            <div className={`text-3xl font-bold mt-2 text-center ${(currentData?.benchmark_xirr || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+                            <p className="text-sm font-medium text-gray-600 dark:text-gray-300 text-center break-words leading-tight">{benchmarkLabel} XIRR{annualizedLabel}</p>
+                            <div className={`text-3xl font-bold mt-2 text-center ${(currentData?.benchmark_xirr || 0) >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                                 {formatPercent(currentData?.benchmark_xirr || 0)}
                             </div>
                         </div>
                         {showRiskFree && (
-                            <div className="bg-green-50 rounded-lg p-4 shadow-sm border border-green-100">
-                                <p className="text-sm font-medium text-green-700 text-center">Risk-Free XIRR</p>
-                                <div className="text-3xl font-bold mt-2 text-center text-green-700">
+                            <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4 shadow-sm border border-green-100 dark:border-green-800">
+                                <p className="text-sm font-medium text-green-700 dark:text-green-300 text-center">Risk-Free XIRR</p>
+                                <div className="text-3xl font-bold mt-2 text-center text-green-700 dark:text-green-400">
                                     {formatPercent(data.risk_free_xirr || riskFreeRate)}
                                 </div>
                             </div>
                         )}
-                        <div className={`${xirrDiff >= 0 ? 'bg-blue-50 border-blue-100' : 'bg-red-50 border-red-100'} rounded-lg p-4 shadow-sm border`}>
-                            <p className="text-sm font-medium text-gray-500 text-center">Alpha vs {benchmarkLabel.split(' ')[0]}</p>
-                            <div className={`flex items-center justify-center text-3xl font-bold mt-2 ${xirrDiff >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
+                        <div className={`${xirrDiff >= 0 ? 'bg-blue-50 border-blue-100 dark:bg-blue-900/20 dark:border-blue-800' : 'bg-red-50 border-red-100 dark:bg-red-900/20 dark:border-red-800'} rounded-lg p-4 shadow-sm border`}>
+                            <p className="text-sm font-medium text-gray-600 dark:text-gray-300 text-center">Alpha vs {benchmarkLabel.split(' ')[0]}</p>
+                            <div className={`flex items-center justify-center text-3xl font-bold mt-2 ${xirrDiff >= 0 ? 'text-blue-700 dark:text-blue-400' : 'text-red-700 dark:text-red-400'}`}>
                                 {xirrDiff >= 0 ? <ArrowTrendingUpIcon className="h-8 w-8 mr-1" /> : <ArrowTrendingDownIcon className="h-8 w-8 mr-1" />}
                                 {formatPercent(xirrDiff)}
                             </div>
@@ -288,10 +294,14 @@ const BenchmarkComparison: React.FC<Props> = ({ portfolioId }) => {
                     </div>
 
                     <div className="h-96 w-full">
-                        <Line options={CHART_OPTIONS} data={chartDataObj} />
+                        <Line
+                            options={CHART_OPTIONS}
+                            data={chartDataObj}
+                            aria-label={`${benchmarkLabel} comparison line chart`}
+                        />
                     </div>
                 </>
-            )}
+            ))}
         </div>
     );
 };

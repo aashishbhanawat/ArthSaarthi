@@ -121,7 +121,7 @@ const GainCard: React.FC<{ gain: GainEntry }> = ({ gain }) => (
             </div>
             <div className="pt-2 border-t dark:border-gray-700">
                 <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold">Gain/Loss</span>
-                <span className={`font-bold text-sm ${gain.gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className={`font-bold text-sm ${gain.gain >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                     {formatCurrency(gain.gain, 'INR')}
                 </span>
             </div>
@@ -168,7 +168,7 @@ const Schedule112ACard: React.FC<{ entry: Schedule112AEntry }> = ({ entry }) => 
             </div>
             <div className="text-right">
                 <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold">Gain</span>
-                <span className={`font-bold ${entry.balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className={`font-bold ${entry.balance >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                     {formatCurrency(entry.balance, 'INR')}
                 </span>
             </div>
@@ -204,7 +204,7 @@ const ForeignGainCard: React.FC<{ gain: ForeignGainEntry }> = ({ gain }) => (
             </div>
             <div className="text-right">
                 <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold">Gain/Loss</span>
-                <span className={`font-bold ${gain.gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className={`font-bold ${gain.gain >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                     {formatCurrency2(gain.gain, gain.currency)}
                 </span>
             </div>
@@ -228,8 +228,8 @@ const ScheduleFACard: React.FC<{ entry: ScheduleFAEntry }> = ({ entry }) => (
                 <span className="dark:text-gray-200">{formatCurrency2(entry.initial_value, entry.currency)}</span>
             </div>
             <div className="text-right">
-                <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold text-green-600">Peak Value</span>
-                <span className="font-bold text-green-600">{formatCurrency2(entry.peak_value, entry.currency)}</span>
+                <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold text-green-700 dark:text-green-400">Peak Value</span>
+                <span className="font-bold text-green-700 dark:text-green-400">{formatCurrency2(entry.peak_value, entry.currency)}</span>
             </div>
             <div>
                 <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold">Closing Value</span>
@@ -262,8 +262,8 @@ const DividendCard: React.FC<{ entry: DividendEntry }> = ({ entry }) => (
                 <span className="dark:text-gray-200">{formatCurrency2(entry.amount_native, entry.currency)}</span>
             </div>
             <div className="text-right">
-                <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold text-green-600">INR Amount</span>
-                <span className="font-bold text-green-600">{formatCurrency(entry.amount_inr, 'INR')}</span>
+                <span className="text-gray-500 dark:text-gray-400 block uppercase text-[10px] font-bold text-green-700 dark:text-green-400">INR Amount</span>
+                <span className="font-bold text-green-700 dark:text-green-400">{formatCurrency(entry.amount_inr, 'INR')}</span>
             </div>
             {entry.currency !== 'INR' && (
                 <>
@@ -390,13 +390,13 @@ const CapitalGainsPage: React.FC = () => {
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
                                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
                                     <h3 className="text-sm text-gray-500 dark:text-gray-400">Total STCG</h3>
-                                    <p className={`text-2xl font-bold ${data.total_stcg >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    <p className={`text-2xl font-bold ${data.total_stcg >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                                         {formatCurrency(data.total_stcg, 'INR')}
                                     </p>
                                 </div>
                                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
                                     <h3 className="text-sm text-gray-500 dark:text-gray-400">Total LTCG</h3>
-                                    <p className={`text-2xl font-bold ${data.total_ltcg >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    <p className={`text-2xl font-bold ${data.total_ltcg >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                                         {formatCurrency(data.total_ltcg, 'INR')}
                                     </p>
                                 </div>
@@ -509,8 +509,8 @@ const CapitalGainsPage: React.FC = () => {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {(data.gains || []).map((gain: GainEntry) => (
-                                                <tr key={gain.transaction_id} className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                            {(data.gains || []).map((gain: GainEntry, idx: number) => (
+                                                <tr key={`${gain.transaction_id}-${idx}`} className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
                                                     <td className="p-2 dark:text-gray-200">
                                                         <div className="flex flex-col">
                                                             <div className="flex items-center gap-1">
@@ -535,7 +535,7 @@ const CapitalGainsPage: React.FC = () => {
                                                     <td className="p-2 text-right dark:text-gray-300">{gain.holding_days}</td>
                                                     <td className="p-2 text-right dark:text-gray-300">{formatCurrency(gain.total_buy_value, 'INR')}</td>
                                                     <td className="p-2 text-right dark:text-gray-300">{formatCurrency(gain.total_sell_value, 'INR')}</td>
-                                                    <td className={`p-2 text-right font-medium ${gain.gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                    <td className={`p-2 text-right font-medium ${gain.gain >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                                                         {formatCurrency(gain.gain, 'INR')}
                                                     </td>
                                                     <td className="p-2 text-center">
@@ -551,8 +551,8 @@ const CapitalGainsPage: React.FC = () => {
 
                                 {/* Mobile Cards */}
                                 <div className="lg:hidden">
-                                    {(data.gains || []).map((gain: GainEntry) => (
-                                        <GainCard key={gain.transaction_id} gain={gain} />
+                                    {(data.gains || []).map((gain: GainEntry, idx: number) => (
+                                        <GainCard key={`${gain.transaction_id}-${idx}`} gain={gain} />
                                     ))}
                                 </div>
                             </div>
@@ -606,7 +606,7 @@ const CapitalGainsPage: React.FC = () => {
                                                         <td className="p-2 text-right dark:text-gray-300">{formatCurrency(entry.cost_of_acquisition_orig, 'INR')}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{entry.fmv_31jan2018 ? formatCurrency(entry.fmv_31jan2018, 'INR') : '-'}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{formatCurrency(entry.cost_of_acquisition_final, 'INR')}</td>
-                                                        <td className={`p-2 text-right font-medium ${entry.balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                        <td className={`p-2 text-right font-medium ${entry.balance >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                                                             {formatCurrency(entry.balance, 'INR')}
                                                         </td>
                                                     </tr>
@@ -653,8 +653,8 @@ const CapitalGainsPage: React.FC = () => {
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {data.foreign_gains.map((gain: ForeignGainEntry) => (
-                                                    <tr key={gain.transaction_id} className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                                {data.foreign_gains.map((gain: ForeignGainEntry, idx: number) => (
+                                                    <tr key={`${gain.transaction_id}-${idx}`} className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
                                                         <td className="p-2 dark:text-gray-200">
                                                             <span className="font-medium">{gain.asset_ticker}</span>
                                                             {gain.country_code && (
@@ -670,7 +670,7 @@ const CapitalGainsPage: React.FC = () => {
                                                         <td className="p-2 text-right dark:text-gray-300">{gain.holding_days}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{formatCurrency2(gain.total_buy_value, gain.currency)}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{formatCurrency2(gain.total_sell_value, gain.currency)}</td>
-                                                        <td className={`p-2 text-right font-medium ${gain.gain >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                        <td className={`p-2 text-right font-medium ${gain.gain >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>
                                                             {formatCurrency2(gain.gain, gain.currency)}
                                                         </td>
                                                         <td className="p-2 text-center">
@@ -686,8 +686,8 @@ const CapitalGainsPage: React.FC = () => {
 
                                     {/* Mobile Cards */}
                                     <div className="lg:hidden">
-                                        {data.foreign_gains.map((gain: ForeignGainEntry) => (
-                                            <ForeignGainCard key={gain.transaction_id} gain={gain} />
+                                        {data.foreign_gains.map((gain: ForeignGainEntry, idx: number) => (
+                                            <ForeignGainCard key={`${gain.transaction_id}-${idx}`} gain={gain} />
                                         ))}
                                     </div>
                                 </div>
@@ -776,7 +776,7 @@ const CapitalGainsPage: React.FC = () => {
                                 </div>
                                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
                                     <h3 className="text-sm text-gray-500 dark:text-gray-400">Peak Value</h3>
-                                    <p className="text-xl font-bold text-green-600">
+                                    <p className="text-xl font-bold text-green-700 dark:text-green-400">
                                         {faData.entries.length > 0 ? formatCurrency2(faData.total_peak_value, faData.entries[0]?.currency) : '-'}
                                     </p>
                                 </div>
@@ -838,7 +838,7 @@ const CapitalGainsPage: React.FC = () => {
                                                         <td className="p-2 text-right dark:text-gray-300">
                                                             {formatCurrency2(entry.initial_value, entry.currency)}
                                                         </td>
-                                                        <td className="p-2 text-right text-green-600 font-medium">
+                                                        <td className="p-2 text-right text-green-700 dark:text-green-400 font-medium">
                                                             <div>{formatCurrency2(entry.peak_value, entry.currency)}</div>
                                                             {entry.peak_value_date && (
                                                                 <div className="text-xs text-gray-500 font-normal">
@@ -917,7 +917,7 @@ const CapitalGainsPage: React.FC = () => {
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                                 <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4 border-l-4 border-green-500">
                                     <h3 className="text-sm font-semibold text-gray-500 dark:text-gray-400">Total Dividends</h3>
-                                    <p className="text-xl font-bold text-green-600">
+                                    <p className="text-xl font-bold text-green-700 dark:text-green-400">
                                         {formatCurrency(dividendData.total_amount_inr, 'INR')}
                                     </p>
                                 </div>
@@ -955,7 +955,7 @@ const CapitalGainsPage: React.FC = () => {
                                         {periodLabels.map((period) => (
                                             <div key={period} className="flex justify-between items-center p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
                                                 <span className="text-sm font-medium dark:text-gray-300">{period}</span>
-                                                <span className="text-sm font-bold text-green-600">
+                                                <span className="text-sm font-bold text-green-700 dark:text-green-400">
                                                     {formatCurrency(dividendData.bucket_totals[period] || 0, 'INR')}
                                                 </span>
                                             </div>
@@ -1001,7 +1001,7 @@ const CapitalGainsPage: React.FC = () => {
                                                         <td className="p-2 text-right dark:text-gray-300">{formatCurrency2(entry.amount_native, entry.currency)}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{entry.ttbr_date ? new Date(entry.ttbr_date).toLocaleDateString('en-IN') : '-'}</td>
                                                         <td className="p-2 text-right dark:text-gray-300">{entry.ttbr_rate ? formatQty(entry.ttbr_rate) : '-'}</td>
-                                                        <td className="p-2 text-right font-medium text-green-600">
+                                                        <td className="p-2 text-right font-medium text-green-700 dark:text-green-400">
                                                             {formatCurrency(entry.amount_inr, 'INR')}
                                                         </td>
                                                     </tr>

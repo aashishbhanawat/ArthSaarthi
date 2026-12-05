@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.core import security
 from app.db.session import get_db
+from app.models.revoked_token import RevokedToken
 from app.models.user import User
 from app.schemas.token import TokenPayload
 
@@ -31,6 +32,20 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Could not validate credentials",
         )
+    if token_data.jti:
+        is_revoked = (
+            db.query(RevokedToken.jti)
+            .filter(RevokedToken.jti == token_data.jti)
+            .first()
+            is not None
+        )
+        if is_revoked:
+            logger.warning("Rejected revoked token jti=%s", token_data.jti)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
     try:
         user = crud.user.get_by_email(db, email=token_data.sub)
         if not user:

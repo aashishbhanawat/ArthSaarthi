@@ -320,3 +320,52 @@ def test_login_rate_limiting(
     response = client.post("/api/v1/auth/login", data=login_data)
     assert response.status_code == 429
     assert "Too many failed login attempts" in response.json()["detail"]
+
+
+def test_logout_revokes_token_and_rejects_subsequent_requests(
+    client: TestClient, db: Session, admin_user_data: dict
+):
+    """
+    Test that logging out revokes the JWT server-side so subsequent requests
+    with that token are rejected with 403, while a fresh login succeeds.
+    """
+    client.post("/api/v1/auth/setup", json=admin_user_data)
+    login_data = {
+        "username": admin_user_data["email"],
+        "password": admin_user_data["password"],
+    }
+    login_response = client.post("/api/v1/auth/login", data=login_data)
+    assert login_response.status_code == 200
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Token works before logout
+    me_response = client.get("/api/v1/users/me", headers=headers)
+    assert me_response.status_code == 200
+
+    # Logout revokes the token
+    logout_response = client.post("/api/v1/auth/logout", headers=headers)
+    assert logout_response.status_code == 200
+    assert logout_response.json() == {"msg": "Successfully logged out"}
+
+    # Subsequent protected request with the same token is rejected with 401
+    me_after_logout = client.get("/api/v1/users/me", headers=headers)
+    assert me_after_logout.status_code == 401
+
+    # Audit log records logout event
+    logout_log = db.query(AuditLog).filter_by(event_type="USER_LOGOUT").first()
+    assert logout_log is not None
+
+    # Idempotent repeated logout with same token still returns 200
+    repeat_logout = client.post("/api/v1/auth/logout", headers=headers)
+    assert repeat_logout.status_code == 200
+
+    # Fresh login issues a new valid token
+    relogin_response = client.post("/api/v1/auth/login", data=login_data)
+    assert relogin_response.status_code == 200
+    new_token = relogin_response.json()["access_token"]
+    assert new_token != token
+    me_after_relogin = client.get(
+        "/api/v1/users/me", headers={"Authorization": f"Bearer {new_token}"}
+    )
+    assert me_after_relogin.status_code == 200

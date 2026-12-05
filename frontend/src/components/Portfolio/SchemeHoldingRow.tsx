@@ -1,6 +1,6 @@
 import React from 'react';
 import { Holding } from '../../types/holding';
-import { formatCurrency, formatDate } from '../../utils/formatting';
+import { formatDate, usePrivacySensitiveCurrency } from '../../utils/formatting';
 
 interface SchemeHoldingRowProps {
     holding: Holding;
@@ -8,6 +8,7 @@ interface SchemeHoldingRowProps {
 }
 
 const SchemeHoldingRow: React.FC<SchemeHoldingRowProps> = ({ holding, onRowClick }) => {
+    const formatCurrency = usePrivacySensitiveCurrency();
     return (
         <tr
             key={holding.asset_id}

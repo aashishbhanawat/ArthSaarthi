@@ -74,15 +74,19 @@ export const AIModelManagementCard: React.FC = () => {
         }
     };
 
-    const handleDelete = async (modelId: string, modelName: string) => {
-        if (!window.confirm(`Are you sure you want to delete ${modelName}? This will reclaim server disk space and switch sentiment analysis back to the financial lexicon for all users.`)) {
+    const handleDelete = async (model: EdgeModelInfo) => {
+        const fallbackNote =
+            model.engine_type === 'faster_whisper'
+                ? 'disable on-device audio transcription until re-downloaded'
+                : 'switch sentiment analysis back to the financial lexicon for all users';
+        if (!window.confirm(`Are you sure you want to delete ${model.name}? This will reclaim server disk space and ${fallbackNote}.`)) {
             return;
         }
 
-        setActionInProgress(modelId);
+        setActionInProgress(model.id);
         try {
-            await deleteEdgeModel(modelId);
-            showToast(`Model ${modelName} deleted from server storage.`, 'success');
+            await deleteEdgeModel(model.id);
+            showToast(`Model ${model.name} deleted from server storage.`, 'success');
             await fetchModels();
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : 'Failed to delete model';
@@ -164,7 +168,7 @@ export const AIModelManagementCard: React.FC = () => {
                                 {model.status === 'ACTIVE' && (
                                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
                                         <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        Active (ONNX Inference)
+                                        {model.engine_type === 'faster_whisper' ? 'Active (CTranslate2 INT8)' : 'Active (ONNX Inference)'}
                                     </span>
                                 )}
                                 {model.status === 'DOWNLOADING' && (
@@ -184,7 +188,7 @@ export const AIModelManagementCard: React.FC = () => {
                                 )}
                                 {model.status === 'NOT_DOWNLOADED' && (
                                     <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
-                                        Not Downloaded (Lexicon Fallback)
+                                        {model.engine_type === 'faster_whisper' ? 'Not Downloaded (Audio Disabled)' : 'Not Downloaded (Lexicon Fallback)'}
                                     </span>
                                 )}
                             </div>
@@ -207,7 +211,11 @@ export const AIModelManagementCard: React.FC = () => {
                                     ></div>
                                 </div>
                                 <div className="flex justify-between text-[11px] text-gray-500">
-                                    <span>Downloading quantized ONNX weights to server disk...</span>
+                                    <span>
+                                        {model.engine_type === 'faster_whisper'
+                                            ? 'Downloading CTranslate2 INT8 weights to server disk...'
+                                            : 'Downloading quantized ONNX weights to server disk...'}
+                                    </span>
                                     <span>{model.progress_percentage}%</span>
                                 </div>
                             </div>
@@ -232,7 +240,7 @@ export const AIModelManagementCard: React.FC = () => {
                             {model.status === 'ACTIVE' && (
                                 <button
                                     type="button"
-                                    onClick={() => handleDelete(model.id, model.name)}
+                                    onClick={() => handleDelete(model)}
                                     disabled={actionInProgress === model.id}
                                     className="btn btn-secondary text-xs flex items-center gap-1.5 py-1.5 px-3 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20"
                                 >
@@ -242,7 +250,7 @@ export const AIModelManagementCard: React.FC = () => {
                             )}
 
                             <span className="text-[11px] text-gray-400 ml-auto">
-                                Storage path: <code className="bg-gray-100 dark:bg-gray-700 px-1 py-0.5 rounded">data/models/{model.id}.onnx</code>
+                                Storage path: <code className="bg-gray-100 dark:bg-gray-700 px-1 py-0.5 rounded">data/models/{model.filename || `${model.id}.onnx`}</code>
                             </span>
                         </div>
                     </div>

@@ -139,3 +139,45 @@ def test_delete_user_creates_audit_log(client: TestClient, db: Session) -> None:
     assert log_entry.ip_address == "testclient"
     assert str(log_entry.details["deleted_user_id"]) == str(user_id_to_delete)
     assert log_entry.details["deleted_user_email"] == user_email_to_delete
+
+
+def test_delete_other_admin_with_audit_log_and_risk_profile(
+    client: TestClient, db: Session
+) -> None:
+    """
+    Test that one admin can delete another admin even when the target admin has
+    AuditLog and UserRiskProfile rows referencing users.id.
+    """
+    from app.models.risk import UserRiskProfile
+
+    admin_one, admin_one_password = create_random_user(db, is_admin=True)
+    admin_two, _ = create_random_user(db, is_admin=True)
+
+    db.add(
+        AuditLog(
+            user_id=admin_two.id,
+            event_type="LOGIN_SUCCESS",
+            ip_address="127.0.0.1",
+            details={"email": admin_two.email},
+        )
+    )
+    db.add(
+        UserRiskProfile(
+            user_id=admin_two.id,
+            answers="{}",
+            score=30,
+            risk_category="Moderate",
+        )
+    )
+    db.commit()
+
+    admin_one_token = get_access_token(
+        client=client, email=admin_one.email, password=admin_one_password
+    )
+    response = client.delete(
+        f"/api/v1/users/{admin_two.id}",
+        headers={"Authorization": f"Bearer {admin_one_token}"},
+    )
+    assert response.status_code == 200
+    assert db.query(UserModel).filter(UserModel.id == admin_two.id).first() is None
+    assert db.query(UserRiskProfile).filter(UserRiskProfile.user_id == admin_two.id).first() is None

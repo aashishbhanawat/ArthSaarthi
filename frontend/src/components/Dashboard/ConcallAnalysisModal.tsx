@@ -33,6 +33,7 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isBackgroundProcessing, setIsBackgroundProcessing] = useState<boolean>(false);
+  const [isAnalyzingCustomText, setIsAnalyzingCustomText] = useState<boolean>(false);
   const [showPasteTab, setShowPasteTab] = useState<boolean>(false);
   const [customText, setCustomText] = useState<string>('');
 
@@ -72,6 +73,7 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
   const handleRunAnalysis = async (textOverride?: string) => {
     try {
       setLoading(true);
+      setIsAnalyzingCustomText(Boolean(textOverride && textOverride.trim()));
       setError(null);
       const res = await analyzeConcall(article.id, textOverride || undefined);
       setAnalysis(res);
@@ -108,6 +110,7 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
       }
     } finally {
       setLoading(false);
+      setIsAnalyzingCustomText(false);
     }
   };
 
@@ -256,7 +259,7 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
                     Transcription In Progress (Background Processing)
                   </p>
                   <p className="mt-0.5 text-amber-800 dark:text-amber-300 leading-relaxed">
-                    Earnings calls contain 45–60 minutes of audio and take 1–2 minutes to transcribe on CPU. Your web proxy timed out waiting for the initial response, but the server is actively continuing in the background.
+                    Earnings calls contain 45–60 minutes of audio and typically take 10–20 minutes to transcribe on CPU. Your web proxy timed out waiting for the initial response, but the server is actively continuing in the background.
                   </p>
                 </div>
               </div>
@@ -276,7 +279,7 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
             </div>
           )}
 
-          {!analysis && !loading && (
+          {!analysis && !loading && !isBackgroundProcessing && (
             <div className="text-center py-10 px-4 rounded-xl border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/20">
               {isAudioOnly ? (
                 <SpeakerWaveIcon className="w-10 h-10 text-purple-600 dark:text-purple-400 mx-auto mb-3" />
@@ -334,10 +337,16 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
             <div className="text-center py-12">
               <ArrowPathIcon className="w-8 h-8 text-purple-600 dark:text-purple-400 animate-spin mx-auto mb-3" />
               <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                {isAudioOnly ? 'Transcribing & Analyzing Audio Podcast (~1-2 min)...' : 'Running Edge Concall Intelligence...'}
+                {isAnalyzingCustomText
+                  ? 'Analyzing Pasted Transcript...'
+                  : isAudioOnly
+                  ? 'Transcribing & Analyzing Audio Podcast (may take 10–20 min on CPU)...'
+                  : 'Running Edge Concall Intelligence...'}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                {isAudioOnly
+                {isAnalyzingCustomText
+                  ? 'Parsing sections, evaluating FinBERT-Tone polarity, and extracting takeaways'
+                  : isAudioOnly
                   ? 'Transcribing speech with Edge Faster-Whisper (INT8 quantized), then evaluating tone with FinBERT'
                   : 'Parsing sections, evaluating FinBERT-Tone polarity, and calculating quantitative metrics'}
               </p>
@@ -517,6 +526,11 @@ export const ConcallAnalysisModal: React.FC<ConcallAnalysisModalProps> = ({
               {/* 5. Top Extracted Key Takeaways */}
               {analysis.top_takeaways && analysis.top_takeaways.length > 0 && (
                 <div>
+                  {analysis.transcription_source === 'WHISPER_AUDIO' && (
+                    <div className="mb-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+                      <strong>Audio-Transcribed Estimate:</strong> Figures and periods below were extracted from speech-to-text and may contain phonetic inaccuracies. Verify exact amounts against the official NSE/BSE filing.
+                    </div>
+                  )}
                   <h4 className="text-xs font-bold uppercase tracking-wider text-gray-600 dark:text-gray-400 mb-2.5 flex items-center gap-1.5">
                     <CheckCircleIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     Top Key Takeaways (Extracted Sentences)

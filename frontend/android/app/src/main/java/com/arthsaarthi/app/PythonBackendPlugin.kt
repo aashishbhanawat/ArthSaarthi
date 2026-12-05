@@ -1,16 +1,21 @@
 package com.arthsaarthi.app
 
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Build
+import android.os.Environment
 import android.os.IBinder
+import android.provider.MediaStore
 import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -194,5 +199,69 @@ class PythonBackendPlugin : Plugin() {
             Log.e(TAG, "Failed to disable daily snapshot", e)
             call.reject("Error disabling background snapshot: ${e.message}")
         }
+    }
+
+    /**
+     * Saves a text/JSON file directly to the device Downloads folder.
+     * Required on Android WebView because <a download href="blob:..."> is a no-op.
+     */
+    @PluginMethod
+    fun saveFileToDownloads(call: PluginCall) {
+        val filename = call.getString("filename") ?: "arthsaarthi_backup.json"
+        val content = call.getString("content")
+        val mimeType = call.getString("mimeType") ?: "application/json"
+
+        if (content == null) {
+            call.reject("Missing file content")
+            return
+        }
+
+        Thread {
+            try {
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                val location: String
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("MediaStore.Downloads.insert returned null")
+
+                    resolver.openOutputStream(uri)?.use { out ->
+                        out.write(bytes)
+                        out.flush()
+                    } ?: throw IllegalStateException("Failed to open output stream for $uri")
+
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+
+                    location = "Downloads/$filename"
+                    Log.i(TAG, "Saved backup file to MediaStore Downloads: $uri ($location, ${bytes.size} bytes)")
+                } else {
+                    val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                    if (!dir.exists()) {
+                        dir.mkdirs()
+                    }
+                    val outFile = File(dir, filename)
+                    outFile.writeBytes(bytes)
+                    location = outFile.absolutePath
+                    Log.i(TAG, "Saved backup file to legacy Downloads dir: $location (${bytes.size} bytes)")
+                }
+
+                val result = JSObject()
+                result.put("success", true)
+                result.put("location", location)
+                call.resolve(result)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to save file '$filename' to Downloads", e)
+                call.reject("Failed to save file: ${e.message}")
+            }
+        }.start()
     }
 }

@@ -3,7 +3,7 @@ import * as Accordion from '@radix-ui/react-accordion';
 import { ChevronDownIcon } from '@heroicons/react/24/solid';
 import groupBy from 'lodash.groupby';
 import { Holding } from '../../types/holding';
-import { formatCurrency } from '../../utils/formatting';
+import { usePrivacySensitiveCurrency } from '../../utils/formatting';
 import EquityHoldingRow from './holding_rows/EquityHoldingRow';
 import DepositHoldingRow from './holding_rows/DepositHoldingRow';
 import BondHoldingRow from './holding_rows/BondHoldingRow';
@@ -70,6 +70,7 @@ type SortKey = keyof Holding;
 type SortDirection = 'ascending' | 'descending';
 
 const HoldingsTable: React.FC<HoldingsTableProps> = ({ holdings, isLoading, error, onRowClick }) => {
+    const formatCurrency = usePrivacySensitiveCurrency();
     const [sortConfig, setSortConfig] = React.useState<{ [key: string]: { key: SortKey; direction: SortDirection } }>({});
 
     const groupedAndSortedHoldings = useMemo(() => {
