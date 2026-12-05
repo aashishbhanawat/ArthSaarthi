@@ -1,9 +1,9 @@
 # ArthSaarthi - Personal Portfolio Management System
 
 [![CI/CD Status](https://github.com/aashishbhanawat/ArthSaarthi/actions/workflows/ci.yml/badge.svg)](https://github.com/aashishbhanawat/ArthSaarthi/actions/workflows/ci.yml)
-[![Backend Tests](https://img.shields.io/badge/Backend_Tests-357/360-brightgreen)](#)
-[![Frontend Tests](https://img.shields.io/badge/Frontend_Tests-191/191-brightgreen)](#)
-[![E2E Tests](https://img.shields.io/badge/E2E_Tests-34/34-brightgreen)](#)
+[![Backend Tests](https://img.shields.io/badge/Backend_Tests-526/529-brightgreen)](#)
+[![Frontend Tests](https://img.shields.io/badge/Frontend_Tests-229/229-brightgreen)](#)
+[![E2E Tests](https://img.shields.io/badge/E2E_Tests-36/36-brightgreen)](#)
 
 ---
 
