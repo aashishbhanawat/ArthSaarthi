@@ -1,3 +1,14 @@
+## 2026-12-05: Fix Pie Chart Decimal Formatting & Portfolio/PPF Privacy Mode Masking
+
+**Task:** Fixed pie chart floating-point decimal display and missing Privacy Mode masking on Portfolio/PPF views:
+1. **`frontend/src/components/Dashboard/AssetAllocationChart.tsx`:** Formatted `ctx.parsed` and screen-reader slice summary values using `formatCurrency(...)` (max 2 decimals) instead of raw unformatted floats.
+2. **`frontend/src/components/Portfolio/DiversificationCharts.tsx`:** Formatted pie chart tooltip values (`maximumFractionDigits: 2`, percentage `toFixed(2)`) and masked rupee amounts (`₹ ••••••`) when `isPrivacyMode` is enabled.
+3. **`frontend/src/components/Portfolio/HoldingsTable.tsx`, `frontend/src/components/Portfolio/PpfHoldingDetailModal.tsx`, `frontend/src/components/Portfolio/SchemeHoldingRow.tsx`:** Switched from `formatCurrency` to `usePrivacySensitiveCurrency()` so PPF / Government Schemes section totals, rows, and modal values are masked in Privacy Mode.
+
+**Verification:** `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/components/Dashboard/AssetAllocationChart.test.tsx` (`4 passed`).
+
+---
+
 ## 2026-12-05: Fix Float-to-Decimal Precision Drift in Backup Restore (`Decimal(str(v))`)
 
 **Task:** Fixed `400: Insufficient holdings to sell. Current holdings: 1101.79800000, trying to sell: 1101.798000000000001818989403545856475830078125` during `restore_backup()`:

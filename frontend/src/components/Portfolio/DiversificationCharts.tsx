@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 import { useDiversification } from '../../hooks/usePortfolios';
+import { PrivacyContext } from '../../context/PrivacyContext';
 import { DiversificationSegment } from '../../types/analytics';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
@@ -23,6 +24,8 @@ interface DiversificationPieChartProps {
 }
 
 const DiversificationPieChart: React.FC<DiversificationPieChartProps> = ({ title, data }) => {
+    const isPrivacyMode = useContext(PrivacyContext)?.isPrivacyMode ?? false;
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const options: any = useMemo(() => ({
         responsive: true,
@@ -40,12 +43,19 @@ const DiversificationPieChart: React.FC<DiversificationPieChartProps> = ({ title
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     label: (context: any) => {
                         const segment = data[context.dataIndex];
-                        return `${context.label}: ₹${segment?.value?.toLocaleString('en-IN') || 0} (${segment?.percentage?.toFixed(1) || 0}%)`;
+                        const pct = segment?.percentage?.toFixed(2) ?? '0.00';
+                        if (isPrivacyMode) {
+                            return `${context.label}: ₹ •••••• (${pct}%)`;
+                        }
+                        const formattedValue = Number(segment?.value ?? 0).toLocaleString('en-IN', {
+                            maximumFractionDigits: 2,
+                        });
+                        return `${context.label}: ₹${formattedValue} (${pct}%)`;
                     },
                 },
             },
         },
-    }), [data]);
+    }), [data, isPrivacyMode]);
 
     const chartData = useMemo(() => ({
         labels: data.map((item) => item.name),

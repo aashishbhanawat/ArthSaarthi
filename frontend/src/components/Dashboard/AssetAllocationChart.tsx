@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useContext } from 'react';
 import { useDashboardAllocation } from '../../hooks/useDashboard';
 import { PrivacyContext } from '../../context/PrivacyContext';
+import { formatCurrency } from '../../utils/formatting';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Pie } from 'react-chartjs-2';
 
@@ -58,7 +59,9 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
       tooltip: {
         callbacks: {
           label: (ctx: { label?: string; parsed?: number }) =>
-            isPrivacyMode ? `${ctx.label || ''}: ••••••` : `${ctx.label || ''}: ${ctx.parsed ?? ''}`,
+            isPrivacyMode
+              ? `${ctx.label || ''}: ••••••`
+              : `${ctx.label || ''}: ${ctx.parsed !== undefined ? formatCurrency(ctx.parsed) : ''}`,
         },
       },
     },
@@ -106,7 +109,7 @@ const AssetAllocationChart: React.FC<AssetAllocationChartProps> = ({ hideTitle =
               Top asset allocations (out of {chartSlices.length} chart groups):{' '}
               {chartSlices
                 .slice(0, 5)
-                .map((item) => (isPrivacyMode ? `${item.ticker} (hidden)` : `${item.ticker} (${item.value})`))
+                .map((item) => (isPrivacyMode ? `${item.ticker} (hidden)` : `${item.ticker} (${formatCurrency(item.value)})`))
                 .join(', ')}.
             </p>
           </>
