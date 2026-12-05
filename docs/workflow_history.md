@@ -1,3 +1,14 @@
+## 2026-12-05: Server-Side Logout Token Revocation (`revoked_tokens`)
+
+**Task:** Verified, fixed test act/waitFor issues, and committed server-side JWT logout invalidation:
+1. **Backend (`auth.py`, `dependencies.py`, `security.py`, `revoked_tokens` model & Alembic `n14a6b7c8d9e`):** Added `POST /api/v1/auth/logout` jti revocation persisted to `revoked_tokens` and checked on authenticated requests.
+2. **Frontend (`AuthContext.tsx`):** Called `/api/v1/auth/logout` on user-initiated logout, cleared local auth on 401/403 without re-calling `/logout`, and synced logout across tabs via `storage` event.
+3. **Tests:** Verified `test_auth.py` (`22 passed`) and `AuthContextLogout.test.tsx` (`3 passed`, fixed missing `act` import and `waitFor`).
+
+**Verification:** `ruff check .`, `pytest app/tests/api/v1/test_auth.py`, `npx eslint`, `npx tsc --noEmit`, and `npm test -- src/__tests__/context/AuthContextLogout.test.tsx` all passed.
+
+---
+
 ## 2026-12-05: Filter Stale >30d News Articles & Sanitize `NULL` Summaries
 
 **Task:** Fixed Market & Research showing 893–956 day old articles and literal `"NULL"` summaries:

@@ -1,20 +1,22 @@
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel
+from jose import JWTError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app import crud
 from app.cache.factory import get_cache_client
 from app.core import security
 from app.core.config import settings
-from app.core.dependencies import get_current_active_user
+from app.core.dependencies import get_current_active_user, reusable_oauth2
 from app.core.key_manager import key_manager
 from app.db.session import get_db
 from app.models import user as user_model
 from app.models.asset import Asset
+from app.models.revoked_token import RevokedToken
 from app.schemas import token as token_schema
 from app.schemas.auth import Status
 from app.schemas.msg import Msg
@@ -210,3 +212,62 @@ def change_password(
     db.commit()
 
     return {"msg": "Password updated successfully"}
+
+
+@router.post("/logout", response_model=Msg)
+def logout(
+    request: Request,
+    db: Session = Depends(get_db),
+    token: str = Depends(reusable_oauth2),
+):
+    """
+    Revoke the current access token so it can no longer be used.
+    """
+    try:
+        payload = security.decode_access_token(token)
+        token_data = token_schema.TokenPayload(**payload)
+    except (JWTError, ValidationError):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Could not validate credentials",
+        )
+
+    if token_data.jti:
+        now = datetime.now(timezone.utc)
+        # Clean up already-expired revoked tokens opportunistically
+        db.query(RevokedToken).filter(RevokedToken.expires_at < now).delete(
+            synchronize_session=False
+        )
+        existing = (
+            db.query(RevokedToken)
+            .filter(RevokedToken.jti == token_data.jti)
+            .first()
+        )
+        if not existing:
+            expires_at = (
+                datetime.fromtimestamp(token_data.exp, tz=timezone.utc)
+                if token_data.exp
+                else now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+            )
+            db.add(RevokedToken(jti=token_data.jti, expires_at=expires_at))
+            logger.info("Revoked session token jti=%s", token_data.jti)
+
+            try:
+                user = (
+                    crud.user.get_by_email(db, email=token_data.sub)
+                    if token_data.sub
+                    else None
+                )
+            except RuntimeError:
+                user = None
+
+            if user:
+                log_event(
+                    db,
+                    user_id=user.id,
+                    event_type="USER_LOGOUT",
+                    ip_address=get_client_ip(request),
+                )
+        db.commit()
+
+    return {"msg": "Successfully logged out"}

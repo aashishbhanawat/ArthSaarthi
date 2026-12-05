@@ -54,11 +54,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useIdleTimer(timeout, handleIdle, !!token);
 
-  const logout = useCallback(() => {
+  const clearLocalAuth = useCallback(() => {
     queryClient?.clear();
     setToken(null);
     setUser(null);
     setDeploymentMode(null);
+    setIsIdle(false);
     localStorage.removeItem('token');
     localStorage.removeItem('deployment_mode');
     delete api.defaults.headers.common['Authorization'];
@@ -66,13 +67,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     window.location.hash = '#/login';
   }, [queryClient]);
 
+  const logout = useCallback(async () => {
+    const activeToken = token || localStorage.getItem('token');
+    if (activeToken) {
+      try {
+        await api.post('/api/v1/auth/logout', null, {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        });
+      } catch {
+        // Proceed with local logout even if server revocation fails
+      }
+    }
+    clearLocalAuth();
+  }, [token, clearLocalAuth]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === 'token' && !event.newValue) {
+        clearLocalAuth();
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [clearLocalAuth]);
+
   useEffect(() => {
     const responseInterceptor = api.interceptors.response.use(
       response => response,
       (error) => {
-        if (error.response && error.response.status === 403) {
-          // This indicates an expired or invalid token
-          logout();
+        const status = error.response?.status;
+        const requestUrl: string = error.config?.url || '';
+        const isLoginRequest = requestUrl.endsWith('/auth/login');
+        if ((status === 401 && !isLoginRequest) || status === 403) {
+          // This indicates an expired, invalid, or revoked token
+          clearLocalAuth();
         }
         return Promise.reject(error);
       }
@@ -81,7 +111,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       api.interceptors.response.eject(responseInterceptor);
     };
-  }, [logout]);
+  }, [clearLocalAuth]);
 
   const fetchUserData = useCallback(async () => {
     setIsLoading(true);
@@ -89,11 +119,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const { data } = await api.get<User>('/api/v1/users/me');
       setUser(data);
     } catch (err) {
-      logout();
+      clearLocalAuth();
     } finally {
       setIsLoading(false);
     }
-  }, [logout]);
+  }, [clearLocalAuth]);
 
   useEffect(() => {
     if (token) {
