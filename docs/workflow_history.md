@@ -1,3 +1,14 @@
+## 2026-12-05: Filter Stale >30d News Articles & Sanitize `NULL` Summaries
+
+**Task:** Fixed Market & Research showing 893–956 day old articles and literal `"NULL"` summaries:
+1. **`backend/app/services/news_service.py`:** Skipped articles older than 30 days during `sync_all_feeds()` before sentiment analysis/DB insertion, and normalized literal `"NULL"` summaries (from Moneycontrol Results) to `""`.
+2. **`backend/app/crud/crud_news.py`:** Added a 30-day `published_at >= cutoff` filter in `get_feed()` and `get_summary_counts()` so pre-existing stale articles are never surfaced.
+3. **Tests:** Added `test_news_feed_excludes_stale_articles` in `backend/app/tests/api/v1/test_news.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_news.py` passed (`6 passed`).
+
+---
+
 ## 2026-12-05: Fix Pie Chart Decimal Formatting & Portfolio/PPF Privacy Mode Masking
 
 **Task:** Fixed pie chart floating-point decimal display and missing Privacy Mode masking on Portfolio/PPF views:

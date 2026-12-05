@@ -288,3 +288,50 @@ def test_purge_removes_fake_whisper_analysis(db: Session) -> None:
     assert "transcript_text" not in meta
 
 
+def test_news_feed_excludes_stale_articles(db: Session):
+    from datetime import timedelta
+
+    stale_id = str(uuid.uuid4())
+    fresh_id = str(uuid.uuid4())
+
+    crud.market_news.create_or_update(
+        db,
+        obj_in=MarketNewsArticleCreate(
+            id=stale_id,
+            title="Old 2024 Reliance Results",
+            summary="NULL",
+            url=f"https://example.com/stale-{stale_id}",
+            source="Moneycontrol Results",
+            category="RESULT",
+            published_at=datetime.now(timezone.utc) - timedelta(days=900),
+            symbols=["RELIANCE"],
+            sentiment="NEUTRAL",
+        ),
+    )
+    crud.market_news.create_or_update(
+        db,
+        obj_in=MarketNewsArticleCreate(
+            id=fresh_id,
+            title="Recent Reliance Update",
+            summary="Latest update",
+            url=f"https://example.com/fresh-{fresh_id}",
+            source="Google News",
+            category="NEWS",
+            published_at=datetime.now(timezone.utc) - timedelta(days=2),
+            symbols=["RELIANCE"],
+            sentiment="POSITIVE",
+        ),
+    )
+
+    items, total = crud.market_news.get_feed(db, symbols=["RELIANCE"])
+    ids = {item.id for item in items}
+    assert fresh_id in ids
+    assert stale_id not in ids
+    assert total >= 1
+
+    summary = crud.market_news.get_summary_counts(db, symbols=["RELIANCE"])
+    summary_ids = {item.id for item in summary["latest_items"]}
+    assert fresh_id in summary_ids
+    assert stale_id not in summary_ids
+
+

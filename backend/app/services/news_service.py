@@ -956,6 +956,7 @@ class MarketNewsService:
         seen_urls: Set[str] = set()
         seen_exchange_items: Dict[str, List[Dict[str, Any]]] = {}
 
+        article_cutoff = datetime.now(timezone.utc) - timedelta(days=30)
         for item in raw_items:
             url = item["url"]
             if not url or url in seen_urls:
@@ -966,9 +967,15 @@ class MarketNewsService:
             article_id = hashlib.sha256(url.encode("utf-8")).hexdigest()
             title = item["title"][:500]
             summary = item["summary"]
+            if summary and summary.strip().upper() == "NULL":
+                summary = ""
             category = item["category"]
             source = item["source"]
             pub_date = item.get("published_at") or datetime.now(timezone.utc)
+            if pub_date.tzinfo is None:
+                pub_date = pub_date.replace(tzinfo=timezone.utc)
+            if pub_date < article_cutoff:
+                continue
 
             # Official stock exchange disclosures (NSE / BSE) are statutory regulatory filings,
             # not editorial or syndicated news articles.

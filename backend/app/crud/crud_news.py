@@ -74,7 +74,10 @@ class CRUDMarketNews:
         skip: int = 0,
         limit: int = 30,
     ) -> Tuple[List[MarketNewsArticleOut], int]:
-        query = db.query(MarketNewsArticle)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        query = db.query(MarketNewsArticle).filter(
+            MarketNewsArticle.published_at >= cutoff
+        )
 
         if category and category != "ALL":
             query = query.filter(MarketNewsArticle.category == category)
@@ -109,7 +112,10 @@ class CRUDMarketNews:
         """
         Returns counts per category and the top 5 latest items.
         """
-        base_query = db.query(MarketNewsArticle)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30)
+        base_query = db.query(MarketNewsArticle).filter(
+            MarketNewsArticle.published_at >= cutoff
+        )
         if symbols:
             symbol_clauses = [
                 sa.cast(MarketNewsArticle.symbols, sa.String).ilike(f'%"{sym}"%')
