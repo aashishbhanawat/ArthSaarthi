@@ -1,3 +1,13 @@
+## 2026-12-05: Fix Float-to-Decimal Precision Drift in Backup Restore (`Decimal(str(v))`)
+
+**Task:** Fixed `400: Insufficient holdings to sell. Current holdings: 1101.79800000, trying to sell: 1101.798000000000001818989403545856475830078125` during `restore_backup()`:
+1. **`backend/app/services/backup_service.py`:** Added `_parse_decimal(v, default="0")` using `Decimal(str(v))` instead of `Decimal(float_val)` across all 10 numeric fields in `restore_backup()` (transactions, bonds, FDs, RDs, goals) so JSON floats like `1101.798` are not expanded to their binary IEEE-754 representation.
+2. **Tests:** Added `test_backup_restore_float_decimal_precision` in `backend/app/tests/api/v1/test_backup_restore.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/api/v1/test_backup_restore.py` passed (`5 passed`).
+
+---
+
 ## 2026-12-04: Add Pydantic v1 `orm_mode = True` to `market_news`, `corporate_action`, and `scheduler` Schemas
 
 **Task:** Fixed "Unable to load market research intelligence feed" on Android 1.5.0 (`pydantic==1.10.13`):

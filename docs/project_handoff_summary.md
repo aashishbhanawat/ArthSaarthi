@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-05
 
 ## 1. Current Project Status
 
 *   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
 
-**Latest Achievement:** Fixed Android 1.5.0 `market_news`/`corporate_action`/`scheduler` Pydantic v1 `orm_mode = True` schema compatibility (`Unable to load market research intelligence feed`), `MarketNewsArticleOut`/`CorporateActionEventOut`/`ScheduledJobLogResponse` Pydantic v1 `model_validate` `AttributeError` (`pydantic_compat.model_validate`) and `SentimentEngine` missing `onnxruntime` log spam, Android 1.5.0 backup download (`PythonBackendPlugin.saveFileToDownloads` via `MediaStore.Downloads` + `userApi.downloadBackup()` Capacitor bridge), Android 1.5.0 backup restore `TransactionCreate.transaction_date` Pydantic v1 `ValidationError` (`_parse_datetime` in `backup_service.py`), disabled unsupported `faster_whisper` downloads on Android (`model_manager.py`, `ml.py`), fixed Android 1.5.0 startup `ModuleNotFoundError: No module named 'apscheduler'` and `PermissionError: 'data/models'`, `AIModelManagementCard.tsx` Faster-Whisper label/path, Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` and `multiprocessing.freeze_support()`, alongside admin deletion & history isolation fixes.
+**Latest Achievement:** Fixed `Decimal(float)` IEEE-754 precision drift in `backup_service.py` (`_parse_decimal` using `Decimal(str(v))` so full-redemption SELLs like `1101.798` restore cleanly), Android 1.5.0 `market_news`/`corporate_action`/`scheduler` Pydantic v1 `orm_mode = True` schema compatibility (`Unable to load market research intelligence feed`), `MarketNewsArticleOut`/`CorporateActionEventOut`/`ScheduledJobLogResponse` Pydantic v1 `model_validate` `AttributeError` (`pydantic_compat.model_validate`) and `SentimentEngine` missing `onnxruntime` log spam, Android 1.5.0 backup download (`PythonBackendPlugin.saveFileToDownloads` via `MediaStore.Downloads` + `userApi.downloadBackup()` Capacitor bridge), Android 1.5.0 backup restore `TransactionCreate.transaction_date` Pydantic v1 `ValidationError` (`_parse_datetime` in `backup_service.py`), disabled unsupported `faster_whisper` downloads on Android (`model_manager.py`, `ml.py`), fixed Android 1.5.0 startup `ModuleNotFoundError: No module named 'apscheduler'` and `PermissionError: 'data/models'`, `AIModelManagementCard.tsx` Faster-Whisper label/path, Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` and `multiprocessing.freeze_support()`, alongside admin deletion & history isolation fixes.
 
 ## 2. Test Suite Status
 
