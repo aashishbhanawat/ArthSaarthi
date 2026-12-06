@@ -15,6 +15,8 @@ Self-contained desktop and mobile apps - no server setup required.
 | **Linux** | x64 | [ArthSaarthi-Linux-x64-v1.5.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Linux-x64-v1.5.0.AppImage) |
 | **Linux** | ARM64 | [ArthSaarthi-Linux-arm64-v1.5.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Linux-arm64-v1.5.0.AppImage) |
 
+> **macOS Note:** After dragging `ArthSaarthi.app` to `/Applications`, run `xattr -cr /Applications/ArthSaarthi.app && codesign --force --deep --sign - /Applications/ArthSaarthi.app` in Terminal before opening. See [Installation Guide](installation_guide.md#macos-installation-important).
+
 [View all releases on GitHub →](https://github.com/aashishbhanawat/ArthSaarthi/releases)
 
 ---
@@ -27,8 +29,8 @@ For self-hosted server deployment with multi-user support.
 
 ```bash
 # Pull images
-docker pull aashishbhanawat/arthsaarthi-backend:v1.3.0
-docker pull aashishbhanawat/arthsaarthi-frontend:v1.3.0
+docker pull aashishbhanawat/arthsaarthi-backend:v1.5.0
+docker pull aashishbhanawat/arthsaarthi-frontend:v1.5.0
 
 # Or use Docker Compose
 curl -O https://raw.githubusercontent.com/aashishbhanawat/ArthSaarthi/main/docker-compose.prod.yml
@@ -39,8 +41,8 @@ docker compose -f docker-compose.prod.yml up -d
 
 | Image | Architectures | Tags |
 |-------|---------------|------|
-| [arthsaarthi-backend](https://hub.docker.com/r/aashishbhanawat/arthsaarthi-backend) | amd64, arm64 | `latest`, `v1.3.0`, `v1.2.0`, `v1.1.0` |
-| [arthsaarthi-frontend](https://hub.docker.com/r/aashishbhanawat/arthsaarthi-frontend) | amd64, arm64 | `latest`, `v1.3.0`, `v1.2.0`, `v1.1.0` |
+| [arthsaarthi-backend](https://hub.docker.com/r/aashishbhanawat/arthsaarthi-backend) | amd64, arm64 | `latest`, `v1.5.0`, `v1.4.0`, `v1.3.0` |
+| [arthsaarthi-frontend](https://hub.docker.com/r/aashishbhanawat/arthsaarthi-frontend) | amd64, arm64 | `latest`, `v1.5.0`, `v1.4.0`, `v1.3.0` |
 
 ### Requirements
 
