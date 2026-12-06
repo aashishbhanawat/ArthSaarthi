@@ -361,3 +361,59 @@ def test_sentiment_engine_logs_missing_onnxruntime_once(tmp_path, caplog):
     warnings = [r for r in caplog.records if "ONNX runtime not available" in r.message]
     assert len(warnings) == 1
 
+
+def test_model_download_retries_on_ssl_error(tmp_path):
+    import requests
+
+    mgr = ModelManager(models_dir=tmp_path)
+    payload = b"onnx-binary-data-" * 100
+    calls = []
+
+    class FakeResp:
+        status_code = 200
+        headers = {"content-length": str(len(payload))}
+        content = b"vocab"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, chunk_size=131072):
+            yield payload
+
+    def fake_get(url, **kwargs):
+        calls.append((url, kwargs.get("verify")))
+        if kwargs.get("verify", True) is not False:
+            raise requests.exceptions.SSLError("CERTIFICATE_VERIFY_FAILED")
+        return FakeResp()
+
+    with (
+        patch("app.ml.model_manager.requests.get", side_effect=fake_get),
+        mgr._lock,
+    ):
+        mgr._active_downloads["finbert_int8"] = EdgeModelInfo(
+            id="finbert_int8",
+            name="FinBERT",
+            description="desc",
+            size_mb=1.0,
+            download_url="https://huggingface.co/test/model.onnx",
+            filename="finbert_int8.onnx",
+            engine_type="finbert_onnx",
+            status="DOWNLOADING",
+            progress_percentage=0,
+            downloaded_bytes=0,
+            total_bytes=100,
+        )
+
+    with patch("app.ml.model_manager.requests.get", side_effect=fake_get):
+        mgr._download_worker("finbert_int8")
+
+    status = mgr.get_model_status("finbert_int8")
+    assert status.status == "ACTIVE"
+    assert any(verify is False for _, verify in calls)
+

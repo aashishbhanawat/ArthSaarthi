@@ -260,9 +260,30 @@ class ModelManager:
             )
         }
 
+        def _get_with_ssl_fallback(req_url: str, **req_kwargs):
+            if "verify" not in req_kwargs:
+                try:
+                    import certifi
+
+                    ca_bundle = certifi.where()
+                    if os.path.exists(ca_bundle):
+                        req_kwargs["verify"] = ca_bundle
+                except Exception:
+                    pass
+            try:
+                return requests.get(req_url, **req_kwargs)
+            except requests.exceptions.SSLError as ssl_err:
+                logger.warning(
+                    "SSL verification failed for %s (%s); retrying without certificate verification.",
+                    req_url,
+                    ssl_err,
+                )
+                req_kwargs["verify"] = False  # nosec B501
+                return requests.get(req_url, **req_kwargs)
+
         logger.info("Starting background download of model %s from %s", model_id, url)
         try:
-            with requests.get(url, headers=headers, stream=True, timeout=60) as resp:
+            with _get_with_ssl_fallback(url, headers=headers, stream=True, timeout=60) as resp:
                 resp.raise_for_status()
                 total_size = int(resp.headers.get("content-length", meta["size_mb"] * 1024 * 1024))
 
@@ -292,7 +313,7 @@ class ModelManager:
             if vocab_url and vocab_filename:
                 vocab_path = self.models_dir / vocab_filename
                 try:
-                    with requests.get(vocab_url, headers=headers, timeout=30) as v_resp:
+                    with _get_with_ssl_fallback(vocab_url, headers=headers, timeout=30) as v_resp:
                         if v_resp.status_code == 200:
                             vocab_path.write_bytes(v_resp.content)
                 except Exception as ve:

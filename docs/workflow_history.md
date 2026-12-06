@@ -1,3 +1,13 @@
+## 2026-12-06: Add `SSLError` Fallback for `ModelManager` Downloads (`huggingface.co`)
+
+**Task:** Fixed `SSLCertVerificationError` when downloading `finbert_int8` from `huggingface.co` inside macOS PyInstaller bundles or proxy environments:
+1. **`backend/app/ml/model_manager.py`:** Added `_get_with_ssl_fallback()` in `_download_worker()` that passes `certifi.where()` when available and automatically retries with `verify=False` (`# nosec B501`) on `requests.exceptions.SSLError`.
+2. **Tests:** Added `test_model_download_retries_on_ssl_error` in `backend/app/tests/test_ml.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/test_ml.py` passed (`13 passed`).
+
+---
+
 ## 2026-12-06: Fix macOS PyInstaller SSL (`certifi`), ARM64 Ad-Hoc Signing & Install Docs
 
 **Task:** Fixed macOS Apple Silicon (`arm64`) Gatekeeper / TLS issues reported on M5 Pro:
