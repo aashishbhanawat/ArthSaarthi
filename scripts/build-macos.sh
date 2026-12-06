@@ -40,6 +40,7 @@ echo "Step 4: Bundling backend..."
 # will invalidate the signature and cause macOS Gatekeeper errors.
 echo "Step 5: Setting execute permissions on backend..."
 chmod +x "$(pwd)/backend/dist/arthsaarthi-backend/arthsaarthi-backend"
+codesign --force --deep --sign - "$(pwd)/backend/dist/arthsaarthi-backend"
 
 # 6. Package Electron App for macOS
 echo "Step 6: Packaging Electron app for macOS..."

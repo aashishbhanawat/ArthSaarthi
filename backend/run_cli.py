@@ -1,8 +1,29 @@
-import typer
-import uvicorn
+import os
+import sys
 
-from app.cli import app as db_cli_app
-from app.main import app as fastapi_app
+
+def _configure_ssl_certs() -> None:
+    """Ensure PyInstaller frozen binaries on macOS/Windows/Linux find certifi's CA bundle."""
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        import certifi
+
+        ca_bundle = certifi.where()
+        if os.path.exists(ca_bundle):
+            os.environ.setdefault("SSL_CERT_FILE", ca_bundle)
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", ca_bundle)
+    except Exception:
+        pass
+
+
+_configure_ssl_certs()
+
+import typer  # noqa: E402
+import uvicorn  # noqa: E402
+
+from app.cli import app as db_cli_app  # noqa: E402
+from app.main import app as fastapi_app  # noqa: E402
 
 app = typer.Typer(
     name="pms-cli",

@@ -1,3 +1,14 @@
+## 2026-12-06: Fix macOS PyInstaller SSL (`certifi`), ARM64 Ad-Hoc Signing & Install Docs
+
+**Task:** Fixed macOS Apple Silicon (`arm64`) Gatekeeper / TLS issues reported on M5 Pro:
+1. **`backend/build-backend.spec` & `backend/run_cli.py`:** Collected `certifi` CA bundle (`cacert.pem`) via `collect_data_files('certifi')` and configured `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` via `certifi.where()` when frozen, fixing `[SSL: CERTIFICATE_VERIFY_FAILED]` when downloading `huggingface.co` models.
+2. **`scripts/build-macos.sh`:** Added `codesign --force --deep --sign -` on `backend/dist/arthsaarthi-backend` before Electron DMG packaging.
+3. **`docs/installation_guide.md` & `docs/downloads.md`:** Documented `codesign --force --deep --sign - /Applications/ArthSaarthi.app` alongside `xattr -cr` for Apple Silicon (M1–M5), corrected macOS DMG filenames, and updated `downloads.md` links to `v1.5.0`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`).
+
+---
+
 ## 2026-12-05: Server-Side Logout Token Revocation (`revoked_tokens`)
 
 **Task:** Verified, fixed test act/waitFor issues, and committed server-side JWT logout invalidation:

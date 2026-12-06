@@ -2,18 +2,18 @@
 
 Download ArthSaarthi for your platform.
 
-## Desktop & Mobile Application (v1.3.0)
+## Desktop & Mobile Application (v1.5.0)
 
 Self-contained desktop and mobile apps - no server setup required.
 
 | Platform | Architecture | Download |
 |----------|--------------|----------|
-| **Android** | ARM64 / x86_64 | [ArthSaarthi-Android-v1.3.0.apk](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-Android-v1.3.0.apk) |
-| **Windows** | x64 (Intel/AMD) | [ArthSaarthi-Windows-x64-Setup-v1.3.0.exe](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-Windows-x64-Setup-v1.3.0.exe) |
-| **macOS** | Apple Silicon (M1/M2/M3) | [ArthSaarthi-macOS-arm64-v1.3.0.dmg](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-macOS-arm64-v1.3.0.dmg) |
-| **macOS** | Intel | [ArthSaarthi-macOS-x64-v1.3.0.dmg](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-macOS-x64-v1.3.0.dmg) |
-| **Linux** | x64 | [ArthSaarthi-Linux-x64-v1.3.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-Linux-x64-v1.3.0.AppImage) |
-| **Linux** | ARM64 | [ArthSaarthi-Linux-arm64-v1.3.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.3.0/ArthSaarthi-Linux-arm64-v1.3.0.AppImage) |
+| **Android** | ARM64 / x86_64 | [ArthSaarthi-Android-v1.5.0.apk](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Android-v1.5.0.apk) |
+| **Windows** | x64 (Intel/AMD) | [ArthSaarthi-Windows-x64-Setup-v1.5.0.exe](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Windows-x64-Setup-v1.5.0.exe) |
+| **macOS** | Apple Silicon (M1–M5) | [ArthSaarthi-macOS-arm64-v1.5.0.dmg](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-macOS-arm64-v1.5.0.dmg) |
+| **macOS** | Intel | [ArthSaarthi-macOS-x64-v1.5.0.dmg](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-macOS-x64-v1.5.0.dmg) |
+| **Linux** | x64 | [ArthSaarthi-Linux-x64-v1.5.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Linux-x64-v1.5.0.AppImage) |
+| **Linux** | ARM64 | [ArthSaarthi-Linux-arm64-v1.5.0.AppImage](https://github.com/aashishbhanawat/ArthSaarthi/releases/download/v1.5.0/ArthSaarthi-Linux-arm64-v1.5.0.AppImage) |
 
 [View all releases on GitHub →](https://github.com/aashishbhanawat/ArthSaarthi/releases)
 

@@ -15,11 +15,11 @@ This is the **easiest and recommended** way to use ArthSaarthi for personal port
 
 1.  **Download the Installer:** Go to the [**Project Releases Page**](https://github.com/aashishbhanawat/ArthSaarthi/releases) on GitHub.
 2.  **Find the latest release** and download the correct file for your operating system:
-    *   **Windows:** `ArthSaarthi-Setup-x.x.x.exe`
-    *   **macOS (Apple Silicon - M1/M2/M3):** `ArthSaarthi-x.x.x-arm64.dmg`
-    *   **macOS (Intel):** `ArthSaarthi-x.x.x.dmg`
-    *   **Linux (x64):** `ArthSaarthi-x.x.x.AppImage` or `.deb`
-    *   **Linux (ARM64 - Raspberry Pi):** `ArthSaarthi-x.x.x-arm64.AppImage` or `-arm64.deb`
+    *   **Windows:** `ArthSaarthi-Windows-x64-Setup-x.x.x.exe`
+    *   **macOS (Apple Silicon - M1–M5):** `ArthSaarthi-macOS-arm64-x.x.x.dmg`
+    *   **macOS (Intel):** `ArthSaarthi-macOS-x64-x.x.x.dmg`
+    *   **Linux (x64):** `ArthSaarthi-Linux-x64-x.x.x.AppImage` or `.deb`
+    *   **Linux (ARM64 - Raspberry Pi):** `ArthSaarthi-Linux-arm64-x.x.x.AppImage` or `.deb`
 3.  **Run the Installer:**
     *   **Windows:** Double-click the `.exe` file and follow the installation prompts.
     *   **macOS:** See special instructions below.
@@ -32,15 +32,16 @@ Since ArthSaarthi is not signed with an Apple Developer certificate, macOS Gatek
 
 1.  **Mount the DMG:** Double-click the downloaded `.dmg` file.
 2.  **Copy to Applications:** Drag the ArthSaarthi icon into your "Applications" folder.
-3.  **Remove Gatekeeper quarantine:** Open Terminal and run:
+3.  **Remove Gatekeeper quarantine (and ad-hoc sign on Apple Silicon):** Open Terminal and run:
     ```bash
     xattr -cr /Applications/ArthSaarthi.app
+    codesign --force --deep --sign - /Applications/ArthSaarthi.app
     ```
 4.  **Launch the app:** Open ArthSaarthi from your Applications folder.
 
 **Choosing the right macOS version:**
-*   If you have an **Apple Silicon Mac** (M1, M2, M3, or later), download the `arm64` version.
-*   If you have an **Intel Mac**, download the version without `arm64` in the name.
+*   If you have an **Apple Silicon Mac** (M1–M5 or later), download the `macOS-arm64` version.
+*   If you have an **Intel Mac**, download the `macOS-x64` version.
 
 Once installed, you can launch ArthSaarthi like any other desktop application.
 
