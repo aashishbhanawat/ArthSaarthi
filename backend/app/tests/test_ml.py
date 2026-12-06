@@ -417,3 +417,49 @@ def test_model_download_retries_on_ssl_error(tmp_path):
     assert status.status == "ACTIVE"
     assert any(verify is False for _, verify in calls)
 
+
+def test_whisper_download_retries_on_ssl_error(tmp_path):
+    import sys
+    import types
+
+    mgr = ModelManager(models_dir=tmp_path)
+    attempts = []
+
+    def fake_download_model(model_size, output_dir=None):
+        attempts.append((model_size, output_dir))
+        if len(attempts) == 1:
+            raise RuntimeError(
+                "ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"
+            )
+        return output_dir
+
+    fake_fw = types.ModuleType("faster_whisper")
+    fake_fw.download_model = fake_download_model
+
+    factory_calls = []
+    fake_hf = types.ModuleType("huggingface_hub")
+    fake_hf.set_client_factory = lambda fn: factory_calls.append(fn)
+
+    with mgr._lock:
+        mgr._active_downloads["whisper_tiny_en"] = EdgeModelInfo(
+            id="whisper_tiny_en",
+            name="Whisper Tiny",
+            description="desc",
+            size_mb=75.0,
+            download_url="https://huggingface.co/Systran/faster-whisper-tiny.en",
+            filename="whisper",
+            engine_type="faster_whisper",
+            status="DOWNLOADING",
+            progress_percentage=0,
+            downloaded_bytes=0,
+            total_bytes=100,
+        )
+
+    with patch.dict(sys.modules, {"faster_whisper": fake_fw, "huggingface_hub": fake_hf}):
+        mgr._download_worker("whisper_tiny_en")
+
+    assert len(attempts) == 2
+    assert len(factory_calls) == 2
+    status = mgr.get_model_status("whisper_tiny_en")
+    assert status.status == "ACTIVE"
+

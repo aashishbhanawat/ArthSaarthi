@@ -1,3 +1,13 @@
+## 2026-12-06: Add `SSLError` Fallback for Faster-Whisper (`huggingface_hub` / `httpx`) Downloads
+
+**Task:** Fixed `ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED]` when `faster_whisper.download_model()` downloads from HuggingFace Hub via `httpx`:
+1. **`backend/app/ml/model_manager.py`:** Caught SSL verification errors from `download_model()`, temporarily switched `huggingface_hub.set_client_factory(...)` to `httpx.Client(verify=False, follow_redirects=True, timeout=60.0)` (`# nosec B501`), retried `download_model()`, and restored the default client factory in `finally`.
+2. **Tests:** Added `test_whisper_download_retries_on_ssl_error` in `backend/app/tests/test_ml.py`.
+
+**Verification:** `ruff check .` passed (`All checks passed!`); `pytest app/tests/test_ml.py` passed (`14 passed`).
+
+---
+
 ## 2026-12-06: Add `SSLError` Fallback for `ModelManager` Downloads (`huggingface.co`)
 
 **Task:** Fixed `SSLCertVerificationError` when downloading `finbert_int8` from `huggingface.co` inside macOS PyInstaller bundles or proxy environments:

@@ -232,8 +232,33 @@ class ModelManager:
             try:
                 from faster_whisper import download_model
                 download_root = str(self.models_dir / "whisper")
-                logger.info("Downloading faster-whisper model '%s' to %s", meta.get("model_size", "tiny.en"), download_root)
-                download_model(meta.get("model_size", "tiny.en"), output_dir=download_root)
+                model_size = meta.get("model_size", "tiny.en")
+                logger.info("Downloading faster-whisper model '%s' to %s", model_size, download_root)
+                try:
+                    download_model(model_size, output_dir=download_root)
+                except Exception as first_err:
+                    err_text = str(first_err)
+                    if "CERTIFICATE_VERIFY_FAILED" in err_text or "SSLError" in err_text or "SSL:" in err_text:
+                        logger.warning(
+                            "SSL verification failed downloading faster-whisper model '%s' (%s); "
+                            "retrying with verify=False.",
+                            model_size,
+                            first_err,
+                        )
+                        import httpx
+                        from huggingface_hub import set_client_factory
+
+                        set_client_factory(
+                            lambda: httpx.Client(verify=False, follow_redirects=True, timeout=60.0)  # nosec B501
+                        )
+                        try:
+                            download_model(model_size, output_dir=download_root)
+                        finally:
+                            set_client_factory(
+                                lambda: httpx.Client(follow_redirects=True, timeout=60.0)
+                            )
+                    else:
+                        raise
                 with self._lock:
                     if model_id in self._active_downloads:
                         self._active_downloads[model_id].progress_percentage = 100
