@@ -439,6 +439,12 @@ def test_whisper_download_retries_on_ssl_error(tmp_path):
     factory_calls = []
     fake_hf = types.ModuleType("huggingface_hub")
     fake_hf.set_client_factory = lambda fn: factory_calls.append(fn)
+    fake_hf_utils = types.ModuleType("huggingface_hub.utils")
+    fake_hf_http = types.ModuleType("huggingface_hub.utils._http")
+    fake_hf_http.default_client_factory = lambda: None
+    fake_hf_http.hf_request_event_hook = lambda req: None
+    fake_httpx2 = types.ModuleType("httpx2")
+    fake_httpx2.Client = lambda **kwargs: kwargs
 
     with mgr._lock:
         mgr._active_downloads["whisper_tiny_en"] = EdgeModelInfo(
@@ -455,7 +461,16 @@ def test_whisper_download_retries_on_ssl_error(tmp_path):
             total_bytes=100,
         )
 
-    with patch.dict(sys.modules, {"faster_whisper": fake_fw, "huggingface_hub": fake_hf}):
+    with patch.dict(
+        sys.modules,
+        {
+            "faster_whisper": fake_fw,
+            "huggingface_hub": fake_hf,
+            "huggingface_hub.utils": fake_hf_utils,
+            "huggingface_hub.utils._http": fake_hf_http,
+            "httpx2": fake_httpx2,
+        },
+    ):
         mgr._download_worker("whisper_tiny_en")
 
     assert len(attempts) == 2

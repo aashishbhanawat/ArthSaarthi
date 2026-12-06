@@ -245,18 +245,25 @@ class ModelManager:
                             model_size,
                             first_err,
                         )
-                        import httpx
+                        import httpx2
                         from huggingface_hub import set_client_factory
+                        from huggingface_hub.utils._http import (
+                            default_client_factory,
+                            hf_request_event_hook,
+                        )
 
                         set_client_factory(
-                            lambda: httpx.Client(verify=False, follow_redirects=True, timeout=60.0)  # nosec B501
+                            lambda: httpx2.Client(
+                                event_hooks={"request": [hf_request_event_hook]},
+                                follow_redirects=True,
+                                timeout=None,
+                                verify=False,  # nosec B501
+                            )
                         )
                         try:
                             download_model(model_size, output_dir=download_root)
                         finally:
-                            set_client_factory(
-                                lambda: httpx.Client(follow_redirects=True, timeout=60.0)
-                            )
+                            set_client_factory(default_client_factory)
                     else:
                         raise
                 with self._lock:
