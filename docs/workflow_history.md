@@ -1,3 +1,14 @@
+## 2026-12-07: Backend Integration Test Coverage Audit (#638 / #250) & Manual Asset Seeding Verification (FR9)
+
+**Task:** Audited backend integration tests for RSU/ESPP, foreign asset holdings, linked sell paths, and analytics edge cases, and verified Manual Asset Seeding (`FR9` / `FR2.3`):
+1. **`backend/app/tests/api/v1/test_holdings.py`:** Added `test_espp_purchase_and_linked_sell_holdings`, `test_rsu_vest_multiple_lots_partial_linked_and_unlinked_sell`, and `test_foreign_dividend_in_holdings_summary`.
+2. **`backend/app/tests/api/v1/test_analytics.py`:** Added `test_asset_analytics_all_sold_zero_quantity`, `test_asset_analytics_same_day_buy_sell`, and `test_asset_analytics_espp_linked_and_fifo_fallback`.
+3. **`docs/product_backlog.md`:** Marked **Manual Asset Seeding (`FR9` / `FR2.3`)** (already implemented in `admin_assets.py` + `AssetSyncCard.tsx`) and **Test Coverage Audit (`#250` / `#638`)** as complete.
+
+**Verification:** `ruff check` passed (`All checks passed!`); `pytest app/tests/api/v1/test_holdings.py app/tests/api/v1/test_analytics.py app/tests/crud/test_foreign_assets.py app/tests/api/v1/test_admin_assets.py` passed (`32 passed`).
+
+---
+
 ## 2026-12-06: Add `SSLError` Fallback for Faster-Whisper (`huggingface_hub` / `httpx`) Downloads
 
 **Task:** Fixed `ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED]` when `faster_whisper.download_model()` downloads from HuggingFace Hub via `httpx`:

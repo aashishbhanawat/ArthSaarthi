@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-07
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Release v1.5.0 QA Stabilization — All P1 & P2 QA Blockers (`#624`–`#629`), Server-Side Logout Invalidation, and Visual/A11y QA Retest Items Fixed & Verified on branch `fix/v1.5.0-qa-blockers`.
+*   **Overall Status:** Post-v1.5.0 Backlog Cleanup & v1.6.0 Preparation — Completed Test Coverage Audit ([#638](https://github.com/aashishbhanawat/ArthSaarthi/issues/638) / `#250`) and verified Manual Asset Seeding (`FR9` / `FR2.3`) on branch `test/250-integration-coverage-audit`; created v1.6.0 GitHub issues ([#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634)–[#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637), alongside existing [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87)).
 
-**Latest Achievement:** Filtered >30d stale articles and sanitized literal `"NULL"` summaries in Market & Research (`news_service.py`, `crud_news.py`), fixed pie chart decimal formatting (`AssetAllocationChart.tsx`, `DiversificationCharts.tsx`) and Portfolio/PPF Privacy Mode masking (`DiversificationCharts.tsx`, `HoldingsTable.tsx`, `PpfHoldingDetailModal.tsx`, `SchemeHoldingRow.tsx`), `Decimal(float)` IEEE-754 precision drift in `backup_service.py` (`_parse_decimal` using `Decimal(str(v))` so full-redemption SELLs like `1101.798` restore cleanly), Android 1.5.0 `market_news`/`corporate_action`/`scheduler` Pydantic v1 `orm_mode = True` schema compatibility (`Unable to load market research intelligence feed`), `MarketNewsArticleOut`/`CorporateActionEventOut`/`ScheduledJobLogResponse` Pydantic v1 `model_validate` `AttributeError` (`pydantic_compat.model_validate`) and `SentimentEngine` missing `onnxruntime` log spam, Android 1.5.0 backup download (`PythonBackendPlugin.saveFileToDownloads` via `MediaStore.Downloads` + `userApi.downloadBackup()` Capacitor bridge), Android 1.5.0 backup restore `TransactionCreate.transaction_date` Pydantic v1 `ValidationError` (`_parse_datetime` in `backup_service.py`), disabled unsupported `faster_whisper` downloads on Android (`model_manager.py`, `ml.py`), fixed Android 1.5.0 startup `ModuleNotFoundError: No module named 'apscheduler'` and `PermissionError: 'data/models'`, `AIModelManagementCard.tsx` Faster-Whisper label/path, Desktop PyInstaller `faster_whisper` missing `silero_vad_v6.onnx` and `multiprocessing.freeze_support()`, alongside admin deletion & history isolation fixes.
+**Latest Achievement:** Audited backend integration test coverage and added 6 new tests across `test_holdings.py` and `test_analytics.py` covering `ESPP_PURCHASE` cost basis & linked sells, multi-lot `RSU_VEST` partial linked + FIFO fallback sells, foreign dividends in INR, all-sold zero-quantity analytics, and same-day buy/sell XIRR edge cases (`32 passed`, `ruff` clean); verified `FR9` / `FR2.3` Manual Asset Seeding (`POST /api/v1/admin/assets/sync` + `AssetSyncCard.tsx`) is complete.
 
 ## 2. Test Suite Status
 

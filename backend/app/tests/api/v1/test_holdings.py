@@ -459,3 +459,270 @@ def test_rsu_vest_plain_holdings(
     # unrealized = 458250 - 417500 = 40,750 (positive)
     pnl = Decimal(msft["unrealized_pnl"])
     assert pnl > 0, f"Unrealized P&L should be positive, got {pnl}"
+
+
+def test_espp_purchase_and_linked_sell_holdings(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    Test ESPP_PURCHASE cost basis (discounted price_per_unit + fees * fx_rate)
+    and a subsequent linked SELL with a different FX rate and sell fees.
+    """
+    from datetime import datetime
+
+    from app.tests.utils.asset import create_test_asset
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(user.email, password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="ESPP Test")
+    asset = create_test_asset(db, ticker_symbol="ADBE", currency="USD")
+
+    # 1. ESPP_PURCHASE: 20 shares @ $85 (discounted), fees=$10, FX=80.0
+    # Cost in INR = (20 * 85 + 10) * 80 = 1710 * 80 = 136,800 INR (avg = 6,840/share)
+    espp_payload = {
+        "asset_id": str(asset.id),
+        "transaction_type": "ESPP_PURCHASE",
+        "quantity": 20,
+        "price_per_unit": 85.0,
+        "fees": 10.0,
+        "transaction_date": datetime(2025, 1, 10).isoformat(),
+        "details": {"fx_rate": 80.0},
+    }
+    res = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json=espp_payload,
+    )
+    assert res.status_code == 201, res.text
+    espp_tx_id = res.json()["created_transactions"][0]["id"]
+
+    # 2. Linked SELL: 5 shares @ $120, fees=$5, FX=84.0
+    # Linked lot cost = (85 * 80 * 5) + ((10 / 20) * 5 * 80) = 34,000 + 200 = 34,200 INR
+    # Gross proceeds = 5 * 120 * 84 = 50,400 INR
+    # Sell fees INR = 5 * 84 = 420 INR
+    # Expected realized P&L = 50,400 - 34,200 - 420 = 15,780 INR
+    # Remaining invested = 136,800 - 34,200 = 102,600 INR for 15 shares
+    sell_payload = {
+        "asset_id": str(asset.id),
+        "transaction_type": "SELL",
+        "quantity": 5,
+        "price_per_unit": 120.0,
+        "fees": 5.0,
+        "transaction_date": datetime(2025, 6, 10).isoformat(),
+        "details": {"fx_rate": 84.0},
+        "links": [{"buy_transaction_id": espp_tx_id, "quantity": 5}],
+    }
+    sell_res = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json=sell_payload,
+    )
+    assert sell_res.status_code == 201, sell_res.text
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        side_effect=lambda assets, **kw: {
+            a["ticker_symbol"]: (
+                {"current_price": Decimal("130.0"), "previous_close": Decimal("128.0")}
+                if a["ticker_symbol"] == "ADBE"
+                else {"current_price": Decimal("85.0"), "previous_close": Decimal("85.0")}
+            )
+            for a in assets
+        },
+    )
+
+    holdings_res = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/holdings",
+        headers=headers,
+    )
+    assert holdings_res.status_code == 200
+    data = holdings_res.json()
+    adbe = next((h for h in data["holdings"] if h["ticker_symbol"] == "ADBE"), None)
+    assert adbe is not None
+
+    assert Decimal(adbe["quantity"]) == Decimal("15")
+    assert Decimal(adbe["total_invested_amount"]) == pytest.approx(
+        Decimal("102600.0"), abs=Decimal("1")
+    )
+    assert Decimal(adbe["average_buy_price"]) == pytest.approx(
+        Decimal("6840.0"), abs=Decimal("1")
+    )
+
+    summary_res = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/summary",
+        headers=headers,
+    )
+    assert summary_res.status_code == 200
+    assert Decimal(summary_res.json()["total_realized_pnl"]) == pytest.approx(
+        Decimal("15780.0"), abs=Decimal("1")
+    )
+
+
+def test_rsu_vest_multiple_lots_partial_linked_and_unlinked_sell(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    Test multiple RSU_VEST lots with different FMVs/FX rates followed by a SELL
+    that links partially to lot 2 and falls back to average cost for the remainder.
+    """
+    from datetime import datetime
+
+    from app.tests.utils.asset import create_test_asset
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(user.email, password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="RSU Multi-Lot Test")
+    asset = create_test_asset(db, ticker_symbol="META", currency="USD")
+
+    # Lot 1: 10 shares, FMV=$100, FX=80 -> 80,000 INR
+    r1 = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "RSU_VEST",
+            "quantity": 10,
+            "price_per_unit": 0,
+            "transaction_date": datetime(2025, 1, 1).isoformat(),
+            "details": {"fmv": 100.0, "fx_rate": 80.0},
+        },
+    )
+    assert r1.status_code == 201, r1.text
+
+    # Lot 2: 10 shares, FMV=$200, FX=85 -> 170,000 INR
+    # Combined before sell: 20 shares, 250,000 INR (avg = 12,500 INR)
+    r2 = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "RSU_VEST",
+            "quantity": 10,
+            "price_per_unit": 0,
+            "transaction_date": datetime(2025, 3, 1).isoformat(),
+            "details": {"fmv": 200.0, "fx_rate": 85.0},
+        },
+    )
+    assert r2.status_code == 201, r2.text
+    lot2_id = r2.json()["created_transactions"][0]["id"]
+
+    # Sell 8 shares @ $250, FX=85 -> proceeds = 8 * 250 * 85 = 170,000 INR
+    # Link 5 shares to Lot 2 (cost = 5 * 200 * 85 = 85,000 INR, pnl = 106,250 - 85,000 = 21,250)
+    # Remaining 3 shares unlinked -> avg_buy_price = 250,000 / 20 = 12,500 INR
+    # Unlinked cost = 3 * 12,500 = 37,500 INR, proceeds = 63,750 INR, pnl = 26,250 INR
+    # Total realized P&L = 47,500 INR; Remaining invested = 250,000 - 85,000 - 37,500 = 127,500 INR
+    sell_res = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "SELL",
+            "quantity": 8,
+            "price_per_unit": 250.0,
+            "transaction_date": datetime(2025, 6, 1).isoformat(),
+            "details": {"fx_rate": 85.0},
+            "links": [{"buy_transaction_id": lot2_id, "quantity": 5}],
+        },
+    )
+    assert sell_res.status_code == 201, sell_res.text
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        side_effect=lambda assets, **kw: {
+            a["ticker_symbol"]: (
+                {"current_price": Decimal("260.0"), "previous_close": Decimal("255.0")}
+                if a["ticker_symbol"] == "META"
+                else {"current_price": Decimal("85.0"), "previous_close": Decimal("85.0")}
+            )
+            for a in assets
+        },
+    )
+
+    holdings_res = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/holdings",
+        headers=headers,
+    )
+    assert holdings_res.status_code == 200
+    data = holdings_res.json()
+    meta = next((h for h in data["holdings"] if h["ticker_symbol"] == "META"), None)
+    assert meta is not None
+    assert Decimal(meta["quantity"]) == Decimal("12")
+    assert Decimal(meta["total_invested_amount"]) == pytest.approx(
+        Decimal("127500.0"), abs=Decimal("1")
+    )
+
+    summary_res = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/summary",
+        headers=headers,
+    )
+    assert summary_res.status_code == 200
+    assert Decimal(summary_res.json()["total_realized_pnl"]) == pytest.approx(
+        Decimal("47500.0"), abs=Decimal("1")
+    )
+
+
+def test_foreign_dividend_in_holdings_summary(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    Test that a foreign-currency DIVIDEND transaction converts to INR using fx_rate
+    and is included in portfolio summary total_realized_pnl.
+    """
+    from datetime import datetime
+
+    from app.tests.utils.asset import create_test_asset
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(user.email, password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="Foreign Div Test")
+    asset = create_test_asset(db, ticker_symbol="AAPL", currency="USD")
+
+    r_buy = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "BUY",
+            "quantity": 10,
+            "price_per_unit": 150.0,
+            "transaction_date": datetime(2025, 1, 1).isoformat(),
+            "details": {"fx_rate": 84.0},
+        },
+    )
+    assert r_buy.status_code == 201, r_buy.text
+
+    # Foreign dividend: 10 * $2.50 * 85.0 = 2,125 INR
+    r_div = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "DIVIDEND",
+            "quantity": 10,
+            "price_per_unit": 2.5,
+            "transaction_date": datetime(2025, 4, 1).isoformat(),
+            "details": {"fx_rate": 85.0},
+        },
+    )
+    assert r_div.status_code == 201, r_div.text
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        side_effect=[
+            {"AAPL": {"current_price": Decimal("160.0"), "previous_close": Decimal("158.0")}},
+            {"USDINR=X": {"current_price": Decimal("85.0"), "previous_close": Decimal("85.0")}},
+        ],
+    )
+
+    summary_res = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/summary",
+        headers=headers,
+    )
+    assert summary_res.status_code == 200
+    summary = summary_res.json()
+    assert Decimal(summary["total_realized_pnl"]) == pytest.approx(
+        Decimal("2125.0"), abs=Decimal("1")
+    )
