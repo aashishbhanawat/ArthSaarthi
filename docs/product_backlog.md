@@ -171,7 +171,7 @@ The goal of this release was to build a robust and user-friendly system for impo
 
 **Features:**
 
--   **Manual Asset Seeding (FR9):** Allow admins to trigger asset master updates from the UI without restarting the server.
+-   **Manual Asset Seeding (FR9):** Allow admins to trigger asset master updates from the UI without restarting the server. **✅ Complete** (`FR2.3`, `admin_assets.py`, `AssetSyncCard.tsx`)
 -   **Capital Gains Report (FR10):** Generate Short-Term (STCG), Long-Term (LTCG), and Schedule 112A reports. **✅ Complete**
 -   **Foreign Assets Reporting (Schedule FA):** Peak Value tracking and Calendar Year reporting. **✅ Complete**
 -   **Symbol Alias Management (#215):** Admin UI to view, create, edit, and delete symbol aliases used during data import. **✅ Complete**
@@ -182,7 +182,7 @@ The goal of this release was to build a robust and user-friendly system for impo
 -   **Portfolio Delete FK Error Handling:** 409 Conflict response for portfolios linked to goals, with frontend error display. **✅ Complete**
 -   **Non-Market Asset Historical Chart Accuracy:** Fixed FD/RD/PPF/Bond historical values in portfolio chart. **✅ Complete (edge cases may remain)**
 -   **Fixed Deposit Import from Bank Statements (FR7.2.1):** Import FDs from HDFC, ICICI, and SBI combined PDFs. **✅ Complete**
--   **Test Coverage Audit (#250):** Review all backend integration tests to identify gaps in coverage, particularly for RSU/ESPP/foreign asset holdings calculations, linked transaction sell paths, and edge cases in analytics (XIRR, P&L). Prompted by Issue #249 where missing test coverage allowed a bug in RSU avg price calculation to go undetected.
+-   **Test Coverage Audit (#250 / #638):** Review all backend integration tests to identify gaps in coverage, particularly for RSU/ESPP/foreign asset holdings calculations, linked transaction sell paths, and edge cases in analytics (XIRR, P&L). **✅ Complete**
 -   **Automated Data Import - Phase 3 (FR7):** Implement a parser for Consolidated Account Statements (MF CAS).
 
 ## Detailed Future Release Plan

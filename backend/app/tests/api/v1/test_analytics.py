@@ -523,3 +523,204 @@ def test_benchmark_comparison_active_payout_fd_no_future_date_error(
     )
     assert response.status_code == 200
     assert "chart_data" in response.json()
+
+
+def test_asset_analytics_all_sold_zero_quantity(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    When all shares of an asset are sold, xirr_current should be 0.0
+    while xirr_historical reflects the realized gain/loss.
+    """
+    user, password = create_random_user(db)
+    headers = get_auth_headers(email=user.email, password=password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="All Sold Analytics")
+    asset = create_test_asset(db, ticker_symbol="SOLDX")
+
+    today = date.today()
+    create_test_transaction(
+        db=db,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="BUY",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("100.0"),
+        transaction_date=today - timedelta(days=365),
+    )
+    create_test_transaction(
+        db=db,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="SELL",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("120.0"),
+        transaction_date=today - timedelta(days=1),
+    )
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        return_value={"SOLDX": {"current_price": Decimal("125.0")}},
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/assets/{asset.id}/analytics",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["xirr_current"] == 0.0
+    assert data["xirr_historical"] == 0.0
+
+
+def test_asset_analytics_same_day_buy_sell(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    Same-day buy and sell should not raise ZeroDivisionError or crash pyxirr.
+    """
+    import math
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(email=user.email, password=password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="Same Day Analytics")
+    asset = create_test_asset(db, ticker_symbol="DAYTRD")
+
+    today = date.today()
+    create_test_transaction(
+        db=db,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="BUY",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("100.0"),
+        transaction_date=today,
+    )
+    create_test_transaction(
+        db=db,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="SELL",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("105.0"),
+        transaction_date=today,
+    )
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        return_value={"DAYTRD": {"current_price": Decimal("105.0")}},
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/assets/{asset.id}/analytics",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert math.isfinite(data["xirr_current"])
+    assert math.isfinite(data["xirr_historical"])
+
+
+def test_asset_analytics_espp_linked_and_fifo_fallback(
+    client: TestClient, db: Session, get_auth_headers, mocker
+) -> None:
+    """
+    Test asset analytics with ESPP_PURCHASE, BUY, a partial linked SELL
+    (linking to BUY and falling back to FIFO on ESPP_PURCHASE), and a foreign DIVIDEND.
+    """
+    from datetime import datetime
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(email=user.email, password=password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="ESPP Linked Analytics")
+    asset = create_test_asset(db, ticker_symbol="CRM", currency="USD")
+
+    today = date.today()
+    # Lot 1 (ESPP): 10 @ $80, FX=80 (365 days ago)
+    r_espp = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "ESPP_PURCHASE",
+            "quantity": 10,
+            "price_per_unit": 80.0,
+            "transaction_date": datetime.combine(
+                today - timedelta(days=365), datetime.min.time()
+            ).isoformat(),
+            "details": {"fx_rate": 80.0},
+        },
+    )
+    assert r_espp.status_code == 201, r_espp.text
+
+    # Lot 2 (BUY): 10 @ $100, FX=82 (200 days ago)
+    r_buy = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "BUY",
+            "quantity": 10,
+            "price_per_unit": 100.0,
+            "transaction_date": datetime.combine(
+                today - timedelta(days=200), datetime.min.time()
+            ).isoformat(),
+            "details": {"fx_rate": 82.0},
+        },
+    )
+    assert r_buy.status_code == 201, r_buy.text
+    buy_id = r_buy.json()["created_transactions"][0]["id"]
+
+    # Sell 8 @ $120, FX=85 (50 days ago): 5 linked to Lot 2 (BUY), 3 FIFO to Lot 1 (ESPP)
+    r_sell = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "SELL",
+            "quantity": 8,
+            "price_per_unit": 120.0,
+            "transaction_date": datetime.combine(
+                today - timedelta(days=50), datetime.min.time()
+            ).isoformat(),
+            "details": {"fx_rate": 85.0},
+            "links": [{"buy_transaction_id": buy_id, "quantity": 5}],
+        },
+    )
+    assert r_sell.status_code == 201, r_sell.text
+
+    # Foreign Dividend: 12 * $2.0 * FX=85 (30 days ago)
+    r_div = client.post(
+        f"{settings.API_V1_STR}/transactions/?portfolio_id={portfolio.id}",
+        headers=headers,
+        json={
+            "asset_id": str(asset.id),
+            "transaction_type": "DIVIDEND",
+            "quantity": 12,
+            "price_per_unit": 2.0,
+            "transaction_date": datetime.combine(
+                today - timedelta(days=30), datetime.min.time()
+            ).isoformat(),
+            "details": {"fx_rate": 85.0},
+        },
+    )
+    assert r_div.status_code == 201, r_div.text
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        side_effect=[
+            {"CRM": {"current_price": Decimal("130.0"), "previous_close": Decimal("128.0")}},
+            {"USDINR=X": {"current_price": Decimal("85.0"), "previous_close": Decimal("85.0")}},
+        ],
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/portfolios/{portfolio.id}/assets/{asset.id}/analytics",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["xirr_current"] > 0.2
+    assert data["xirr_historical"] > 0.2
