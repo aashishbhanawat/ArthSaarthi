@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Watchlist } from '../../types/watchlist';
 import { useRemoveWatchlistItem } from '../../hooks/useWatchlists';
 import { TrashIcon } from '@heroicons/react/24/solid';
@@ -76,8 +77,10 @@ const WatchlistTable: React.FC<WatchlistTableProps> = ({ watchlist, isLoading, e
             {items.map((item) => (
               <tr key={item.id} className="border-b dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900/50 transition-colors">
                 <td className="p-2">
-                  <div className="font-bold text-gray-900 dark:text-gray-100">{item.asset.ticker_symbol}</div>
-                  <div className="text-sm text-gray-500 truncate max-w-[200px]">{item.asset.name}</div>
+                  <Link to={`/assets/${item.asset.id}`} className="group block">
+                    <div className="font-bold text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400">{item.asset.ticker_symbol}</div>
+                    <div className="text-sm text-gray-500 truncate max-w-[200px]">{item.asset.name}</div>
+                  </Link>
                 </td>
                 <td className="p-2 text-right font-mono text-gray-900 dark:text-gray-200">
                   {item.asset.current_price ? formatCurrency(item.asset.current_price, item.asset.currency) : <span className="text-gray-500">N/A</span>}

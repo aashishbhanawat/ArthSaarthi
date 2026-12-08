@@ -17,6 +17,7 @@ import FDImportPreviewPage from './pages/Import/FDImportPreviewPage';
 import TransactionsPage from './pages/TransactionsPage';
 import WatchlistsPage from './pages/WatchlistsPage';
 import ResearchPage from './pages/ResearchPage';
+import AssetDetailPage from './pages/AssetDetailPage';
 import GoalsPage from './pages/GoalsPage';
 import GoalDetailPage from './pages/GoalDetailPage';
 import CapitalGainsPage from './pages/CapitalGainsPage';
@@ -75,6 +76,7 @@ function AppRoutes() {
           <Route path="/tax-summary" element={<IncomePage initialTab="summary" />} />
           <Route path="/watchlists" element={<WatchlistsPage />} />
           <Route path="/research" element={<ResearchPage />} />
+          <Route path="/assets/:assetId" element={<AssetDetailPage />} />
           <Route path="/goals" element={<GoalsPage />} />
           <Route path="/goals/:goalId" element={<GoalDetailPage />} />
           <Route path="/risk-profile" element={<Navigate to="/profile?tab=risk" replace />} />

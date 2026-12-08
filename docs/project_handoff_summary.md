@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-08
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Post-v1.5.0 Backlog Cleanup & v1.6.0 Preparation — Completed Test Coverage Audit ([#638](https://github.com/aashishbhanawat/ArthSaarthi/issues/638) / `#250`) and verified Manual Asset Seeding (`FR9` / `FR2.3`) on branch `test/250-integration-coverage-audit`; created v1.6.0 GitHub issues ([#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634)–[#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637), alongside existing [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87)).
+*   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87))** on branch `feat/87-asset-detail-pages`. Remaining v1.6.0 issues: [#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634) (`FR1.6`), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635) (`FR1.5.3`), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636) (`FR14.3`), and [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637) (`FR2.4`).
 
-**Latest Achievement:** Audited backend integration test coverage and added 6 new tests across `test_holdings.py` and `test_analytics.py` covering `ESPP_PURCHASE` cost basis & linked sells, multi-lot `RSU_VEST` partial linked + FIFO fallback sells, foreign dividends in INR, all-sold zero-quantity analytics, and same-day buy/sell XIRR edge cases (`32 passed`, `ruff` clean); verified `FR9` / `FR2.3` Manual Asset Seeding (`POST /api/v1/admin/assets/sync` + `AssetSyncCard.tsx`) is complete.
+**Latest Achievement:** Implemented `FR8.3` Asset Detail Pages (`/assets/:assetId`) with `GET /api/v1/assets/{id}/detail`, `GET /api/v1/assets/{id}/history`, `POST /api/v1/assets/{id}/financials/import` (Screener.in `Data Sheet`-only & Trendlyne `.xlsx` parser + `asset_financial_statements` Alembic migration `o15b7c8d9e0f`), Upstox `429` cooldown + `yfinance` OHLCV fallback, NSE `sec_bhavdata_full` delivery trends, and responsive `AssetDetailPage.tsx` with `chart.js`, Privacy Mode, and clickable links from Holdings & Watchlists (`13 passed` backend pytest, `4 passed` frontend Jest, `ruff`, `tsc`, `eslint` clean).
 
 ## 2. Test Suite Status
 

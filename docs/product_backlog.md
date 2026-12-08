@@ -225,7 +225,7 @@ The goal of this release was to build a robust and user-friendly system for impo
 -   **Forgotten Password Flow (FR1.6):** Implement a secure password reset mechanism with email routing.
 -   **Profile Security (FR1.5.3 & FR14.3):** Change login email with verification, sliding window session expiry.
 -   **Admin Audit Log Viewer (FR2.4):** UI for admins to view the generated security audit logs.
--   **Asset Detail Pages (FR8.3):** Deep-dive research pages for individual assets showing historical charts, P/E, and company info.
+-   **Asset Detail Pages (FR8.3):** Deep-dive research pages for individual assets showing historical charts, P/E, and company info. **✅ Complete** (#87)
 
 ### Release v2.0.0: AI Co-Pilot Foundations (Major Release)
 **Focus: Integrating core GenAI for portfolio insights and natural language reporting.**

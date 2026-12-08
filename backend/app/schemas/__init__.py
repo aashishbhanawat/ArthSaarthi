@@ -20,6 +20,19 @@ from .asset_alias import (
     AssetAliasUpdate,
     AssetAliasWithAsset,
 )
+from .asset_detail import (
+    AssetCorporateEvent,
+    AssetDeliveryPoint,
+    AssetDetailResponse,
+    AssetFinancialStatements,
+    AssetFundamentals,
+    AssetHistoryPoint,
+    AssetPortfolioPosition,
+    AssetPriceHistoryResponse,
+    AssetQuote,
+    AssetUserPosition,
+    FinancialStatementPeriod,
+)
 from .audit_log import AuditLog, AuditLogCreate
 from .bond import (
     Bond,
@@ -277,6 +290,17 @@ __all__ = [
     "ResearchFeedResponse",
     "ResearchFeedSummary",
     "NewsRefreshResponse",
+    "AssetCorporateEvent",
+    "AssetDeliveryPoint",
+    "AssetDetailResponse",
+    "AssetFinancialStatements",
+    "AssetFundamentals",
+    "AssetHistoryPoint",
+    "AssetPortfolioPosition",
+    "AssetPriceHistoryResponse",
+    "AssetQuote",
+    "AssetUserPosition",
+    "FinancialStatementPeriod",
 ]
 
 # Manually update forward references to resolve circular dependencies
