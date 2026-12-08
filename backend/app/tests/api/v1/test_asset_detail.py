@@ -79,6 +79,30 @@ def test_get_asset_detail_equity_success(
     )
     mocker.patch.object(
         financial_data_service,
+        "get_asset_fundamentals",
+        return_value={"pe_ratio": 22.5, "week_52_high": 200.0, "week_52_low": 120.0},
+    )
+    mocker.patch.object(
+        financial_data_service,
+        "get_financial_statements",
+        return_value={
+            "source": "yfinance",
+            "unit": "RAW",
+            "currency": "INR",
+            "annual_pnl": [
+                {
+                    "period_end": "2026-03-31",
+                    "label": "2026-03",
+                    "metrics": {"revenue": 1000.0, "net_profit": 150.0},
+                }
+            ],
+            "quarterly_pnl": [],
+            "annual_balance_sheet": [],
+            "annual_cash_flow": [],
+        },
+    )
+    mocker.patch.object(
+        financial_data_service,
         "get_delivery_data",
         return_value=[
             {
@@ -122,6 +146,7 @@ def test_get_asset_detail_mutual_fund(
     client: TestClient,
     db: Session,
     get_auth_headers: Callable[[str, str], Dict[str, str]],
+    mocker,
 ) -> None:
     user, password = create_random_user(db)
     headers = get_auth_headers(user.email, password)
@@ -136,6 +161,20 @@ def test_get_asset_detail_mutual_fund(
         ),
     )
     db.commit()
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        return_value={"100033": {"current_price": Decimal("58.98"), "previous_close": Decimal("58.50")}},
+    )
+    mocker.patch.object(
+        financial_data_service,
+        "get_asset_fundamentals",
+        return_value={"fund_house": "Mock AMC", "scheme_category": "Large Cap Fund"},
+    )
+    mocker.patch.object(financial_data_service, "get_financial_statements", return_value=None)
+    mocker.patch.object(financial_data_service, "get_delivery_data", return_value=[])
+    mocker.patch.object(financial_data_service, "get_corporate_events", return_value=[])
 
     res = client.get(
         f"{settings.API_V1_STR}/assets/{asset.id}/detail", headers=headers
@@ -228,10 +267,20 @@ def test_get_asset_history_ranges_and_validation(
     client: TestClient,
     db: Session,
     get_auth_headers: Callable[[str, str], Dict[str, str]],
+    mocker,
 ) -> None:
     user, password = create_random_user(db)
     headers = get_auth_headers(user.email, password)
     asset = create_test_asset(db, ticker_symbol="AAPL", currency="USD")
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_historical_ohlcv",
+        return_value=[
+            {"date": "2026-01-01", "open": 170.0, "high": 175.0, "low": 169.0, "close": 174.0, "volume": 100000},
+            {"date": "2026-12-01", "open": 175.0, "high": 180.0, "low": 174.0, "close": 179.0, "volume": 120000},
+        ],
+    )
 
     for r in ("1M", "1Y", "ALL"):
         res = client.get(
@@ -335,11 +384,26 @@ def test_import_screener_excel_ignores_custom_tabs_and_isolates_user(
     client: TestClient,
     db: Session,
     get_auth_headers: Callable[[str, str], Dict[str, str]],
+    mocker,
 ) -> None:
     user_a, pass_a = create_random_user(db)
     user_b, pass_b = create_random_user(db)
     headers_a = get_auth_headers(user_a.email, pass_a)
     headers_b = get_auth_headers(user_b.email, pass_b)
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        return_value={"HDFCBANK": {"current_price": Decimal("1600.0"), "previous_close": Decimal("1590.0")}},
+    )
+    mocker.patch.object(financial_data_service, "get_asset_fundamentals", return_value=None)
+    mocker.patch.object(financial_data_service, "get_delivery_data", return_value=[])
+    mocker.patch.object(financial_data_service, "get_corporate_events", return_value=[])
+    mocker.patch.object(
+        financial_data_service,
+        "get_financial_statements",
+        return_value={"source": "yfinance", "unit": "RAW", "currency": "INR", "annual_pnl": [], "quarterly_pnl": [], "annual_balance_sheet": [], "annual_cash_flow": []},
+    )
 
     asset = create_test_asset(db, ticker_symbol="HDFCBANK", currency="INR")
     xlsx_bytes = _build_screener_xlsx(is_bank=True)
