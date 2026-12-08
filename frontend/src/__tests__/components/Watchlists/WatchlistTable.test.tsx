@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import WatchlistTable from '../../../components/Watchlists/WatchlistTable';
 import * as useWatchlistsHooks from '../../../hooks/useWatchlists';
 import { Watchlist } from '../../../types/watchlist';
@@ -34,7 +35,9 @@ const queryClient = new QueryClient();
 const renderComponent = (props: Partial<React.ComponentProps<typeof WatchlistTable>>) => {
   return render(
     <QueryClientProvider client={queryClient}>
-      <WatchlistTable watchlist={mockWatchlist} isLoading={false} error={null} {...props} />
+      <MemoryRouter>
+        <WatchlistTable watchlist={mockWatchlist} isLoading={false} error={null} {...props} />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 };

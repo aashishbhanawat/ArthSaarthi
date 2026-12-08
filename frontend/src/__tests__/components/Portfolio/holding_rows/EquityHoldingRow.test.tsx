@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import EquityHoldingRow from '../../../../components/Portfolio/holding_rows/EquityHoldingRow';
 import { Holding } from '../../../types/holding';
 import { PrivacyProvider } from '../../../../context/PrivacyContext';
@@ -27,14 +28,16 @@ const mockHolding: Holding = {
 
 describe('EquityHoldingRow', () => {
     it('renders the equity holding data correctly', () => {
-        render(            
-            <PrivacyProvider>
-                <table>
-                    <tbody>
-                        <EquityHoldingRow holding={mockHolding} onRowClick={jest.fn()} />
-                    </tbody>
-                </table>
-            </PrivacyProvider>
+        render(
+            <MemoryRouter>
+                <PrivacyProvider>
+                    <table>
+                        <tbody>
+                            <EquityHoldingRow holding={mockHolding} onRowClick={jest.fn()} />
+                        </tbody>
+                    </table>
+                </PrivacyProvider>
+            </MemoryRouter>
         );
 
         expect(screen.getByText('INFY')).toBeInTheDocument();
