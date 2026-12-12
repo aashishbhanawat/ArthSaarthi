@@ -125,3 +125,31 @@ class AssetDetailResponse(BaseModel):
     financials: Optional[AssetFinancialStatements] = None
     user_position: Optional[AssetUserPosition] = None
     recent_news: List[MarketNewsArticleOut] = []
+
+
+class ValuationAssumptions(BaseModel):
+    growth_rate_pct: float
+    discount_rate_pct: float
+    terminal_growth_pct: float
+    target_pe: float
+    target_ev_ebitda: float
+
+
+class ValuationModelResult(BaseModel):
+    model_name: str
+    intrinsic_value: float
+    upside_pct: Optional[float] = None
+    summary: str
+
+
+class AssetValuationResponse(BaseModel):
+    asset_id: uuid.UUID
+    ticker_symbol: str
+    currency: str
+    current_price: Optional[float] = None
+    is_financial_sector: bool = False
+    assumptions: ValuationAssumptions
+    models: List[ValuationModelResult] = []
+    composite_fair_value: Optional[float] = None
+    composite_upside_pct: Optional[float] = None
+    verdict: str = "INSUFFICIENT_DATA"  # UNDERVALUED | FAIRLY_VALUED | OVERVALUED | INSUFFICIENT_DATA

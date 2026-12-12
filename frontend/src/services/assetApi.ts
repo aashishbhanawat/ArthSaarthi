@@ -2,8 +2,10 @@ import apiClient from './api';
 import {
   AssetDetailResponse,
   AssetPriceHistoryResponse,
+  AssetValuationResponse,
   MutualFundSearchResult,
   PriceRange,
+  ValuationAssumptions,
 } from '../types/asset';
 
 export const searchMutualFunds = async (
@@ -43,6 +45,17 @@ export const importAssetFinancialsExcel = async (
     `/api/v1/assets/${assetId}/financials/import`,
     formData,
     { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
+  return response.data;
+};
+
+export const getAssetValuation = async (
+  assetId: string,
+  assumptions?: Partial<ValuationAssumptions>
+): Promise<AssetValuationResponse> => {
+  const response = await apiClient.get<AssetValuationResponse>(
+    `/api/v1/assets/${assetId}/valuation`,
+    { params: assumptions }
   );
   return response.data;
 };

@@ -25,6 +25,7 @@ from app.services.financial_excel_parser import (
     parse_screener_excel,
     parse_trendlyne_excel,
 )
+from app.services.valuation_service import calculate_asset_valuation
 from app.utils.pydantic_compat import model_dump_json, model_validate
 
 router = APIRouter()
@@ -734,4 +735,63 @@ def read_asset_history(
         currency=asset.currency or "INR",
         range=range,
         points=[schemas.AssetHistoryPoint(**pt) for pt in raw_points],
+    )
+
+
+@router.get("/{asset_id}/valuation", response_model=schemas.AssetValuationResponse)
+def read_asset_valuation(
+    asset_id: uuid.UUID,
+    growth_rate_pct: Optional[float] = Query(None, ge=-20.0, le=50.0),
+    discount_rate_pct: Optional[float] = Query(None, ge=1.0, le=35.0),
+    terminal_growth_pct: Optional[float] = Query(None, ge=0.0, le=15.0),
+    target_pe: Optional[float] = Query(None, ge=1.0, le=100.0),
+    target_ev_ebitda: Optional[float] = Query(None, ge=1.0, le=60.0),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """
+    Compute intrinsic valuation models (DCF, Graham Number, Multiples, Justified P/B)
+    for an asset using live quote, fundamentals, and financial statements.
+    """
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    asset_dict = {
+        "ticker_symbol": asset.ticker_symbol,
+        "asset_type": asset.asset_type,
+        "exchange": asset.exchange,
+        "currency": asset.currency or "INR",
+        "isin": asset.isin,
+    }
+    prices = financial_data_service.get_current_prices([asset_dict])
+    cur_price_dec = prices.get(asset.ticker_symbol, {}).get("current_price")
+    cur_price = float(cur_price_dec) if cur_price_dec is not None else None
+
+    fundamentals_raw = financial_data_service.get_asset_fundamentals(asset_dict)
+    fundamentals = (
+        schemas.AssetFundamentals(**fundamentals_raw) if fundamentals_raw else None
+    )
+
+    financials = _load_user_uploaded_financials(db, current_user.id, asset)
+    if financials is None:
+        fin_raw = financial_data_service.get_financial_statements(asset_dict)
+        if fin_raw:
+            financials = schemas.AssetFinancialStatements(**fin_raw)
+    if financials is not None:
+        _append_ttm_period(financials)
+
+    return calculate_asset_valuation(
+        asset_id=asset.id,
+        ticker_symbol=asset.ticker_symbol,
+        currency=asset.currency or "INR",
+        sector=asset.sector,
+        current_price=cur_price,
+        fundamentals=fundamentals,
+        financials=financials,
+        growth_rate_pct=growth_rate_pct,
+        discount_rate_pct=discount_rate_pct,
+        terminal_growth_pct=terminal_growth_pct,
+        target_pe=target_pe,
+        target_ev_ebitda=target_ev_ebitda,
     )

@@ -10,6 +10,7 @@ import { AssetMetricsCard } from '../components/Assets/AssetMetricsCard';
 import { AssetPositionCard } from '../components/Assets/AssetPositionCard';
 import { AssetFinancialsTab } from '../components/Assets/AssetFinancialsTab';
 import { AssetNewsSection } from '../components/Assets/AssetNewsSection';
+import { AssetValuationCard } from '../components/Assets/AssetValuationCard';
 
 const NON_MARKET_TYPES = new Set([
   'FIXED_DEPOSIT',
@@ -140,6 +141,7 @@ const AssetDetailPage: React.FC = () => {
   const dayChangeNum = quote.day_change != null ? Number(quote.day_change) : null;
   const isUp = dayChangeNum === null || dayChangeNum >= 0;
   const isNonMarket = NON_MARKET_TYPES.has(asset.asset_type.toUpperCase());
+  const isMf = asset.asset_type.toUpperCase().replace('_', ' ') === 'MUTUAL FUND';
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -237,6 +239,12 @@ const AssetDetailPage: React.FC = () => {
             onFinancialsImported={() => {
               getAssetDetail(asset.id).then(setDetail).catch(() => {});
             }}
+          />
+
+          <AssetValuationCard
+            assetId={asset.id}
+            currency={currency}
+            isVisible={!isNonMarket && !isMf}
           />
 
           {(fundamentals?.description || asset.sector || asset.industry || asset.fmv_2018) && (
