@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-08
+**Last Updated:** 2026-12-12
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87))** on branch `feat/87-asset-detail-pages`. Remaining v1.6.0 issues: [#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634) (`FR1.6`), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635) (`FR1.5.3`), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636) (`FR14.3`), and [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637) (`FR2.4`).
+*   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87), merged via [#643](https://github.com/aashishbhanawat/ArthSaarthi/pull/643))** and **Intrinsic Valuation Models ([#644](https://github.com/aashishbhanawat/ArthSaarthi/issues/644))** on branch `feat/644-asset-valuation-models`. Remaining v1.6.0 issues: [#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634) (`FR1.6`), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635) (`FR1.5.3`), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636) (`FR14.3`), and [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637) (`FR2.4`).
 
-**Latest Achievement:** Implemented `FR8.3` Asset Detail Pages (`/assets/:assetId`) with `GET /api/v1/assets/{id}/detail`, `GET /api/v1/assets/{id}/history`, `POST /api/v1/assets/{id}/financials/import` (Screener.in `Data Sheet`-only & Trendlyne `.xlsx` parser + `asset_financial_statements` Alembic migration `o15b7c8d9e0f`), Upstox `429` cooldown + `yfinance` OHLCV fallback, NSE `sec_bhavdata_full` delivery trends, and responsive `AssetDetailPage.tsx` with `chart.js`, Privacy Mode, and clickable links from Holdings & Watchlists (`13 passed` backend pytest, `4 passed` frontend Jest, `ruff`, `tsc`, `eslint` clean).
+**Latest Achievement:** Added `valuation_service.py` + `GET /api/v1/assets/{id}/valuation` (DCF 5Y FCFF, Graham Number, P/E & EV/EBITDA multiples, and Justified P/B for Financials) and interactive `AssetValuationCard.tsx` with stress-test assumptions (`#644`), verified across PostgreSQL, SQLite, `ruff`, `tsc`, `eslint`, and Jest.
 
 ## 2. Test Suite Status
 

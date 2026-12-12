@@ -1,3 +1,16 @@
+## 2026-12-12: Add Intrinsic Valuation Models (`#644`) to Asset Detail Pages
+
+**Task:** Implemented intrinsic valuation models on branch `feat/644-asset-valuation-models`:
+1. **Backend (`valuation_service.py`, `asset_detail.py`, `assets.py`):**
+   - Added pure-Python `calculate_asset_valuation` supporting unit-normalized (`RAW` vs `INR_CR`) **DCF (5Y FCFF)**, **Graham Number**, **Earnings Multiple (P/E)**, **EV/EBITDA**, and **Justified P/B (ROE)** for Banks/NBFCs/Financial Services.
+   - Added `GET /api/v1/assets/{asset_id}/valuation` with editable assumption query parameters (`growth_rate_pct`, `discount_rate_pct`, `terminal_growth_pct`, `target_pe`, `target_ev_ebitda`) and user-uploaded Screener/Trendlyne Excel priority.
+2. **Frontend (`AssetValuationCard.tsx`, `AssetDetailPage.tsx`, `assetApi.ts`, `asset.ts`):**
+   - Added interactive `AssetValuationCard` displaying Composite Fair Value, Margin of Safety / Upside %, verdict badge (`UNDERVALUED` / `FAIRLY_VALUED` / `OVERVALUED`), per-model breakdown, and live assumption stress-testing.
+
+**Verification:** `ruff check` (0 errors), Docker `pytest` on both PostgreSQL & SQLite (`test_asset_valuation.py`, `test_asset_detail.py`, `test_assets.py`), `tsc --noEmit` (0 errors), `eslint` (0 errors), and Jest `AssetDetailPage.test.tsx` all passed.
+
+---
+
 ## 2026-12-08: Implement Asset Detail Pages (`FR8.3` / `#87`) with OHLCV, NSE Delivery & Screener/Trendlyne Excel Import
 
 **Task:** Implemented full-stack Asset Detail Pages (`/assets/:assetId`) on branch `feat/87-asset-detail-pages`:

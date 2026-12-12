@@ -31,7 +31,10 @@ from .asset_detail import (
     AssetPriceHistoryResponse,
     AssetQuote,
     AssetUserPosition,
+    AssetValuationResponse,
     FinancialStatementPeriod,
+    ValuationAssumptions,
+    ValuationModelResult,
 )
 from .audit_log import AuditLog, AuditLogCreate
 from .bond import (
@@ -300,7 +303,10 @@ __all__ = [
     "AssetPriceHistoryResponse",
     "AssetQuote",
     "AssetUserPosition",
+    "AssetValuationResponse",
     "FinancialStatementPeriod",
+    "ValuationAssumptions",
+    "ValuationModelResult",
 ]
 
 # Manually update forward references to resolve circular dependencies
