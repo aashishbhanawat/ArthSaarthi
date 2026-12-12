@@ -193,3 +193,68 @@ class NseBhavcopyProvider(FinancialDataProvider):
     def search(self, query: str) -> List[Dict[str, Any]]:
         """Search is not supported by the Bhavcopy provider."""
         return []
+
+    def _fetch_daily_delivery_map(self, for_date: date) -> Dict[str, Dict[str, Any]]:
+        """Download and cache NSE sec_bhavdata_full CSV for a single trading date."""
+        date_iso = for_date.isoformat()
+        cache_key = f"nse_delivery_data:{date_iso}"
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        url = (
+            "https://nsearchives.nseindia.com/products/content/"
+            f"sec_bhavdata_full_{for_date.strftime('%d%m%Y')}.csv"
+        )
+        day_map: Dict[str, Dict[str, Any]] = {}
+        try:
+            resp = httpx.get(url, headers=NSE_HEADERS, timeout=15)
+            if resp.status_code == 200 and resp.text:
+                reader = csv.DictReader(io.StringIO(resp.text))
+                for row in reader:
+                    cleaned = {k.strip(): (v or "").strip() for k, v in row.items() if k}
+                    if cleaned.get("SERIES") != "EQ":
+                        continue
+                    sym = cleaned.get("SYMBOL")
+                    if not sym:
+                        continue
+                    try:
+                        traded = int(float(cleaned.get("TTL_TRD_QNTY") or 0))
+                        deliv_qty = int(float(cleaned.get("DELIV_QTY") or 0))
+                        deliv_pct = float(cleaned.get("DELIV_PER") or 0.0)
+                    except ValueError:
+                        continue
+                    day_map[sym] = {
+                        "date": date_iso,
+                        "traded_qty": traded,
+                        "delivery_qty": deliv_qty,
+                        "delivery_pct": deliv_pct,
+                    }
+        except Exception as e:
+            logger.debug(f"Failed to fetch NSE delivery CSV for {date_iso}: {e}")
+
+        if self.cache_client and day_map:
+            self.cache_client.set_json(cache_key, day_map, expire=86400)
+        return day_map
+
+    def get_delivery_data(
+        self, ticker_symbol: str, trading_days: int = 10
+    ) -> List[Dict[str, Any]]:
+        """Fetch recent daily delivery quantity and % for an NSE equity."""
+        symbol = ticker_symbol.upper().replace(".NS", "").replace(".BO", "")
+        results: List[Dict[str, Any]] = []
+        cursor = date.today()
+        attempts = 0
+        max_attempts = trading_days * 2 + 5
+
+        while len(results) < trading_days and attempts < max_attempts:
+            if cursor.weekday() < 5:  # Skip Saturday/Sunday
+                day_map = self._fetch_daily_delivery_map(cursor)
+                if symbol in day_map:
+                    results.append(day_map[symbol])
+            cursor -= timedelta(days=1)
+            attempts += 1
+
+        results.sort(key=lambda r: r["date"])
+        return results

@@ -1,5 +1,10 @@
 import apiClient from './api';
-import { MutualFundSearchResult } from '../types/asset';
+import {
+  AssetDetailResponse,
+  AssetPriceHistoryResponse,
+  MutualFundSearchResult,
+  PriceRange,
+} from '../types/asset';
 
 export const searchMutualFunds = async (
   query: string
@@ -7,5 +12,37 @@ export const searchMutualFunds = async (
   const response = await apiClient.get<MutualFundSearchResult[]>('/api/v1/assets/search-mf/', {
     params: { query: query.toLowerCase() },
   });
+  return response.data;
+};
+
+export const getAssetDetail = async (assetId: string): Promise<AssetDetailResponse> => {
+  const response = await apiClient.get<AssetDetailResponse>(`/api/v1/assets/${assetId}/detail`);
+  return response.data;
+};
+
+export const getAssetPriceHistory = async (
+  assetId: string,
+  range: PriceRange = '1Y'
+): Promise<AssetPriceHistoryResponse> => {
+  const response = await apiClient.get<AssetPriceHistoryResponse>(
+    `/api/v1/assets/${assetId}/history`,
+    { params: { range } }
+  );
+  return response.data;
+};
+
+export const importAssetFinancialsExcel = async (
+  assetId: string,
+  file: File,
+  source: 'screener' | 'trendlyne' = 'screener'
+): Promise<{ status: string; source: string; periods_imported: number }> => {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('source', source);
+  const response = await apiClient.post(
+    `/api/v1/assets/${assetId}/financials/import`,
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
   return response.data;
 };

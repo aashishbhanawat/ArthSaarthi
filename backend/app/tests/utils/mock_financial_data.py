@@ -287,3 +287,85 @@ class MockFinancialDataService:
                 )
 
         return results
+
+    def get_historical_ohlcv(
+        self,
+        asset: Dict[str, Any],
+        start_date: date,
+        end_date: date,
+        range_key: str = "1Y",
+    ) -> List[Dict[str, Any]]:
+        """Return deterministic mock OHLCV history for tests."""
+        ticker = asset.get("ticker_symbol", "")
+        price = float(self.MOCK_PRICES.get(ticker, {}).get("current_price", Decimal("100.0")))
+        return [
+            {
+                "date": start_date.isoformat(),
+                "open": price * 0.95,
+                "high": price * 0.98,
+                "low": price * 0.94,
+                "close": price * 0.96,
+                "volume": 100000,
+            },
+            {
+                "date": end_date.isoformat(),
+                "open": price * 0.99,
+                "high": price * 1.01,
+                "low": price * 0.98,
+                "close": price,
+                "volume": 120000,
+            },
+        ]
+
+    def get_asset_fundamentals(
+        self, asset: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Return mock fundamentals for tests."""
+        asset_type = str(asset.get("asset_type") or "").upper()
+        if asset_type in ("MUTUAL FUND", "MUTUAL_FUND"):
+            return {"fund_house": "Mock AMC", "scheme_category": "Large Cap Fund"}
+        if asset_type not in ("STOCK", "ETF"):
+            return None
+        return {
+            "pe_ratio": 22.5,
+            "forward_pe": 19.8,
+            "price_to_book": 3.2,
+            "week_52_high": 200.0,
+            "week_52_low": 120.0,
+            "market_cap": 100000000000,
+            "volume": 120000,
+            "avg_volume": 110000,
+            "description": "Mock company overview for testing.",
+        }
+
+    def get_financial_statements(
+        self, asset: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Return mock financial statements for tests."""
+        if str(asset.get("asset_type") or "").upper() not in ("STOCK", "ETF"):
+            return None
+        return {
+            "source": "yfinance",
+            "unit": "RAW",
+            "currency": asset.get("currency", "INR"),
+            "annual_pnl": [
+                {
+                    "period_end": "2026-03-31",
+                    "label": "2026-03",
+                    "metrics": {"revenue": 1000.0, "net_profit": 150.0},
+                }
+            ],
+            "quarterly_pnl": [],
+            "annual_balance_sheet": [],
+            "annual_cash_flow": [],
+        }
+
+    def get_corporate_events(self, asset: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Return empty corporate events by default in tests."""
+        return []
+
+    def get_delivery_data(
+        self, asset: Dict[str, Any], trading_days: int = 10
+    ) -> List[Dict[str, Any]]:
+        """Return empty delivery data by default in tests."""
+        return []

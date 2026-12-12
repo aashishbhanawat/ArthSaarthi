@@ -1,3 +1,19 @@
+## 2026-12-08: Implement Asset Detail Pages (`FR8.3` / `#87`) with OHLCV, NSE Delivery & Screener/Trendlyne Excel Import
+
+**Task:** Implemented full-stack Asset Detail Pages (`/assets/:assetId`) on branch `feat/87-asset-detail-pages`:
+1. **Backend Providers (`yfinance_provider.py`, `upstox_provider.py`, `nse_bhavcopy_provider.py`, `financial_data_service.py`):**
+   - Added `get_historical_ohlcv` (Upstox V3 with 60s `429` cooldown -> `yfinance` fallback; `yfinance` for `3Y`/`5Y`/`ALL` & foreign equities; `AMFI` for Mutual Funds).
+   - Added `get_asset_fundamentals`, `get_corporate_events`, `get_financial_statements`, and `get_delivery_data` (`sec_bhavdata_full_{DDMMYYYY}.csv` cached 24h per date).
+2. **Backend Endpoints & Storage (`assets.py`, `asset_detail.py`, `asset_financial_statement.py`, `financial_excel_parser.py`, Alembic `o15b7c8d9e0f`):**
+   - Added `GET /api/v1/assets/{asset_id}/detail` and `GET /api/v1/assets/{asset_id}/history?range=1M|3M|6M|1Y|3Y|5Y|ALL`.
+   - Added `POST /api/v1/assets/{asset_id}/financials/import` for user-downloaded Screener.in (strictly reading `Data Sheet` and ignoring user-customized tabs) and Trendlyne `.xlsx` exports across Corporate, Banking, NBFC, and Insurance row templates, stored user-isolated in `asset_financial_statements`.
+3. **Frontend (`AssetDetailPage.tsx`, `components/Assets/*`, `assetApi.ts`, `App.tsx`, `EquityHoldingRow.tsx`, `WatchlistTable.tsx`, `WatchlistItemCard.tsx`):**
+   - Built responsive `/assets/:assetId` page with `chart.js` price + volume chart, 52W range bar, key metrics, Privacy Mode user position card, Annual/Quarterly financials + Excel upload, NSE delivery table, dividends/splits, and `ConcallAnalysisModal`-enabled news feed.
+
+**Verification:** `ruff check` passed (0 errors); Docker `pytest app/tests/api/v1/test_asset_detail.py app/tests/api/v1/test_assets.py` passed (`13 passed`); `npx tsc --noEmit` (0 errors); `npx eslint` (0 errors); Jest `AssetDetailPage.test.tsx` (`4 passed`).
+
+---
+
 ## 2026-12-07: Backend Integration Test Coverage Audit (#638 / #250) & Manual Asset Seeding Verification (FR9)
 
 **Task:** Audited backend integration tests for RSU/ESPP, foreign asset holdings, linked sell paths, and analytics edge cases, and verified Manual Asset Seeding (`FR9` / `FR2.3`):

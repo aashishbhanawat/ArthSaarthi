@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { Holding } from '../../../types/holding';
 import { formatCurrency, usePrivacySensitiveCurrency, formatPercentage } from '../../../utils/formatting';
 
@@ -30,10 +31,20 @@ const EquityHoldingRow: React.FC<EquityHoldingRowProps> = ({ holding, onRowClick
     return (
         <tr key={holding.asset_id} className="border-t hover:bg-gray-100 cursor-pointer dark:border-gray-700 dark:hover:bg-gray-700/50" onClick={() => onRowClick(holding)}>
             <td className="p-2 max-w-xs">
-                {holding.asset_type !== 'Mutual Fund' && <div className="font-bold dark:text-gray-100">{holding.ticker_symbol}</div>}
-                <div className={`text-sm ${holding.asset_type !== 'Mutual Fund' ? 'text-gray-500 dark:text-gray-400' : 'font-semibold text-gray-900 dark:text-gray-100'} break-words`}>
-                    {holding.asset_name}
-                </div>
+                <Link
+                    to={`/assets/${holding.asset_id}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="group block"
+                >
+                    {holding.asset_type !== 'Mutual Fund' && (
+                        <div className="font-bold dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                            {holding.ticker_symbol}
+                        </div>
+                    )}
+                    <div className={`text-sm ${holding.asset_type !== 'Mutual Fund' ? 'text-gray-500 dark:text-gray-400' : 'font-semibold text-gray-900 dark:text-gray-100 group-hover:text-blue-600 dark:group-hover:text-blue-400'} break-words`}>
+                        {holding.asset_name}
+                    </div>
+                </Link>
             </td>
             <td className="p-2 text-right font-mono">{Number(holding.quantity).toLocaleString()}</td>
             <td className="p-2 text-right font-mono">{formatPrivateCurrency(holding.average_buy_price, 'INR')}</td>

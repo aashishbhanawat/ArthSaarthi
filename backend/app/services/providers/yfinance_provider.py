@@ -649,3 +649,296 @@ class YFinanceProvider(FinancialDataProvider):
                     break
 
         return results
+
+    @staticmethod
+    def _safe_float(val: Any) -> Optional[float]:
+        """Convert numeric value to finite float or None."""
+        if val is None or (isinstance(val, float) and pd.isna(val)):
+            return None
+        try:
+            f_val = float(val)
+            return None if pd.isna(f_val) else f_val
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _safe_int(val: Any) -> Optional[int]:
+        """Convert numeric value to int or None."""
+        f_val = YFinanceProvider._safe_float(val)
+        return int(f_val) if f_val is not None else None
+
+    def get_historical_ohlcv(
+        self,
+        ticker_symbol: str,
+        exchange: Optional[str],
+        start_date: date,
+        end_date: date,
+    ) -> List[Dict[str, Any]]:
+        """Fetch daily OHLCV bars for a single ticker from Yahoo Finance."""
+        yf_ticker = self._get_yfinance_ticker(ticker_symbol, exchange)
+        cache_key = f"ohlcv:yf:{yf_ticker}:{start_date.isoformat()}:{end_date.isoformat()}"
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        try:
+            df = yf.Ticker(yf_ticker).history(
+                start=start_date,
+                end=end_date + timedelta(days=1),
+                auto_adjust=True,
+            )
+            if df is None or df.empty:
+                return []
+
+            points: List[Dict[str, Any]] = []
+            for idx, row in df.iterrows():
+                close_val = self._safe_float(row.get("Close"))
+                if close_val is None:
+                    continue
+                dt_str = (
+                    idx.date().isoformat()
+                    if hasattr(idx, "date")
+                    else str(idx)[:10]
+                )
+                points.append(
+                    {
+                        "date": dt_str,
+                        "open": self._safe_float(row.get("Open")),
+                        "high": self._safe_float(row.get("High")),
+                        "low": self._safe_float(row.get("Low")),
+                        "close": close_val,
+                        "volume": self._safe_int(row.get("Volume")),
+                    }
+                )
+            points.sort(key=lambda p: p["date"])
+            if self.cache_client and points:
+                self.cache_client.set_json(
+                    cache_key, points, expire=CACHE_TTL_HISTORICAL_PRICE
+                )
+            return points
+        except Exception as e:
+            logger.warning(f"Error fetching OHLCV from yfinance for {yf_ticker}: {e}")
+            return []
+
+    def get_asset_fundamentals(
+        self, ticker_symbol: str, exchange: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch key valuation metrics, 52W range, and company profile."""
+        yf_ticker = self._get_yfinance_ticker(ticker_symbol, exchange)
+        cache_key = f"asset_fundamentals:{yf_ticker}"
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        try:
+            info = yf.Ticker(yf_ticker).info or {}
+            if not info:
+                return None
+
+            result = {
+                "pe_ratio": self._safe_float(info.get("trailingPE")),
+                "forward_pe": self._safe_float(info.get("forwardPE")),
+                "price_to_book": self._safe_float(info.get("priceToBook")),
+                "book_value": self._safe_float(info.get("bookValue")),
+                "enterprise_value": self._safe_float(info.get("enterpriseValue")),
+                "ev_to_ebitda": self._safe_float(info.get("enterpriseToEbitda")),
+                "dividend_yield": self._safe_float(info.get("dividendYield")),
+                "week_52_high": self._safe_float(info.get("fiftyTwoWeekHigh")),
+                "week_52_low": self._safe_float(info.get("fiftyTwoWeekLow")),
+                "beta": self._safe_float(info.get("beta")),
+                "roe": self._safe_float(info.get("returnOnEquity")),
+                "debt_to_equity": self._safe_float(info.get("debtToEquity")),
+                "free_cash_flow": self._safe_float(info.get("freeCashflow")),
+                "shares_outstanding": self._safe_float(info.get("sharesOutstanding")),
+                "total_debt": self._safe_float(info.get("totalDebt")),
+                "total_cash": self._safe_float(info.get("totalCash")),
+                "ebitda": self._safe_float(info.get("ebitda")),
+                "market_cap": self._safe_int(info.get("marketCap")),
+                "volume": self._safe_int(info.get("volume")),
+                "avg_volume": self._safe_int(info.get("averageVolume")),
+                "description": info.get("longBusinessSummary"),
+                "website": info.get("website"),
+                "analyst_target_mean": self._safe_float(info.get("targetMeanPrice")),
+                "analyst_target_high": self._safe_float(info.get("targetHighPrice")),
+                "analyst_target_low": self._safe_float(info.get("targetLowPrice")),
+            }
+            if self.cache_client:
+                self.cache_client.set_json(cache_key, result, expire=21600)
+            return result
+        except Exception as e:
+            logger.warning(f"Error fetching fundamentals for {yf_ticker}: {e}")
+            return None
+
+    def get_corporate_events(
+        self, ticker_symbol: str, exchange: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """Fetch historical dividends and splits from Yahoo Finance."""
+        yf_ticker = self._get_yfinance_ticker(ticker_symbol, exchange)
+        cache_key = f"asset_corp_events:{yf_ticker}"
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        events: List[Dict[str, Any]] = []
+        cutoff = date.today() - timedelta(days=365 * 5)
+        try:
+            ticker_obj = yf.Ticker(yf_ticker)
+            for series, ev_type in (
+                (getattr(ticker_obj, "dividends", None), "DIVIDEND"),
+                (getattr(ticker_obj, "splits", None), "SPLIT"),
+            ):
+                if series is None or series.empty:
+                    continue
+                for idx, val in series.items():
+                    dt = idx.date() if hasattr(idx, "date") else date.fromisoformat(str(idx)[:10])
+                    f_val = self._safe_float(val)
+                    if dt >= cutoff and f_val is not None and f_val > 0:
+                        events.append(
+                            {
+                                "date": dt.isoformat(),
+                                "event_type": ev_type,
+                                "value": round(f_val, 4),
+                            }
+                        )
+            events.sort(key=lambda e: e["date"], reverse=True)
+            if self.cache_client:
+                self.cache_client.set_json(cache_key, events, expire=86400)
+        except Exception as e:
+            logger.warning(f"Error fetching corporate events for {yf_ticker}: {e}")
+        return events
+
+    def _extract_statement_periods(
+        self, df: Any, field_map: Dict[str, tuple[str, ...]]
+    ) -> List[Dict[str, Any]]:
+        """Normalize a yfinance DataFrame into canonical FinancialStatementPeriod dicts."""
+        if df is None or df.empty:
+            return []
+        periods: List[Dict[str, Any]] = []
+        for col in df.columns:
+            dt_str = col.date().isoformat() if hasattr(col, "date") else str(col)[:10]
+            metrics: Dict[str, Optional[float]] = {}
+            for canon_key, candidates in field_map.items():
+                val = None
+                for cand in candidates:
+                    if cand in df.index:
+                        val = self._safe_float(df.loc[cand, col])
+                        if val is not None:
+                            break
+                metrics[canon_key] = val
+            if any(v is not None for v in metrics.values()):
+                periods.append(
+                    {"period_end": dt_str, "label": dt_str[:7], "metrics": metrics}
+                )
+        periods.sort(key=lambda p: p["period_end"])
+        return periods
+
+    def get_financial_statements(
+        self, ticker_symbol: str, exchange: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch canonical Annual & Quarterly P&L, Balance Sheet, and Cash Flow."""
+        yf_ticker = self._get_yfinance_ticker(ticker_symbol, exchange)
+        cache_key = f"asset_financials:v3:{yf_ticker}"
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        pnl_map = {
+            "revenue": ("Total Revenue", "Operating Revenue"),
+            "gross_profit": ("Gross Profit",),
+            "expenses": ("Total Expenses", "Operating Expense"),
+            "operating_profit": ("Operating Income", "EBIT"),
+            "ebitda": ("Normalized EBITDA", "EBITDA"),
+            "depreciation": ("Reconciled Depreciation", "Depreciation"),
+            "interest": ("Interest Expense", "Interest Expense Non Operating"),
+            "pbt": ("Pretax Income",),
+            "tax_amount": ("Tax Provision",),
+            "minority_interest": ("Minority Interests",),
+            "net_profit": ("Net Income", "Net Income Common Stockholders"),
+            "eps": ("Diluted EPS", "Basic EPS"),
+        }
+        bs_map = {
+            "equity": ("Stockholders Equity", "Common Stock Equity"),
+            "total_debt": ("Total Debt", "Long Term Debt"),
+            "net_debt": ("Net Debt",),
+            "current_liabilities": ("Current Liabilities",),
+            "total_assets": ("Total Assets",),
+            "fixed_assets": ("Net PPE",),
+            "current_assets": ("Current Assets",),
+            "inventory": ("Inventory",),
+            "receivables": ("Accounts Receivable",),
+            "cash_and_equivalents": (
+                "Cash And Cash Equivalents",
+                "Cash Cash Equivalents And Short Term Investments",
+            ),
+        }
+        cf_map = {
+            "operating_cash_flow": ("Operating Cash Flow",),
+            "investing_cash_flow": ("Investing Cash Flow",),
+            "financing_cash_flow": ("Financing Cash Flow",),
+            "capex": ("Capital Expenditure", "Capital Expenditure Reported"),
+            "free_cash_flow": ("Free Cash Flow",),
+            "dividends_paid": ("Cash Dividends Paid",),
+        }
+
+        try:
+            t = yf.Ticker(yf_ticker)
+            info = t.info or {}
+            currency = info.get("currency") or (
+                "INR" if yf_ticker.endswith((".NS", ".BO")) else "USD"
+            )
+            bs_df = t.balance_sheet
+            annual_pnl = self._extract_statement_periods(t.income_stmt, pnl_map)
+            quarterly_pnl = self._extract_statement_periods(
+                t.quarterly_income_stmt, pnl_map
+            )
+            # Fallback EPS = net_profit / shares_outstanding when Yahoo omits EPS rows
+            fallback_shares = self._safe_float(info.get("sharesOutstanding"))
+            shares_by_year: Dict[str, float] = {}
+            if bs_df is not None and not bs_df.empty and "Ordinary Shares Number" in bs_df.index:
+                for col in bs_df.columns:
+                    dt_str = col.date().isoformat() if hasattr(col, "date") else str(col)[:10]
+                    sh = self._safe_float(bs_df.loc["Ordinary Shares Number", col])
+                    if sh and sh > 0:
+                        shares_by_year[dt_str[:4]] = sh
+            for p in annual_pnl:
+                if p["metrics"].get("eps") is None and p["metrics"].get("net_profit") is not None:
+                    sh = shares_by_year.get(p["period_end"][:4]) or fallback_shares
+                    if sh and sh > 0:
+                        p["metrics"]["eps"] = round(p["metrics"]["net_profit"] / sh, 2)
+
+            ttm_df = getattr(t, "ttm_income_stmt", None)
+            ttm_periods = self._extract_statement_periods(ttm_df, pnl_map)
+            if ttm_periods:
+                ttm_p = ttm_periods[-1]
+                ttm_p["period_end"] = "TTM"
+                ttm_p["label"] = "TTM"
+                if (
+                    ttm_p["metrics"].get("eps") is None
+                    and ttm_p["metrics"].get("net_profit") is not None
+                    and fallback_shares
+                    and fallback_shares > 0
+                ):
+                    ttm_p["metrics"]["eps"] = round(
+                        ttm_p["metrics"]["net_profit"] / fallback_shares, 2
+                    )
+                annual_pnl.append(ttm_p)
+
+            result = {
+                "source": "yfinance",
+                "unit": "RAW",
+                "currency": currency,
+                "annual_pnl": annual_pnl,
+                "quarterly_pnl": quarterly_pnl,
+                "annual_balance_sheet": self._extract_statement_periods(bs_df, bs_map),
+                "annual_cash_flow": self._extract_statement_periods(t.cashflow, cf_map),
+            }
+            if self.cache_client:
+                self.cache_client.set_json(cache_key, result, expire=86400)
+            return result
+        except Exception as e:
+            logger.warning(f"Error fetching financial statements for {yf_ticker}: {e}")
+            return None

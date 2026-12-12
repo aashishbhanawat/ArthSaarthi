@@ -1,4 +1,5 @@
 import React, { useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { WatchlistItem } from '../../types/watchlist';
 import { TrashIcon } from '@heroicons/react/24/solid';
 import { formatCurrency } from '../../utils/formatting';
@@ -23,10 +24,10 @@ const WatchlistItemCard: React.FC<WatchlistItemCardProps> = ({ item, onRemove })
     return (
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-4 mb-3 transition-all">
             <div className="flex justify-between items-start">
-                <div className="flex flex-col max-w-[70%]">
-                    <span className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">{item.asset.ticker_symbol}</span>
+                <Link to={`/assets/${item.asset.id}`} className="flex flex-col max-w-[70%] group">
+                    <span className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400">{item.asset.ticker_symbol}</span>
                     <span className="text-xs text-gray-500 dark:text-gray-400 truncate">{item.asset.name}</span>
-                </div>
+                </Link>
                 <button
                     onClick={handleRemove}
                     className="p-2 text-gray-400 hover:text-red-600 dark:hover:text-red-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"

@@ -252,6 +252,110 @@ class FinancialDataService:
         """
         return self.yfinance_provider.get_enrichment_data_batch(assets)
 
+    @staticmethod
+    def _is_market_equity(asset_type: str) -> bool:
+        return asset_type.upper().replace("_", " ") in ("STOCK", "ETF")
+
+    @staticmethod
+    def _is_mutual_fund(asset_type: str) -> bool:
+        return asset_type.upper().replace("_", " ") == "MUTUAL FUND"
+
+    def get_historical_ohlcv(
+        self,
+        asset: Dict[str, Any],
+        start_date: date,
+        end_date: date,
+        range_key: str = "1Y",
+    ) -> List[Dict[str, Any]]:
+        """Fetch OHLCV history with Upstox->yfinance fallback and AMFI routing."""
+        asset_type = str(asset.get("asset_type") or "")
+        ticker = str(asset.get("ticker_symbol") or "")
+        exchange = asset.get("exchange")
+        currency = str(asset.get("currency") or "INR").upper()
+
+        if self._is_mutual_fund(asset_type):
+            hist_map = self.amfi_provider.get_historical_prices(
+                [asset], start_date, end_date
+            )
+            nav_series = hist_map.get(ticker, {})
+            return [
+                {"date": dt.isoformat(), "close": float(price)}
+                for dt, price in sorted(nav_series.items())
+            ]
+
+        if not self._is_market_equity(asset_type):
+            return []
+
+        # Use yfinance directly for foreign stocks or multi-year ranges (3Y/5Y/ALL)
+        use_upstox = currency == "INR" and range_key not in ("3Y", "5Y", "ALL")
+        if use_upstox:
+            points = self.upstox_provider.get_historical_ohlcv(
+                ticker, asset.get("isin"), start_date, end_date
+            )
+            if points:
+                return points
+
+        return self.yfinance_provider.get_historical_ohlcv(
+            ticker, exchange, start_date, end_date
+        )
+
+    def get_asset_fundamentals(
+        self, asset: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch fundamentals for equities/ETFs or scheme metadata for Mutual Funds."""
+        asset_type = str(asset.get("asset_type") or "")
+        ticker = str(asset.get("ticker_symbol") or "")
+
+        if self._is_mutual_fund(asset_type):
+            all_nav = self.amfi_provider.get_all_nav_data() or {}
+            scheme = all_nav.get(ticker) or {}
+            if not scheme:
+                return None
+            return {
+                "fund_house": scheme.get("amc") or scheme.get("fund_house"),
+                "scheme_category": scheme.get("mf_sub_category")
+                or scheme.get("mf_category"),
+            }
+
+        if self._is_market_equity(asset_type):
+            return self.yfinance_provider.get_asset_fundamentals(
+                ticker, asset.get("exchange")
+            )
+
+        return None
+
+    def get_financial_statements(
+        self, asset: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """Fetch Annual & Quarterly financial statements for equities."""
+        asset_type = str(asset.get("asset_type") or "")
+        if not self._is_market_equity(asset_type):
+            return None
+        return self.yfinance_provider.get_financial_statements(
+            str(asset.get("ticker_symbol") or ""), asset.get("exchange")
+        )
+
+    def get_corporate_events(self, asset: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Fetch dividend & split history for equities/ETFs."""
+        asset_type = str(asset.get("asset_type") or "")
+        if not self._is_market_equity(asset_type):
+            return []
+        return self.yfinance_provider.get_corporate_events(
+            str(asset.get("ticker_symbol") or ""), asset.get("exchange")
+        )
+
+    def get_delivery_data(
+        self, asset: Dict[str, Any], trading_days: int = 10
+    ) -> List[Dict[str, Any]]:
+        """Fetch NSE delivery qty & % for Indian equities."""
+        asset_type = str(asset.get("asset_type") or "")
+        currency = str(asset.get("currency") or "INR").upper()
+        if not self._is_market_equity(asset_type) or currency != "INR":
+            return []
+        return self.nse_provider.get_delivery_data(
+            str(asset.get("ticker_symbol") or ""), trading_days=trading_days
+        )
+
 
 def get_financial_data_service() -> FinancialDataService:
     from app.cache.factory import get_cache_client

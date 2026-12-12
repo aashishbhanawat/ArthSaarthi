@@ -64,6 +64,10 @@ class UpstoxProvider(FinancialDataProvider):
             f"{to_date.isoformat()}/{from_date.isoformat()}"
         )
 
+        if self.cache_client and self.cache_client.get_json("upstox:rate_limited"):
+            logger.debug("Skipping Upstox V3 request during 429 cooldown.")
+            return []
+
         try:
             if self.cache_client:
                 try:
@@ -90,6 +94,10 @@ class UpstoxProvider(FinancialDataProvider):
                         f"{instrument_key}: {payload}"
                     )
         except Exception as e:
+            if self.cache_client and (
+                "429" in str(e) or "Too Many Requests" in str(e)
+            ):
+                self.cache_client.set_json("upstox:rate_limited", True, expire=60)
             logger.warning(
                 f"Error fetching Upstox V3 candles for {instrument_key}: {e}"
             )
@@ -261,3 +269,48 @@ class UpstoxProvider(FinancialDataProvider):
                 }
             ]
         return []
+
+    def get_historical_ohlcv(
+        self,
+        ticker_symbol: str,
+        isin: Optional[str],
+        start_date: date,
+        end_date: date,
+    ) -> List[Dict[str, Any]]:
+        """Fetch daily OHLCV bars for an Indian equity from Upstox V3."""
+        inst_key = self.metadata_service.get_instrument_key(ticker_symbol, isin)
+        if not inst_key:
+            return []
+
+        cache_key = (
+            f"ohlcv:upstox:{inst_key}:{start_date.isoformat()}:{end_date.isoformat()}"
+        )
+        if self.cache_client:
+            cached = self.cache_client.get_json(cache_key)
+            if cached is not None:
+                return cached
+
+        time.sleep(0.02)
+        candles = self._fetch_upstox_candles(
+            inst_key, "days", "1", end_date, start_date
+        )
+        if not candles:
+            return []
+
+        points = [
+            {
+                "date": c[0].split("T")[0],
+                "open": float(c[1]),
+                "high": float(c[2]),
+                "low": float(c[3]),
+                "close": float(c[4]),
+                "volume": int(c[5]) if len(c) > 5 and c[5] is not None else None,
+            }
+            for c in candles
+        ]
+        points.sort(key=lambda p: p["date"])
+        if self.cache_client and points:
+            self.cache_client.set_json(
+                cache_key, points, expire=CACHE_TTL_HISTORICAL_PRICE
+            )
+        return points
