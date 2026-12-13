@@ -140,6 +140,34 @@ export interface AssetDetailResponse {
     recent_news: MarketNewsArticle[];
 }
 
+export interface ValuationAssumptions {
+    growth_rate_pct: number;
+    discount_rate_pct: number;
+    terminal_growth_pct: number;
+    target_pe: number;
+    target_ev_ebitda: number;
+}
+
+export interface ValuationModelResult {
+    model_name: string;
+    intrinsic_value: number;
+    upside_pct?: number | null;
+    summary: string;
+}
+
+export interface AssetValuationResponse {
+    asset_id: string;
+    ticker_symbol: string;
+    currency: string;
+    current_price?: number | null;
+    is_financial_sector: boolean;
+    assumptions: ValuationAssumptions;
+    models: ValuationModelResult[];
+    composite_fair_value?: number | null;
+    composite_upside_pct?: number | null;
+    verdict: 'UNDERVALUED' | 'FAIRLY_VALUED' | 'OVERVALUED' | 'INSUFFICIENT_DATA';
+}
+
 export interface MutualFundSearchResult {
     ticker_symbol: string;
     name: string;

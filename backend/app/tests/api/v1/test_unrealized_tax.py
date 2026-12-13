@@ -180,13 +180,13 @@ def test_unrealized_tax_foreign_stock_classification(db: Session):
     db.commit()
     db.refresh(csco_asset)
 
-    # Buy CSCO on 12 Dec 2024 (~616 days held, <= 730 days)
+    # Buy CSCO 400 days ago (<= 730 days -> always Foreign STCG)
     csco_tx = Transaction(
         user_id=user.id,
         portfolio_id=portfolio.id,
         asset_id=csco_asset.id,
         transaction_type=TransactionType.ESPP_PURCHASE,
-        transaction_date=datetime(2024, 12, 12),
+        transaction_date=datetime.now() - timedelta(days=400),
         quantity=Decimal("10"),
         price_per_unit=Decimal("50.00"),
     )

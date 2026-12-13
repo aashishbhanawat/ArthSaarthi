@@ -14,6 +14,7 @@ jest.mock('react-router-dom', () => ({
 jest.mock('../../services/assetApi', () => ({
   getAssetDetail: jest.fn(),
   getAssetPriceHistory: jest.fn(),
+  getAssetValuation: jest.fn(),
 }));
 jest.mock('../../services/watchlistApi', () => ({
   getWatchlists: jest.fn(),
@@ -146,6 +147,31 @@ describe('AssetDetailPage', () => {
     mockedUsePrivacy.mockReturnValue({ isPrivacyMode: false, togglePrivacyMode: jest.fn() });
     mockedAssetApi.getAssetDetail.mockResolvedValue(mockDetail);
     mockedAssetApi.getAssetPriceHistory.mockResolvedValue(mockHistory);
+    mockedAssetApi.getAssetValuation.mockResolvedValue({
+      asset_id: 'asset-1',
+      ticker_symbol: 'RELIANCE',
+      currency: 'INR',
+      current_price: 1350,
+      is_financial_sector: false,
+      assumptions: {
+        growth_rate_pct: 10,
+        discount_rate_pct: 12,
+        terminal_growth_pct: 4.5,
+        target_pe: 18,
+        target_ev_ebitda: 12,
+      },
+      models: [
+        {
+          model_name: 'DCF (5Y FCFF)',
+          intrinsic_value: 1620,
+          upside_pct: 20,
+          summary: '5Y FCF @ 10.0% growth, 12.0% WACC, 4.5% terminal',
+        },
+      ],
+      composite_fair_value: 1620,
+      composite_upside_pct: 20,
+      verdict: 'UNDERVALUED',
+    });
   });
 
   it('renders asset header, metrics, position, financials, and news', async () => {
@@ -164,6 +190,8 @@ describe('AssetDetailPage', () => {
     expect(screen.getByText('Reliance Q2 Results Beat Estimates')).toBeInTheDocument();
     expect(screen.getByText('Bullish')).toBeInTheDocument();
     expect(screen.getByText('1 Bullish')).toBeInTheDocument();
+    expect(await screen.findByText('Intrinsic Valuation Models')).toBeInTheDocument();
+    expect(screen.getByText('DCF (5Y FCFF)')).toBeInTheDocument();
   });
 
   it('fetches new history when timeframe button is clicked', async () => {
