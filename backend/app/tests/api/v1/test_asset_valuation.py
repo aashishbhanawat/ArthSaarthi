@@ -2,6 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Callable, Dict
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,8 @@ from app.services.financial_data_service import financial_data_service
 from app.services.valuation_service import calculate_asset_valuation
 from app.tests.utils.asset import create_test_asset
 from app.tests.utils.user import create_random_user
+
+pytestmark = pytest.mark.usefixtures("pre_unlocked_key_manager")
 
 
 def test_valuation_service_corporate_dcf_and_multiples() -> None:
