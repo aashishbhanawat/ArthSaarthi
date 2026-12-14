@@ -1,10 +1,11 @@
 # Feature Plan: Asset Detail Phase 2 — Expert Valuation & Forensics Workbench (FR8.3 Phase 2)
 
 **Feature ID:** FR8.3-Phase-2  
-**Parent Issue / PR:** [#644](https://github.com/aashishbhanawat/ArthSaarthi/issues/644) / [#645](https://github.com/aashishbhanawat/ArthSaarthi/pull/645)  
-**Status:** 📝 Planned  
+**Parent Issue / PR:** [#646](https://github.com/aashishbhanawat/ArthSaarthi/issues/646)  
+**Status:** ✅ Implemented  
 **Target Release:** v1.6.x / v1.7.0  
-**Title:** Sector-Aware Intrinsic Valuation, Monte Carlo Simulation, Quant Forensics & Saved Thesis Workbench
+**Title:** Sector-Aware Intrinsic Valuation, Monte Carlo Simulation, Quant Forensics & Saved Thesis Workbench  
+**Model Formulas & Reference:** [Valuation, Forensics & Risk-Return Models Reference](../reference/valuation_and_risk_models.md)
 
 ---
 

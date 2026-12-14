@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-12
+**Last Updated:** 2026-12-14
 
 ## 1. Current Project Status
 
-*   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87), merged via [#643](https://github.com/aashishbhanawat/ArthSaarthi/pull/643))** and **Intrinsic Valuation Models ([#644](https://github.com/aashishbhanawat/ArthSaarthi/issues/644))** on branch `feat/644-asset-valuation-models`. Remaining v1.6.0 issues: [#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634) (`FR1.6`), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635) (`FR1.5.3`), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636) (`FR14.3`), and [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637) (`FR2.4`).
+*   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87), merged via [#643](https://github.com/aashishbhanawat/ArthSaarthi/pull/643))**, **Phase 1 Intrinsic Valuation Models ([#644](https://github.com/aashishbhanawat/ArthSaarthi/issues/644), merged via [#645](https://github.com/aashishbhanawat/ArthSaarthi/pull/645))**, and **Phase 2 Expert Valuation & Forensics Workbench ([#646](https://github.com/aashishbhanawat/ArthSaarthi/issues/646))** on branch `feat/asset-valuation-phase2`. Remaining v1.6.0 issues: [#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634) (`FR1.6`), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635) (`FR1.5.3`), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636) (`FR14.3`), and [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637) (`FR2.4`).
 
-**Latest Achievement:** Added `valuation_service.py` + `GET /api/v1/assets/{id}/valuation` (DCF 5Y FCFF, Graham Number, P/E & EV/EBITDA multiples, and Justified P/B for Financials) and interactive `AssetValuationCard.tsx` with stress-test assumptions (`#644`), verified across PostgreSQL, SQLite, `ruff`, `tsc`, `eslint`, and Jest.
+**Latest Achievement:** Implemented `FR8.3-Phase-2` (`#646`): sector-aware valuation playbooks, CAPM WACC, 2-Stage 10Y DCF, SSGR Intrinsic Value, **3 P/E Principles & Investable Buy Price**, Residual Income, SOTP, Reverse DCF, Monte Carlo (2,000 runs), 3×3 sensitivity matrix, `forensics_service.py` (Piotroski/Altman/Beneish/Sloan/ROIC/7Y SSGR/ROIIC/Wealth Creation/Peter Lynch Ratio/Common-Size P&L), `risk_service.py` (VaR/CVaR, Systematic vs. Idiosyncratic Risk $R^2$/Capture/Skewness, `FF3`, `FF5+WML`, Baker-Haugen 24M), `asset_valuations` persistence (`GET/PUT /thesis`), the 4-Tab `/assets/:assetId` Workbench, and [valuation_and_risk_models.md](reference/valuation_and_risk_models.md), verified across PostgreSQL (`24 passed`), SQLite (`24 passed`), `tsc`, `eslint`, and Jest (`4 passed`).
 
 ## 2. Test Suite Status
 

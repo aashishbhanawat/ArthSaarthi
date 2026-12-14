@@ -15,6 +15,9 @@ jest.mock('../../services/assetApi', () => ({
   getAssetDetail: jest.fn(),
   getAssetPriceHistory: jest.fn(),
   getAssetValuation: jest.fn(),
+  getAssetForensics: jest.fn(),
+  getAssetThesis: jest.fn(),
+  saveAssetThesis: jest.fn(),
 }));
 jest.mock('../../services/watchlistApi', () => ({
   getWatchlists: jest.fn(),
@@ -26,6 +29,7 @@ jest.mock('../../context/PrivacyContext', () => ({
 jest.mock('react-chartjs-2', () => ({
   Line: () => null,
   Bar: () => null,
+  Doughnut: () => null,
 }));
 
 const mockedAssetApi = assetApi as jest.Mocked<typeof assetApi>;
@@ -153,6 +157,9 @@ describe('AssetDetailPage', () => {
       currency: 'INR',
       current_price: 1350,
       is_financial_sector: false,
+      playbook: 'MANUFACTURING_CYCLICAL',
+      investment_style: 'BLEND',
+      style_rationale: 'Balanced GARP profile',
       assumptions: {
         growth_rate_pct: 10,
         discount_rate_pct: 12,
@@ -160,17 +167,171 @@ describe('AssetDetailPage', () => {
         target_pe: 18,
         target_ev_ebitda: 12,
       },
+      wacc_breakdown: {
+        risk_free_rate_pct: 6.75,
+        beta_raw: 0.9,
+        beta_adjusted: 0.93,
+        erp_pct: 6.0,
+        cost_of_equity_pct: 12.33,
+        cost_of_debt_after_tax_pct: 6.75,
+        debt_weight_pct: 15.0,
+        wacc_pct: 11.49,
+      },
+      reverse_dcf: {
+        implied_eps_cagr_pct: 11.2,
+        historical_eps_cagr_pct: 14.5,
+        implied_fcff_cagr_pct: 10.8,
+        verdict: 'REALISTIC',
+      },
+      monte_carlo: {
+        simulations: 2000,
+        p10: 1100,
+        p25: 1350,
+        p50: 1620,
+        p75: 1900,
+        p90: 2200,
+        prob_undervalued_pct: 75.0,
+      },
+      sensitivity_matrix: [
+        { wacc_pct: 10.5, terminal_growth_pct: 4.0, fair_value: 1750 },
+        { wacc_pct: 11.5, terminal_growth_pct: 4.5, fair_value: 1620 },
+      ],
       models: [
         {
-          model_name: 'DCF (5Y FCFF)',
+          model_name: '2-Stage DCF (10Y FCFF)',
           intrinsic_value: 1620,
           upside_pct: 20,
-          summary: '5Y FCF @ 10.0% growth, 12.0% WACC, 4.5% terminal',
+          summary: '10Y FCF @ 10.0% growth, 11.5% WACC, 4.5% terminal',
         },
       ],
       composite_fair_value: 1620,
       composite_upside_pct: 20,
       verdict: 'UNDERVALUED',
+    });
+    mockedAssetApi.getAssetForensics.mockResolvedValue({
+      asset_id: 'asset-1',
+      ticker_symbol: 'RELIANCE',
+      playbook: 'MANUFACTURING_CYCLICAL',
+      piotroski_score: 7,
+      altman_z_score: 4.2,
+      beneish_m_score: -2.4,
+      sloan_sta: 0.02,
+      roic_pct: 14.5,
+      roic_wacc_spread_pct: 3.0,
+      ssgr_pct: 12.0,
+      roiic_pct: 16.0,
+      wealth_creation_ratio: 1.8,
+      metrics: [
+        {
+          name: 'Piotroski F-Score',
+          value: 7,
+          display_value: '7/9',
+          status: 'PASS',
+          description: '9-signal profitability, leverage, and operating efficiency score',
+        },
+      ],
+      ratios: [
+        {
+          name: 'Receivable Days',
+          value: 42.5,
+          display_value: '42.5 d',
+          status: 'PASS',
+          description: 'Average collection period',
+        },
+      ],
+      valuation_bands: [
+        {
+          metric: 'P/E Ratio',
+          min_val: 14.0,
+          median_val: 20.0,
+          max_val: 28.0,
+          current_val: 22.1,
+          years: 5,
+        },
+      ],
+      risk_metrics: {
+        trading_days: 250,
+        annualized_return_1y_pct: 18.4,
+        annualized_volatility_pct: 22.4,
+        var_95_1d_pct: 2.1,
+        cvar_95_1d_pct: 2.8,
+        max_drawdown_1y_pct: -12.5,
+        sharpe_ratio_1y: 1.15,
+        sortino_ratio_1y: 1.62,
+        calmar_ratio_1y: 1.47,
+        benchmark_label: 'Nifty 50',
+        benchmark_return_1y_pct: 11.2,
+        excess_return_1y_pct: 7.2,
+        vix_label: 'India VIX',
+        vix_value: 13.8,
+        r_squared_pct: 48.5,
+        tracking_error_pct: 16.2,
+        specific_risk_pct: 16.0,
+        up_capture_pct: 112.0,
+        down_capture_pct: 88.0,
+        skewness: 0.15,
+        ff3_expected_return_pct: 12.9,
+        ff3_size_factor: 'Large Cap (-)',
+        ff3_value_factor: 'Value (+)',
+        ff5_expected_return_pct: 14.1,
+        ff5_quality_factor: 'Robust (+)',
+        ff5_momentum_factor: 'Positive (+)',
+        haugen_score: 75,
+        haugen_signal: 'LOW-VOL QUALITY',
+        haugen_expected_return_pct: 14.5,
+      },
+      common_size_pnl: [
+        {
+          label: '2026-03',
+          items_pct: { net_profit: 8.33 },
+        },
+      ],
+      shareholding: {
+        source: 'NSE',
+        symbol: 'RELIANCE',
+        latest_period: 'Sep 2026',
+        promoter_pct: 50.3,
+        public_pct: 49.7,
+        pledged_pct: 0.0,
+        pledge_status: 'SAFE',
+        quarters: [
+          {
+            period: 'Sep 2026',
+            promoter_pct: 50.3,
+            public_pct: 49.7,
+            pledged_pct: 0.0,
+          },
+        ],
+      },
+      insider_trading: {
+        source: 'NSE',
+        net_sentiment: 'NET_BUYING',
+        buy_count: 1,
+        sell_count: 0,
+        net_value: 15000000,
+        recent_trades: [
+          {
+            date: '10-Dec-2026',
+            person: 'Promoter Co',
+            category: 'Promoter Group',
+            transaction_type: 'Buy',
+            shares: 10000,
+            value: 15000000,
+          },
+        ],
+      },
+    });
+    mockedAssetApi.getAssetThesis.mockResolvedValue({
+      asset_id: 'asset-1',
+      target_buy_price: 1250,
+      margin_of_safety_pct: 20,
+      thesis_notes: 'Retail & digital compounding.',
+    });
+    mockedAssetApi.saveAssetThesis.mockResolvedValue({
+      asset_id: 'asset-1',
+      target_buy_price: 1250,
+      margin_of_safety_pct: 20,
+      thesis_notes: 'Updated thesis.',
     });
   });
 
@@ -190,8 +351,41 @@ describe('AssetDetailPage', () => {
     expect(screen.getByText('Reliance Q2 Results Beat Estimates')).toBeInTheDocument();
     expect(screen.getByText('Bullish')).toBeInTheDocument();
     expect(screen.getByText('1 Bullish')).toBeInTheDocument();
-    expect(await screen.findByText('Intrinsic Valuation Models')).toBeInTheDocument();
-    expect(screen.getByText('DCF (5Y FCFF)')).toBeInTheDocument();
+
+    // Switch to Valuation tab
+    fireEvent.click(screen.getByRole('tab', { name: 'Valuation' }));
+    expect(await screen.findByText('Intrinsic Valuation & Stress Test')).toBeInTheDocument();
+    expect(screen.getByText('2-Stage DCF (10Y FCFF)')).toBeInTheDocument();
+    expect(screen.getByText('CAPM WACC Breakdown')).toBeInTheDocument();
+    expect(screen.getByText(/Monte Carlo DCF/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Thesis' }));
+    await waitFor(() => {
+      expect(mockedAssetApi.saveAssetThesis).toHaveBeenCalled();
+    });
+
+    // Switch to Forensics & Quality tab
+    fireEvent.click(screen.getByRole('tab', { name: 'Forensics & Quality' }));
+    expect(await screen.findByText('Quant Forensics & Capital Allocation')).toBeInTheDocument();
+    expect(screen.getByText('Piotroski F-Score')).toBeInTheDocument();
+    expect(screen.getByText('7/9')).toBeInTheDocument();
+    expect(screen.getByText('Efficiency, Financial Ratios & Sector KPIs')).toBeInTheDocument();
+    expect(screen.getByText('Risk, Volatility & Risk-Return Analysis')).toBeInTheDocument();
+    expect(screen.getByText('Market Risk (R²)')).toBeInTheDocument();
+    expect(screen.getByText('Fama-French 3-Factor Expected Return')).toBeInTheDocument();
+    expect(screen.getByText('FF5 + Momentum Return')).toBeInTheDocument();
+    expect(screen.getByText('Haugen Low-Vol Factor Model')).toBeInTheDocument();
+    expect(screen.getByText('Historical Valuation Bands')).toBeInTheDocument();
+    expect(screen.getByText('Shareholding Pattern & Promoter Pledge')).toBeInTheDocument();
+    expect(screen.getByText('50.30%')).toBeInTheDocument();
+    expect(screen.getByText('Insider Trading (SEBI PIT Disclosures)')).toBeInTheDocument();
+    expect(screen.getByText('Promoter Co')).toBeInTheDocument();
+
+    // Switch to Financials tab and check Common-Size % & Ratios & Efficiency sub-tabs
+    fireEvent.click(screen.getByRole('tab', { name: 'Financials' }));
+    expect(await screen.findByText('Financials & Market Activity')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Common-Size %' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ratios & Efficiency' })).toBeInTheDocument();
   });
 
   it('fetches new history when timeframe button is clicked', async () => {

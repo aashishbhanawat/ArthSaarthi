@@ -1,16 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, StarIcon as StarOutlineIcon } from '@heroicons/react/24/outline';
 import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid';
-import { getAssetDetail, getAssetPriceHistory } from '../services/assetApi';
+import {
+  getAssetDetail,
+  getAssetForensics,
+  getAssetPriceHistory,
+} from '../services/assetApi';
 import { addWatchlistItem, getWatchlists } from '../services/watchlistApi';
-import { AssetDetailResponse, AssetHistoryPoint, PriceRange } from '../types/asset';
+import {
+  AssetDetailResponse,
+  AssetForensicsResponse,
+  AssetHistoryPoint,
+  PriceRange,
+} from '../types/asset';
 import { AssetPriceChart } from '../components/Assets/AssetPriceChart';
 import { AssetMetricsCard } from '../components/Assets/AssetMetricsCard';
 import { AssetPositionCard } from '../components/Assets/AssetPositionCard';
 import { AssetFinancialsTab } from '../components/Assets/AssetFinancialsTab';
 import { AssetNewsSection } from '../components/Assets/AssetNewsSection';
 import { AssetValuationCard } from '../components/Assets/AssetValuationCard';
+import { AssetForensicsTab } from '../components/Assets/AssetForensicsTab';
+
+type WorkspaceTab = 'overview' | 'financials' | 'valuation' | 'forensics';
 
 const NON_MARKET_TYPES = new Set([
   'FIXED_DEPOSIT',
@@ -30,8 +42,21 @@ const formatPrice = (val: number | string | null | undefined, currency: string) 
 const AssetDetailPage: React.FC = () => {
   const { assetId } = useParams<{ assetId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawTab = searchParams.get('tab') as WorkspaceTab | null;
+  const activeTab: WorkspaceTab =
+    rawTab && ['overview', 'financials', 'valuation', 'forensics'].includes(rawTab)
+      ? rawTab
+      : 'overview';
+
+  const setActiveTab = (tab: WorkspaceTab) => {
+    setSearchParams({ tab }, { replace: true });
+  };
 
   const [detail, setDetail] = useState<AssetDetailResponse | null>(null);
+  const [forensicsData, setForensicsData] = useState<AssetForensicsResponse | null>(null);
+  const [valuationRefreshKey, setValuationRefreshKey] = useState(0);
   const [historyPoints, setHistoryPoints] = useState<AssetHistoryPoint[]>([]);
   const [range, setRange] = useState<PriceRange>('1Y');
   const [loadingDetail, setLoadingDetail] = useState(true);
@@ -52,6 +77,14 @@ const AssetDetailPage: React.FC = () => {
         if (!active) return;
         setDetail(res);
         setInWatchlist(Boolean(res.user_position?.in_watchlist));
+        const typeNorm = (res.asset.asset_type || '').toUpperCase();
+        if (!NON_MARKET_TYPES.has(typeNorm) && !typeNorm.includes('MUTUAL')) {
+          getAssetForensics(assetId)
+            .then((fRes) => {
+              if (active) setForensicsData(fRes);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -219,99 +252,146 @@ const AssetDetailPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Responsive Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <AssetPriceChart
-            points={historyPoints}
-            currency={currency}
-            range={range}
-            onRangeChange={setRange}
-            isLoading={loadingHistory}
-            isNonMarketAsset={isNonMarket}
-          />
-
-          <AssetFinancialsTab
-            assetId={asset.id}
-            financials={financials}
-            deliveryTrend={delivery_trend}
-            corporateEvents={corporate_events}
-            onFinancialsImported={() => {
-              getAssetDetail(asset.id).then(setDetail).catch(() => {});
-            }}
-          />
-
-          <AssetValuationCard
-            assetId={asset.id}
-            currency={currency}
-            isVisible={!isNonMarket && !isMf}
-          />
-
-          {(fundamentals?.description || asset.sector || asset.industry || asset.fmv_2018) && (
-            <div className="card dark:bg-gray-800 dark:border-gray-700 p-4 sm:p-6 space-y-3">
-              <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">
-                About {asset.name}
-              </h2>
-              {fundamentals?.description && (
-                <div>
-                  <p
-                    className={`text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed ${
-                      descExpanded ? '' : 'line-clamp-4'
-                    }`}
-                  >
-                    {fundamentals.description}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setDescExpanded((v) => !v)}
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1 hover:underline"
-                  >
-                    {descExpanded ? 'Show less' : 'Read more'}
-                  </button>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 pt-1 text-xs text-gray-600 dark:text-gray-300">
-                {asset.sector && (
-                  <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
-                    Sector: {asset.sector}
-                  </span>
-                )}
-                {asset.industry && (
-                  <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
-                    Industry: {asset.industry}
-                  </span>
-                )}
-                {asset.country && (
-                  <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
-                    Country: {asset.country}
-                  </span>
-                )}
-                {asset.investment_style && (
-                  <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
-                    Style: {asset.investment_style}
-                  </span>
-                )}
-                {asset.fmv_2018 && (
-                  <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
-                    2018 FMV: ₹{Number(asset.fmv_2018).toLocaleString()}
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          <AssetNewsSection articles={recent_news} />
-        </div>
-
-        <div className="space-y-6">
-          <AssetPositionCard position={user_position} />
-          <AssetMetricsCard
-            asset={asset}
-            currentPrice={quote.current_price}
-            fundamentals={fundamentals}
-          />
-        </div>
+      {/* 4-Tab Workspace Navigation */}
+      <div
+        role="tablist"
+        aria-label="Asset analysis workspace"
+        className="flex items-center gap-2 overflow-x-auto border-b border-gray-200 dark:border-gray-700 pb-2"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Overview', show: true },
+            { id: 'financials', label: 'Financials', show: true },
+            { id: 'valuation', label: 'Valuation', show: !isNonMarket && !isMf },
+            { id: 'forensics', label: 'Forensics & Quality', show: !isNonMarket && !isMf },
+          ] as { id: WorkspaceTab; label: string; show: boolean }[]
+        )
+          .filter((t) => t.show)
+          .map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors ${
+                activeTab === t.id
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
       </div>
+
+      {/* Tab Content */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <AssetPriceChart
+              points={historyPoints}
+              currency={currency}
+              range={range}
+              onRangeChange={setRange}
+              isLoading={loadingHistory}
+              isNonMarketAsset={isNonMarket}
+            />
+
+            {(fundamentals?.description || asset.sector || asset.industry || asset.fmv_2018) && (
+              <div className="card dark:bg-gray-800 dark:border-gray-700 p-4 sm:p-6 space-y-3">
+                <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">
+                  About {asset.name}
+                </h2>
+                {fundamentals?.description && (
+                  <div>
+                    <p
+                      className={`text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed ${
+                        descExpanded ? '' : 'line-clamp-4'
+                      }`}
+                    >
+                      {fundamentals.description}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDescExpanded((v) => !v)}
+                      className="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1 hover:underline"
+                    >
+                      {descExpanded ? 'Show less' : 'Read more'}
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-2 pt-1 text-xs text-gray-600 dark:text-gray-300">
+                  {asset.sector && (
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
+                      Sector: {asset.sector}
+                    </span>
+                  )}
+                  {asset.industry && (
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
+                      Industry: {asset.industry}
+                    </span>
+                  )}
+                  {asset.country && (
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
+                      Country: {asset.country}
+                    </span>
+                  )}
+                  {asset.investment_style && (
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
+                      Style: {asset.investment_style}
+                    </span>
+                  )}
+                  {asset.fmv_2018 && (
+                    <span className="px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-700">
+                      2018 FMV: ₹{Number(asset.fmv_2018).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <AssetNewsSection articles={recent_news} />
+          </div>
+
+          <div className="space-y-6">
+            <AssetPositionCard position={user_position} />
+            <AssetMetricsCard
+              asset={asset}
+              currentPrice={quote.current_price}
+              fundamentals={fundamentals}
+            />
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'financials' && (
+        <AssetFinancialsTab
+          assetId={asset.id}
+          financials={financials}
+          deliveryTrend={delivery_trend}
+          corporateEvents={corporate_events}
+          commonSizePnl={forensicsData?.common_size_pnl}
+          ratios={forensicsData?.ratios}
+          onFinancialsImported={() => {
+            getAssetDetail(asset.id).then(setDetail).catch(() => {});
+            getAssetForensics(asset.id).then(setForensicsData).catch(() => {});
+            setValuationRefreshKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      {activeTab === 'valuation' && !isNonMarket && !isMf && (
+        <AssetValuationCard
+          assetId={asset.id}
+          currency={currency}
+          refreshKey={valuationRefreshKey}
+        />
+      )}
+
+      {activeTab === 'forensics' && !isNonMarket && !isMf && (
+        <AssetForensicsTab assetId={asset.id} forensicsData={forensicsData} />
+      )}
     </div>
   );
 };

@@ -29,6 +29,7 @@ ArthSaarthi is a comprehensive, self-hosted personal investment portfolio manage
 ## Documentation
 
 - [Project Handoff Summary](project_handoff_summary.md)
+- [Valuation, Forensics & Risk-Return Models Reference](reference/valuation_and_risk_models.md)
 - [Development History](workflow_history.md)
 - [Troubleshooting](troubleshooting.md)
 

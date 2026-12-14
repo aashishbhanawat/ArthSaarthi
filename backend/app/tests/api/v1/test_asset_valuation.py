@@ -73,7 +73,7 @@ def test_valuation_service_corporate_dcf_and_multiples() -> None:
     )
     assert res.is_financial_sector is False
     names = {m.model_name for m in res.models}
-    assert "DCF (5Y FCFF)" in names
+    assert "2-Stage DCF (10Y FCFF)" in names
     assert "Graham Number" in names
     assert any("P/E" in n for n in names)
     assert any("EV/EBITDA" in n for n in names)
@@ -98,8 +98,8 @@ def test_valuation_service_financial_sector_uses_justified_pb() -> None:
     )
     assert res.is_financial_sector is True
     names = {m.model_name for m in res.models}
-    assert "Justified P/B (ROE)" in names
-    assert "DCF (5Y FCFF)" not in names
+    assert "Residual Income (ROE ω=0.7)" in names
+    assert "2-Stage DCF (10Y FCFF)" not in names
 
 
 def test_get_asset_valuation_endpoint_with_overrides(

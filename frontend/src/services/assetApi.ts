@@ -1,11 +1,14 @@
 import apiClient from './api';
 import {
   AssetDetailResponse,
+  AssetForensicsResponse,
   AssetPriceHistoryResponse,
+  AssetThesisPayload,
+  AssetThesisResponse,
+  AssetValuationQueryParams,
   AssetValuationResponse,
   MutualFundSearchResult,
   PriceRange,
-  ValuationAssumptions,
 } from '../types/asset';
 
 export const searchMutualFunds = async (
@@ -51,11 +54,40 @@ export const importAssetFinancialsExcel = async (
 
 export const getAssetValuation = async (
   assetId: string,
-  assumptions?: Partial<ValuationAssumptions>
+  assumptions?: AssetValuationQueryParams
 ): Promise<AssetValuationResponse> => {
   const response = await apiClient.get<AssetValuationResponse>(
     `/api/v1/assets/${assetId}/valuation`,
     { params: assumptions }
+  );
+  return response.data;
+};
+
+export const getAssetForensics = async (
+  assetId: string
+): Promise<AssetForensicsResponse> => {
+  const response = await apiClient.get<AssetForensicsResponse>(
+    `/api/v1/assets/${assetId}/forensics`
+  );
+  return response.data;
+};
+
+export const getAssetThesis = async (
+  assetId: string
+): Promise<AssetThesisResponse> => {
+  const response = await apiClient.get<AssetThesisResponse>(
+    `/api/v1/assets/${assetId}/thesis`
+  );
+  return response.data;
+};
+
+export const saveAssetThesis = async (
+  assetId: string,
+  payload: AssetThesisPayload
+): Promise<AssetThesisResponse> => {
+  const response = await apiClient.put<AssetThesisResponse>(
+    `/api/v1/assets/${assetId}/thesis`,
+    payload
   );
   return response.data;
 };

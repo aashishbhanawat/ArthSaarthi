@@ -1,3 +1,39 @@
+## 2026-12-14: Add Risk Decomposition, FF5+WML, Baker-Haugen 24M, 3 P/E Buy Price & Model Reference (`#646`)
+
+**Task:** Completed the final Phase 2 analytical upgrades and model documentation on `feat/asset-valuation-phase2`:
+1. **Risk, Volatility & Multi-Factor Models (`risk_service.py`, `AssetForensicsTab.tsx`):**
+   - Added 1Y Annualized Volatility, 1D VaR & CVaR (95%), 1Y Max Drawdown, Sharpe/Sortino/Calmar Ratios, India/CBOE VIX, and Nifty 50 / S&P 500 benchmark comparison.
+   - Added **Systematic vs. Idiosyncratic Risk Decomposition** (`Market Risk R²`, `Specific Risk`, `Tracking Error`, `Up/Down Capture`, `Tail Skewness`), **Fama-French 3-Factor (`FF3`)**, **Fama-French 5-Factor + Carhart Momentum (`FF5 + WML`)**, and **Baker-Haugen (2012) 24M Low-Volatility + Institutional Crowding** model with plain-English `ⓘ` tooltips.
+2. **3 P/E Principles & Peter Lynch Ratio (`valuation_service.py`, `forensics_service.py`, `AssetValuationCard.tsx`):**
+   - Added **3 P/E Principles & Investable Buy Price** (`Base PE = 100/G-Sec`, `Conservative EPS = min(latest, 3Y avg)`, `SSGR Moat PE`, `FCF Moat PE`, 30% gate discount when gates fail, `Maximum Buy Price (★)`, `Current Market PE`, `Earnings Yield`, and `EY vs G-Sec Gate`).
+   - Added **Peter Lynch Ratio** (`(Growth % + Dividend Yield %) / P/E`), `Tax Rate %`, `Dividend Payout %`, `SSGR Intrinsic Value` (7Y median), and `Bar` charts on Financial Statements.
+3. **Documentation (`docs/reference/valuation_and_risk_models.md`, `docs/index.md`):**
+   - Created a comprehensive reference documenting all valuation, forensics, risk-return, and governance models, formulas, and thresholds.
+
+**Verification:** Docker `pytest` on both PostgreSQL (`24 passed`) and SQLite (`24 passed`), frontend `tsc --noEmit`, `eslint`, and Jest `AssetDetailPage.test.tsx` (`4 passed`), and live Docker `backend` + `frontend` rebuild healthy.
+
+---
+
+## 2026-12-13: Implement Phase 2 Expert Valuation & Forensics Workbench (`FR8.3-Phase-2` / `#646`)
+
+**Task:** Implemented the Phase 2 institutional equity research & valuation workbench on branch `feat/asset-valuation-phase2`:
+1. **Screener Parser & Database (`financial_excel_parser.py`, `asset_valuation.py`, Alembic `p16c8d9e0f1a`):**
+   - Extended `parse_screener_excel` to extract `PRICE:` (`historical_price`), `No. of Equity Shares` (`shares_count`), `Dividend Amount`, and granular cost items (`raw_material_cost`, `change_in_inventory`, `power_and_fuel`, `other_mfr_exp`, `employee_cost`, `selling_and_admin`, `other_expenses`).
+   - Added `asset_valuations` table (`AssetValuation` model + migration `p16c8d9e0f1a`) for per-user saved playbook overrides, scenario assumptions, SOTP inputs, target buy price, margin of safety, and thesis notes.
+2. **Sector-Aware Valuation & Forensics Engines (`valuation_service.py`, `forensics_service.py`, `asset_detail.py`, `assets.py`):**
+   - Upgraded `calculate_asset_valuation` with sector playbook detection (`BANK_NBFC`, `INSURANCE`, `IT_TECH`, `CONSUMER_PHARMA`, `HOLDING_CONGLOMERATE`, `MANUFACTURING_CYCLICAL`), CAPM WACC breakdown, 2-Stage 10Y FCFF DCF, Residual Income ($\omega=0.7$), Graham Number, Graham Growth, Dhandho Owner Earnings, DDM, Historical Median P/E + Playbook default multiples, SOTP with holding discount, Tijori Reverse DCF, `numpy` Monte Carlo (2,000 runs, P10–P90), and 3×3 WACC × Terminal Growth sensitivity matrix.
+   - Created `calculate_asset_forensics` computing Piotroski F-Score, Altman Z-Score, Beneish M-Score, Sloan STA, ROIC vs. WACC Spread, Dr. Vijay Malik SSGR (median up to 7Y), Incremental ROIC (ROIIC), Wealth Creation Ratio, Efficiency/Financial Ratios & Sector KPIs, 10Y Historical Valuation Bands (P/E & P/B), and Common-Size P&L (% of Sales).
+   - Added on-demand 24h-cached NSE/BSE/`yfinance` **Shareholding Pattern & Promoter Pledge** (`shareholding_provider.py`, parsing NSE SEBI XBRL for FII/DII/Public split) and **Insider Trading (SEBI PIT, 365-day lookback)** (`corporates-pit`).
+   - Updated `GET /api/v1/assets/{asset_id}/valuation` and added `GET /api/v1/assets/{asset_id}/forensics`, `GET /api/v1/assets/{asset_id}/thesis`, and `PUT /api/v1/assets/{asset_id}/thesis`.
+3. **Frontend 4-Tab Workspace (`AssetDetailPage.tsx`, `AssetValuationCard.tsx`, `AssetForensicsTab.tsx`, `AssetFinancialsTab.tsx`, `assetApi.ts`, `asset.ts`):**
+   - Refactored `/assets/:assetId` into a Pinned Header + 4-Tab Workspace (`Overview`, `Financials`, `Valuation`, `Forensics & Quality`) with `?tab=` URL sync.
+   - Added `Common-Size %` (with Cost Structure & Margin Trend `Bar` chart), `Ratios & Efficiency` sub-tab, Recent → Old column ordering with sticky `Metric` column, and derived `Expenses` & `OPM %` in `AssetFinancialsTab`.
+   - Upgraded `AssetValuationCard` with Playbook selector, CAPM WACC, Reverse DCF, Monte Carlo, Sensitivity table, and Thesis save/load, and created `AssetForensicsTab` with Shareholding & Pledge, Insider Trading (PIT), Efficiency Ratios, and Historical Valuation Bands.
+
+**Verification:** `ruff check` (0 errors), Docker `pytest` on both PostgreSQL & SQLite (`test_valuation_phase2.py`, `test_asset_valuation.py`, `test_asset_detail.py` — 23 passed), `tsc --noEmit` (0 errors), `eslint` (0 errors), and Jest `AssetDetailPage.test.tsx` (4 passed).
+
+---
+
 ## 2026-12-12: Add Intrinsic Valuation Models (`#644`) to Asset Detail Pages
 
 **Task:** Implemented intrinsic valuation models on branch `feat/644-asset-valuation-models`:

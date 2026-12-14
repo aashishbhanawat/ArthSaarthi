@@ -369,3 +369,34 @@ class MockFinancialDataService:
     ) -> List[Dict[str, Any]]:
         """Return empty delivery data by default in tests."""
         return []
+
+    def get_shareholding_pattern(self, asset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Return mock shareholding pattern for tests."""
+        return {
+            "source": "NSE",
+            "symbol": str(asset.get("ticker_symbol") or ""),
+            "latest_period": "Sep 2026",
+            "promoter_pct": 52.5,
+            "public_pct": 47.5,
+            "pledged_pct": 0.0,
+            "pledge_status": "SAFE",
+            "quarters": [
+                {
+                    "period": "Sep 2026",
+                    "promoter_pct": 52.5,
+                    "public_pct": 47.5,
+                    "pledged_pct": 0.0,
+                }
+            ],
+        }
+
+    def get_insider_trades(self, asset: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Return empty insider trades by default in tests."""
+        return {
+            "source": "NSE",
+            "net_sentiment": "NEUTRAL",
+            "buy_count": 0,
+            "sell_count": 0,
+            "net_value": 0.0,
+            "recent_trades": [],
+        }

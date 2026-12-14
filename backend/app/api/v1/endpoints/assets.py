@@ -19,11 +19,18 @@ from app import crud, models, schemas
 from app.core import dependencies as deps
 from app.core.config import settings
 from app.models.asset_financial_statement import AssetFinancialStatement
+from app.models.asset_valuation import AssetValuation
 from app.models.user import User
 from app.services.financial_data_service import financial_data_service
 from app.services.financial_excel_parser import (
     parse_screener_excel,
     parse_trendlyne_excel,
+)
+from app.services.forensics_service import calculate_asset_forensics
+from app.services.risk_service import (
+    calculate_asset_risk_metrics,
+    fetch_benchmark_series_1y,
+    fetch_market_vix,
 )
 from app.services.valuation_service import calculate_asset_valuation
 from app.utils.pydantic_compat import model_dump_json, model_validate
@@ -738,20 +745,47 @@ def read_asset_history(
     )
 
 
+def _load_fundamentals_and_financials(
+    db: Session, current_user: User, asset: models.Asset
+) -> tuple[Optional[schemas.AssetFundamentals], Optional[schemas.AssetFinancialStatements]]:
+    asset_dict = {
+        "ticker_symbol": asset.ticker_symbol,
+        "asset_type": asset.asset_type,
+        "exchange": asset.exchange,
+        "currency": asset.currency or "INR",
+        "isin": asset.isin,
+    }
+    fundamentals_raw = financial_data_service.get_asset_fundamentals(asset_dict)
+    fundamentals = (
+        schemas.AssetFundamentals(**fundamentals_raw) if fundamentals_raw else None
+    )
+
+    financials = _load_user_uploaded_financials(db, current_user.id, asset)
+    if financials is None:
+        fin_raw = financial_data_service.get_financial_statements(asset_dict)
+        if fin_raw:
+            financials = schemas.AssetFinancialStatements(**fin_raw)
+    if financials is not None:
+        _append_ttm_period(financials)
+    return fundamentals, financials
+
+
 @router.get("/{asset_id}/valuation", response_model=schemas.AssetValuationResponse)
 def read_asset_valuation(
     asset_id: uuid.UUID,
+    playbook_override: Optional[str] = Query(None),
     growth_rate_pct: Optional[float] = Query(None, ge=-20.0, le=50.0),
     discount_rate_pct: Optional[float] = Query(None, ge=1.0, le=35.0),
     terminal_growth_pct: Optional[float] = Query(None, ge=0.0, le=15.0),
     target_pe: Optional[float] = Query(None, ge=1.0, le=100.0),
     target_ev_ebitda: Optional[float] = Query(None, ge=1.0, le=60.0),
+    holding_discount_pct: float = Query(40.0, ge=0.0, le=90.0),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
     """
-    Compute intrinsic valuation models (DCF, Graham Number, Multiples, Justified P/B)
-    for an asset using live quote, fundamentals, and financial statements.
+    Compute intrinsic valuation models (DCF, Residual Income, Graham, Lynch, EV/EBITDA,
+    SOTP, Reverse DCF, Monte Carlo, Sensitivity Matrix) for an asset.
     """
     asset = crud.asset.get(db, id=str(asset_id))
     if not asset:
@@ -768,30 +802,228 @@ def read_asset_valuation(
     cur_price_dec = prices.get(asset.ticker_symbol, {}).get("current_price")
     cur_price = float(cur_price_dec) if cur_price_dec is not None else None
 
-    fundamentals_raw = financial_data_service.get_asset_fundamentals(asset_dict)
-    fundamentals = (
-        schemas.AssetFundamentals(**fundamentals_raw) if fundamentals_raw else None
+    fundamentals, financials = _load_fundamentals_and_financials(
+        db, current_user, asset
     )
 
-    financials = _load_user_uploaded_financials(db, current_user.id, asset)
-    if financials is None:
-        fin_raw = financial_data_service.get_financial_statements(asset_dict)
-        if fin_raw:
-            financials = schemas.AssetFinancialStatements(**fin_raw)
-    if financials is not None:
-        _append_ttm_period(financials)
+    effective_playbook = playbook_override
+    if effective_playbook is None:
+        saved_val = (
+            db.query(AssetValuation)
+            .filter(
+                AssetValuation.asset_id == asset.id,
+                AssetValuation.user_id == current_user.id,
+            )
+            .first()
+        )
+        if saved_val and saved_val.playbook_override:
+            effective_playbook = saved_val.playbook_override
 
     return calculate_asset_valuation(
         asset_id=asset.id,
         ticker_symbol=asset.ticker_symbol,
         currency=asset.currency or "INR",
         sector=asset.sector,
+        industry=asset.industry,
         current_price=cur_price,
         fundamentals=fundamentals,
         financials=financials,
+        playbook_override=effective_playbook,
         growth_rate_pct=growth_rate_pct,
         discount_rate_pct=discount_rate_pct,
         terminal_growth_pct=terminal_growth_pct,
         target_pe=target_pe,
         target_ev_ebitda=target_ev_ebitda,
+        holding_discount_pct=holding_discount_pct,
+    )
+
+
+@router.get("/{asset_id}/forensics", response_model=schemas.AssetForensicsResponse)
+def read_asset_forensics(
+    asset_id: uuid.UUID,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """
+    Compute quant forensics scores (Piotroski F-Score, Altman Z, Beneish M, Sloan STA),
+    capital allocation metrics (ROIC vs WACC, SSGR, ROIIC, Wealth Creation), and
+    Common-Size P&L (% of Revenue).
+    """
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    fundamentals, financials = _load_fundamentals_and_financials(
+        db, current_user, asset
+    )
+    forensics = calculate_asset_forensics(
+        asset_id=asset.id,
+        ticker_symbol=asset.ticker_symbol,
+        sector=asset.sector,
+        industry=asset.industry,
+        fundamentals=fundamentals,
+        financials=financials,
+    )
+    try:
+        asset_dict = {
+            "ticker_symbol": asset.ticker_symbol,
+            "asset_type": asset.asset_type,
+            "exchange": asset.exchange,
+            "currency": asset.currency or "INR",
+            "isin": asset.isin,
+        }
+        shp_raw = financial_data_service.get_shareholding_pattern(asset_dict)
+        if isinstance(shp_raw, schemas.ShareholdingPatternResponse):
+            forensics.shareholding = shp_raw
+        elif isinstance(shp_raw, dict):
+            forensics.shareholding = schemas.ShareholdingPatternResponse(**shp_raw)
+
+        pit_raw = financial_data_service.get_insider_trades(asset_dict)
+        if isinstance(pit_raw, schemas.InsiderTradingSummary):
+            forensics.insider_trading = pit_raw
+        elif isinstance(pit_raw, dict):
+            forensics.insider_trading = schemas.InsiderTradingSummary(**pit_raw)
+    except Exception:
+        pass
+    try:
+        asset_dict = {
+            "ticker_symbol": asset.ticker_symbol,
+            "asset_type": asset.asset_type,
+            "exchange": asset.exchange,
+            "currency": asset.currency or "INR",
+            "isin": asset.isin,
+        }
+        end_dt = date.today()
+        start_dt = end_dt - timedelta(days=730)
+        ohlcv = financial_data_service.get_historical_ohlcv(
+            asset_dict, start_dt, end_dt, range_key="3Y"
+        )
+        cache_cli = getattr(financial_data_service.yfinance_provider, "cache_client", None)
+        vix_label, vix_val = fetch_market_vix(asset.currency or "INR", cache_cli)
+        bench_label, bench_ret, bench_pts = fetch_benchmark_series_1y(
+            asset.currency or "INR", cache_cli
+        )
+        asset_growth_pct: Optional[float] = None
+        if financials and len(financials.annual_balance_sheet) >= 2:
+            ta_prev = financials.annual_balance_sheet[-2].metrics.get("total_assets")
+            ta_curr = financials.annual_balance_sheet[-1].metrics.get("total_assets")
+            if ta_prev and ta_curr and ta_prev > 0:
+                asset_growth_pct = ((ta_curr / ta_prev) - 1.0) * 100.0
+        inst_pct: Optional[float] = None
+        if forensics.shareholding and (
+            forensics.shareholding.fii_pct is not None
+            or forensics.shareholding.dii_pct is not None
+        ):
+            inst_pct = (forensics.shareholding.fii_pct or 0.0) + (
+                forensics.shareholding.dii_pct or 0.0
+            )
+        forensics.risk_metrics = calculate_asset_risk_metrics(
+            ohlcv,
+            currency=asset.currency or "INR",
+            vix_label=vix_label,
+            vix_value=vix_val,
+            benchmark_label=bench_label,
+            benchmark_return_1y_pct=bench_ret,
+            benchmark_points=bench_pts,
+            beta=fundamentals.beta if fundamentals else None,
+            market_cap=(
+                fundamentals.market_cap
+                if fundamentals and fundamentals.market_cap
+                else (float(asset.market_cap) if asset.market_cap else None)
+            ),
+            price_to_book=fundamentals.price_to_book if fundamentals else None,
+            pe_ratio=fundamentals.pe_ratio if fundamentals else None,
+            roe=fundamentals.roe if fundamentals else None,
+            asset_growth_pct=asset_growth_pct,
+            institutional_pct=inst_pct,
+        )
+    except Exception:
+        pass
+    return forensics
+
+
+@router.get("/{asset_id}/thesis", response_model=schemas.AssetThesisResponse)
+def read_asset_thesis(
+    asset_id: uuid.UUID,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """
+    Retrieve the current user's saved valuation assumptions, SOTP inputs, and thesis notes.
+    """
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    row = (
+        db.query(AssetValuation)
+        .filter(
+            AssetValuation.asset_id == asset.id,
+            AssetValuation.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not row:
+        return schemas.AssetThesisResponse(asset_id=asset.id)
+
+    return schemas.AssetThesisResponse(
+        asset_id=asset.id,
+        playbook_override=row.playbook_override,
+        scenarios_json=row.scenarios_json,
+        sotp_json=row.sotp_json,
+        target_buy_price=row.target_buy_price,
+        margin_of_safety_pct=row.margin_of_safety_pct,
+        thesis_notes=row.thesis_notes,
+        updated_at=row.updated_at.isoformat() if row.updated_at else None,
+    )
+
+
+@router.put("/{asset_id}/thesis", response_model=schemas.AssetThesisResponse)
+def upsert_asset_thesis(
+    asset_id: uuid.UUID,
+    payload: schemas.AssetThesisPayload,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """
+    Save or update the current user's valuation assumptions, SOTP inputs, and thesis notes.
+    """
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    row = (
+        db.query(AssetValuation)
+        .filter(
+            AssetValuation.asset_id == asset.id,
+            AssetValuation.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not row:
+        row = AssetValuation(
+            asset_id=asset.id,
+            user_id=current_user.id,
+        )
+        db.add(row)
+
+    row.playbook_override = payload.playbook_override
+    row.scenarios_json = payload.scenarios_json
+    row.sotp_json = payload.sotp_json
+    row.target_buy_price = payload.target_buy_price
+    row.margin_of_safety_pct = payload.margin_of_safety_pct
+    row.thesis_notes = payload.thesis_notes
+
+    db.commit()
+    db.refresh(row)
+
+    return schemas.AssetThesisResponse(
+        asset_id=asset.id,
+        playbook_override=row.playbook_override,
+        scenarios_json=row.scenarios_json,
+        sotp_json=row.sotp_json,
+        target_buy_price=row.target_buy_price,
+        margin_of_safety_pct=row.margin_of_safety_pct,
+        thesis_notes=row.thesis_notes,
+        updated_at=row.updated_at.isoformat() if row.updated_at else None,
     )
