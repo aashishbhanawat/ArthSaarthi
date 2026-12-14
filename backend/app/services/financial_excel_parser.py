@@ -16,6 +16,13 @@ _PNL_MAP: Dict[str, str] = {
     "revenue": "revenue",
     "total revenue": "revenue",
     "operating revenue": "revenue",
+    "raw material cost": "raw_material_cost",
+    "change in inventory": "change_in_inventory",
+    "power and fuel": "power_and_fuel",
+    "other mfr. exp": "other_mfr_exp",
+    "employee cost": "employee_cost",
+    "selling and admin": "selling_and_admin",
+    "other expenses": "other_expenses",
     "expenses": "expenses",
     "total expenses": "expenses",
     "operating profit": "operating_profit",
@@ -32,6 +39,7 @@ _PNL_MAP: Dict[str, str] = {
     "tax": "tax_amount",
     "net profit": "net_profit",
     "net income": "net_profit",
+    "dividend amount": "dividend_amount",
     "eps in rs": "eps",
     "eps": "eps",
     "gross npa %": "gross_npa_pct",
@@ -62,6 +70,7 @@ _BS_MAP: Dict[str, str] = {
     "receivables": "receivables",
     "inventory": "inventory",
     "cash & bank": "cash_and_equivalents",
+    "no. of equity shares": "shares_count",
 }
 
 _CF_MAP: Dict[str, str] = {
@@ -128,16 +137,24 @@ def _finalize_records(records: List[Dict[str, Any]]) -> None:
             res = m.get("reserves")
             if eq_cap is not None or res is not None:
                 m["equity"] = (eq_cap or 0.0) + (res or 0.0)
-        elif rec["statement_type"] == "PNL" and m.get("operating_profit") is None:
-            pbt = m.get("pbt")
-            if pbt is not None:
-                m["operating_profit"] = round(
-                    pbt
-                    + (m.get("interest") or 0.0)
-                    + (m.get("depreciation") or 0.0)
-                    - (m.get("other_income") or 0.0),
-                    2,
-                )
+        elif rec["statement_type"] == "PNL":
+            if m.get("operating_profit") is None:
+                pbt = m.get("pbt")
+                if pbt is not None:
+                    m["operating_profit"] = round(
+                        pbt
+                        + (m.get("interest") or 0.0)
+                        + (m.get("depreciation") or 0.0)
+                        - (m.get("other_income") or 0.0),
+                        2,
+                    )
+            rev = m.get("revenue")
+            op = m.get("operating_profit")
+            if rev is not None and op is not None:
+                if m.get("expenses") is None:
+                    m["expenses"] = round(rev - op, 2)
+                if m.get("operating_margin_pct") is None and rev > 0:
+                    m["operating_margin_pct"] = round((op / rev) * 100.0, 2)
 
 
 def _normalize_company_tokens(text: str) -> set[str]:
@@ -221,6 +238,7 @@ def parse_screener_excel(
     records_map: Dict[Tuple[str, str, date], Dict[str, Optional[float]]] = {}
     current_section: Optional[Tuple[str, str]] = None
     period_cols: List[Tuple[int, date]] = []
+    annual_pnl_cols: List[Tuple[int, date]] = []
 
     for row in target_sheet.iter_rows(values_only=True):
         if not row or row[0] is None:
@@ -238,6 +256,18 @@ def parse_screener_excel(
                     f"Uploaded Screener Excel is for '{excel_company}', "
                     f"which does not match '{expected_name or expected_ticker}'."
                 )
+            continue
+
+        if upper_a == "PRICE" and annual_pnl_cols:
+            for col_idx, p_date in annual_pnl_cols:
+                if col_idx < len(row):
+                    val = _to_float(row[col_idx])
+                    if val is not None:
+                        key = ("ANNUAL", "PNL", p_date)
+                        if key in records_map:
+                            records_map[key]["historical_price"] = val
+            current_section = None
+            period_cols = []
             continue
 
         if upper_a in section_headers:
@@ -259,6 +289,8 @@ def parse_screener_excel(
                 p_date = _parse_period_date(cell_val)
                 if p_date is not None:
                     period_cols.append((idx, p_date))
+            if current_section == ("ANNUAL", "PNL") and period_cols:
+                annual_pnl_cols = list(period_cols)
             continue
 
         if not period_cols:

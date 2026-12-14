@@ -8,6 +8,7 @@ from app.core.config import settings
 
 from .providers.amfi_provider import AmfiIndiaProvider  # type: ignore
 from .providers.nse_bhavcopy_provider import NseBhavcopyProvider
+from .providers.shareholding_provider import ShareholdingProvider
 from .providers.upstox_provider import UpstoxProvider
 from .providers.yfinance_provider import YFinanceProvider  # type: ignore
 
@@ -23,6 +24,7 @@ class FinancialDataService:
         self.yfinance_provider = YFinanceProvider(cache_client)
         self.amfi_provider = AmfiIndiaProvider(cache_client)
         self.nse_provider = NseBhavcopyProvider(cache_client)
+        self.shareholding_provider = ShareholdingProvider(cache_client)
 
     def get_current_prices(
         self,
@@ -355,6 +357,20 @@ class FinancialDataService:
         return self.nse_provider.get_delivery_data(
             str(asset.get("ticker_symbol") or ""), trading_days=trading_days
         )
+
+    def get_shareholding_pattern(self, asset: Dict[str, Any]) -> Optional[Any]:
+        """Fetch shareholding pattern & promoter pledge (NSE -> BSE -> yfinance)."""
+        asset_type = str(asset.get("asset_type") or "")
+        if not self._is_market_equity(asset_type):
+            return None
+        return self.shareholding_provider.get_shareholding_pattern(asset)
+
+    def get_insider_trades(self, asset: Dict[str, Any]) -> Optional[Any]:
+        """Fetch recent SEBI PIT insider trades on-demand from NSE."""
+        asset_type = str(asset.get("asset_type") or "")
+        if not self._is_market_equity(asset_type):
+            return None
+        return self.shareholding_provider.get_insider_trades(asset)
 
 
 def get_financial_data_service() -> FinancialDataService:

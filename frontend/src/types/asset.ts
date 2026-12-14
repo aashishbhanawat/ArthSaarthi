@@ -148,11 +148,64 @@ export interface ValuationAssumptions {
     target_ev_ebitda: number;
 }
 
+export interface AssetValuationQueryParams extends Partial<ValuationAssumptions> {
+    playbook_override?: string;
+    holding_discount_pct?: number;
+}
+
 export interface ValuationModelResult {
     model_name: string;
     intrinsic_value: number;
     upside_pct?: number | null;
     summary: string;
+}
+
+export interface WaccBreakdown {
+    risk_free_rate_pct: number;
+    beta_raw: number;
+    beta_adjusted: number;
+    erp_pct: number;
+    cost_of_equity_pct: number;
+    cost_of_debt_after_tax_pct: number;
+    debt_weight_pct: number;
+    wacc_pct: number;
+}
+
+export interface ReverseDcfResult {
+    implied_eps_cagr_pct?: number | null;
+    historical_eps_cagr_pct?: number | null;
+    implied_fcff_cagr_pct?: number | null;
+    verdict: string;
+}
+
+export interface MonteCarloResult {
+    simulations: number;
+    p10: number;
+    p25: number;
+    p50: number;
+    p75: number;
+    p90: number;
+    prob_undervalued_pct?: number | null;
+}
+
+export interface SensitivityCell {
+    wacc_pct: number;
+    terminal_growth_pct: number;
+    fair_value: number;
+}
+
+export interface ThreePePrinciplesResult {
+    g_sec_yield_pct: number;
+    base_investable_pe: number;
+    conservative_eps: number;
+    ssgr_moat_pe_premium: number;
+    fcf_moat_pe_premium: number;
+    max_investable_pe: number;
+    gates_passed: boolean;
+    maximum_buy_price: number;
+    current_market_pe?: number | null;
+    earnings_yield_pct?: number | null;
+    ey_vs_gsec_gate: 'PASS' | 'FAIL' | string;
 }
 
 export interface AssetValuationResponse {
@@ -161,11 +214,151 @@ export interface AssetValuationResponse {
     currency: string;
     current_price?: number | null;
     is_financial_sector: boolean;
+    playbook: string;
+    investment_style?: 'VALUE' | 'GROWTH' | 'BLEND' | string;
+    style_rationale?: string;
     assumptions: ValuationAssumptions;
+    wacc_breakdown?: WaccBreakdown | null;
     models: ValuationModelResult[];
+    reverse_dcf?: ReverseDcfResult | null;
+    three_pe_principles?: ThreePePrinciplesResult | null;
+    monte_carlo?: MonteCarloResult | null;
+    sensitivity_matrix?: SensitivityCell[];
     composite_fair_value?: number | null;
     composite_upside_pct?: number | null;
     verdict: 'UNDERVALUED' | 'FAIRLY_VALUED' | 'OVERVALUED' | 'INSUFFICIENT_DATA';
+}
+
+export interface ForensicsMetric {
+    name: string;
+    value?: number | null;
+    display_value: string;
+    status: 'PASS' | 'WATCH' | 'FAIL' | 'N/A' | string;
+    description: string;
+}
+
+export interface CommonSizePeriod {
+    label: string;
+    items_pct: Record<string, number | null>;
+}
+
+export interface ShareholdingQuarter {
+    period: string;
+    promoter_pct?: number | null;
+    public_pct?: number | null;
+    fii_pct?: number | null;
+    dii_pct?: number | null;
+    pledged_pct?: number | null;
+}
+
+export interface ShareholdingPatternResponse {
+    source: string;
+    symbol: string;
+    latest_period?: string | null;
+    promoter_pct?: number | null;
+    public_pct?: number | null;
+    fii_pct?: number | null;
+    dii_pct?: number | null;
+    pledged_pct?: number | null;
+    pledge_status: 'SAFE' | 'WATCH' | 'HIGH_RISK' | 'N/A' | string;
+    quarters: ShareholdingQuarter[];
+}
+
+export interface InsiderTradeItem {
+    date: string;
+    person: string;
+    category: string;
+    transaction_type: string;
+    shares?: number | null;
+    value?: number | null;
+    mode?: string | null;
+}
+
+export interface InsiderTradingSummary {
+    source: string;
+    lookback_days?: number;
+    net_sentiment: 'NET_BUYING' | 'NET_SELLING' | 'NEUTRAL' | string;
+    buy_count: number;
+    sell_count: number;
+    net_value: number;
+    recent_trades: InsiderTradeItem[];
+}
+
+export interface ValuationBand {
+    metric: string;
+    min_val: number;
+    median_val: number;
+    max_val: number;
+    current_val?: number | null;
+    years: number;
+}
+
+export interface RiskMetrics {
+    trading_days: number;
+    annualized_return_1y_pct?: number | null;
+    annualized_volatility_pct?: number | null;
+    var_95_1d_pct?: number | null;
+    cvar_95_1d_pct?: number | null;
+    max_drawdown_1y_pct?: number | null;
+    sharpe_ratio_1y?: number | null;
+    sortino_ratio_1y?: number | null;
+    calmar_ratio_1y?: number | null;
+    benchmark_label?: string;
+    benchmark_return_1y_pct?: number | null;
+    excess_return_1y_pct?: number | null;
+    vix_label: string;
+    vix_value?: number | null;
+    r_squared_pct?: number | null;
+    tracking_error_pct?: number | null;
+    specific_risk_pct?: number | null;
+    up_capture_pct?: number | null;
+    down_capture_pct?: number | null;
+    skewness?: number | null;
+    ff3_expected_return_pct?: number | null;
+    ff3_size_factor?: string | null;
+    ff3_value_factor?: string | null;
+    ff5_expected_return_pct?: number | null;
+    ff5_quality_factor?: string | null;
+    ff5_momentum_factor?: string | null;
+    haugen_score?: number | null;
+    haugen_signal?: string | null;
+    haugen_expected_return_pct?: number | null;
+}
+
+export interface AssetForensicsResponse {
+    asset_id: string;
+    ticker_symbol: string;
+    playbook: string;
+    piotroski_score?: number | null;
+    altman_z_score?: number | null;
+    beneish_m_score?: number | null;
+    sloan_sta?: number | null;
+    roic_pct?: number | null;
+    roic_wacc_spread_pct?: number | null;
+    ssgr_pct?: number | null;
+    roiic_pct?: number | null;
+    wealth_creation_ratio?: number | null;
+    metrics: ForensicsMetric[];
+    ratios?: ForensicsMetric[];
+    valuation_bands?: ValuationBand[];
+    common_size_pnl: CommonSizePeriod[];
+    shareholding?: ShareholdingPatternResponse | null;
+    insider_trading?: InsiderTradingSummary | null;
+    risk_metrics?: RiskMetrics | null;
+}
+
+export interface AssetThesisPayload {
+    playbook_override?: string | null;
+    scenarios_json?: Record<string, unknown> | null;
+    sotp_json?: Record<string, unknown> | null;
+    target_buy_price?: number | null;
+    margin_of_safety_pct?: number | null;
+    thesis_notes?: string | null;
+}
+
+export interface AssetThesisResponse extends AssetThesisPayload {
+    asset_id: string;
+    updated_at?: string | null;
 }
 
 export interface MutualFundSearchResult {
