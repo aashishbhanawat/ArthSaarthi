@@ -35,7 +35,11 @@ This document tracks features and improvements identified during v1.0.0 developm
 - [ ] **Benchmark comparisons** - Compare performance against indices
 - [ ] **Tax reports** - Generate capital gains reports for filing
 
-### Multi-Device Sync
+### Multi-Device Sync & Auto-Import Exploration (Post-FR7.1.11)
+- [ ] **Auto-Forward Email Contract Note & CAS Watcher** — Dedicated import mailbox / IMAP poller where users set up a 1-time Gmail/Outlook forwarding filter for broker Contract Notes & CAMS/KFintech/NSDL/CDSL CAS PDFs (requires zero Google Cloud OAuth setup and zero access to personal inbox; unlocks PDFs using encrypted PAN/DOB password and routes into `ImportSession` with deduplication).
+- [ ] **Bank FD Advice & Interest Certificate Email Parsing** — Parse bank FD creation/maturity/interest emails as a low-friction complement to `FR7.2.1` (since bank netbanking portals are out-of-scope for browser extension scraping due to CAPTCHAs/timeouts).
+- [ ] **Additional Free Direct Broker APIs** — Add direct API adapters for Dhan (`dhanhq`), Upstox, and Angel One SmartAPI (TOTP-assisted session refresh) alongside Zerodha Kite & ICICI Breeze (`FR7.1.10`).
+- [ ] **SEBI Account Aggregator (AA) / Sahamati Integration** — Consent-based periodic pulls for Demat, MF, and Bank FDs (relevant for a hosted SaaS tier with a licensed TSP/FIU partner).
 - [ ] **Cloud sync option** - Opt-in sync between devices
 - [ ] **Mobile app (read-only)** - View portfolio on mobile
 

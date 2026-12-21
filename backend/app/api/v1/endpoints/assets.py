@@ -193,6 +193,29 @@ def search_stocks(
                 }
             )
 
+    # 3. Also search AMFI Mutual Funds (NAVAll.txt) when not restricted to stocks/bonds
+    if (not asset_type or asset_type.upper() == "MUTUAL FUND") and len(results) < 15:
+        try:
+            mf_results = financial_data_service.search_mutual_funds(query=query)
+            for mf in mf_results:
+                code = mf.get("ticker_symbol", "")
+                if not code or any(lr["ticker_symbol"] == code for lr in results):
+                    continue
+                results.append(
+                    {
+                        "ticker_symbol": code,
+                        "name": mf.get("name"),
+                        "asset_type": "Mutual Fund",
+                        "exchange": "AMFI",
+                        "currency": "INR",
+                        "source": "amfi",
+                    }
+                )
+                if len(results) >= 15:
+                    break
+        except Exception:
+            pass
+
     if settings.DEBUG:
         print(f"Search for '{query}' returned {len(results)} results")
 

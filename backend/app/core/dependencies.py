@@ -90,3 +90,49 @@ def get_current_admin_user(current_user: User = Depends(get_current_user)):
 
 async def get_path_portfolio_id(portfolio_id: uuid.UUID) -> Dict[str, uuid.UUID]:
     return {"portfolio_id": portfolio_id}
+
+
+def get_current_user_for_extension_import(
+    db: Session = Depends(get_db), token: str = Depends(reusable_oauth2)
+) -> User:
+    """Authenticate either a scoped Extension Sync Token (`as_sync_...`) or a standard JWT."""
+    if token.startswith("as_sync_"):
+        import hashlib
+        from datetime import datetime, timezone
+
+        from app.models.extension_sync import UserSyncToken
+
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        sync_tok = (
+            db.query(UserSyncToken)
+            .filter(UserSyncToken.token_hash == token_hash)
+            .first()
+        )
+        now = datetime.now(timezone.utc)
+        if not sync_tok or sync_tok.revoked_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or revoked sync token",
+            )
+        if sync_tok.expires_at is not None:
+            exp = (
+                sync_tok.expires_at
+                if sync_tok.expires_at.tzinfo is not None
+                else sync_tok.expires_at.replace(tzinfo=timezone.utc)
+            )
+            if exp < now:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Sync token has expired",
+                )
+        user = crud.user.get(db, id=sync_tok.user_id)
+        if not user or not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sync token user not found or inactive",
+            )
+        sync_tok.last_used_at = now
+        db.add(sync_tok)
+        db.commit()
+        return user
+    return get_current_user(db=db, token=token)

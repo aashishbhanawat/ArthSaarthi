@@ -37,7 +37,16 @@ const AssetAliasMappingModal: React.FC<AssetAliasMappingModalProps> = ({
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
 
-    const isMfSource = source.includes('MFCentral') || source.includes('CAMS') || source.includes('Zerodha Coin') || source.includes('KFintech') || source.includes('ICICI Securities');
+    const srcLower = (source || '').toLowerCase();
+    const isMfSource =
+        srcLower.includes('mfcentral') ||
+        srcLower.includes('cams') ||
+        srcLower.includes('zerodha coin') ||
+        srcLower.includes('zerodha_coin') ||
+        srcLower.includes('kfintech') ||
+        srcLower.includes('icici securities') ||
+        srcLower.includes('icici_direct_mf') ||
+        srcLower.endsWith('_mf');
     const queryClient = useQueryClient();
 
     // Use different search based on source type

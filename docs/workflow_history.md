@@ -1,3 +1,22 @@
+## 2026-12-21: Implement Browser Extension Sync, Multi-Portfolio Import & AMFI MF Seeding (`FR7.1.11` / `#652`)
+
+**Task:** Implemented the lightweight Manifest V3 browser extension for zero-friction incremental Equity & Mutual Fund import on branch `feat/652-browser-extension-sync`:
+1. **Backend (`extension_sync.py`, Alembic `q17d9e0f1a2b`, `dependencies.py`, `auth.py`, `import_sessions.py`, `crud_asset.py`, `amfi_provider.py`, `asset_seeder.py`, `financial_utils.py`, `assets.py`):**
+   - Added `UserSyncToken` (SHA-256 hashed, scoped `as_sync_...` tokens rejected on non-extension routes) and `ExtensionSyncWatermark` (`last_synced_date` per `(user_id, broker_name)` with 2-day overlap buffer and atomic advance on commit).
+   - Added `GET / POST / DELETE /api/v1/auth/sync-tokens`, `GET /api/v1/import-sessions/extension/status`, `POST /api/v1/import-sessions/extension/sync`, and per-transaction `portfolio_id` routing with tenant isolation in `commit_import_session`.
+   - Sorted staged & committed transactions oldest-to-newest (`BUY` before `SELL` on same date) and enriched `Insufficient holdings` errors with exact `(YYYY-MM-DD TYPE QTY @ PRICE)`.
+   - Fixed `crud.asset.get_by_ticker` for `ISIN:` prefix fallback to `ticker_symbol` (preventing `UniqueViolation`).
+   - Added `"extension"` to `is_broker_sync` so resolved `INF...` ISINs show canonical ticker & scheme name in preview.
+   - Added `process_amfi_mutual_funds()` as Phase 7 in `process_all_sources()` (seeding **10,063** AMFI `NAVAll.txt` schemes into `assets`), upgraded `amfi_provider.search` to order-independent token matching, and included AMFI MF fallback in `GET /api/v1/assets/search`.
+2. **Frontend & Extension (`extension/`, `frontend/public/arthsaarthi-sync-extension.zip`, `ExtensionSyncTokenCard.tsx`, `ImportPreviewPage.tsx`, `ImportTransactionCard.tsx`, `AssetAliasMappingModal.tsx`, `DataImportPage.tsx`):**
+   - Built Manifest V3 extension supporting **Zerodha Console** (multi-page up to 200 pages), **Zerodha Coin** (30-day web note + MF field mapping), **ICICI Direct Equity** (`ireports.icicidirect.com` `innerText` parser + View More expander), **ICICI Direct MF** (`mf.icicidirect.com` table parser + View More expander + `IDCW Reinvestment` paired `DIVIDEND` + `BUY`), **Groww**, and **MFCentral** (CAS Excel/PDF guidance), with per-portal hints and **1-Click Auto-Link** (`background.js` `permissions.onAdded` + `tabs.onUpdated`).
+   - Added downloadable `arthsaarthi-sync-extension.zip`, per-row `Target Portfolio` selector, bulk assign toolbar, and fixed `isMfSource` in `AssetAliasMappingModal.tsx` for extension MF sources.
+3. **Documentation:** Added `docs/features/FR7.1.11_browser_extension_sync.md` and updated `docs/FUTURE_ENHANCEMENTS.md` with post-FR7.1.11 auto-import options (Auto-Forward Email IMAP, FD Advice emails, Dhan/Upstox/Angel One APIs, SEBI AA).
+
+**Verification:** Live-verified **Zerodha (Console + Coin)** and **ICICI Direct (Equity + MF)** end-to-end (Groww unverified — no test account). `test_extension_sync.py` (`4 passed` on PostgreSQL & SQLite), `ruff check .` (`All checks passed!`), frontend `tsc`/`eslint` (`0` errors), and AMFI seeding verified (`10,063` Mutual Funds in DB including `100063`).
+
+---
+
 ## 2026-12-14: Add Risk Decomposition, FF5+WML, Baker-Haugen 24M, 3 P/E Buy Price & Model Reference (`#646`)
 
 **Task:** Completed the final Phase 2 analytical upgrades and model documentation on `feat/asset-valuation-phase2`:

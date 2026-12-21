@@ -1,5 +1,9 @@
+import hashlib
 import logging
+import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
@@ -16,9 +20,15 @@ from app.core.key_manager import key_manager
 from app.db.session import get_db
 from app.models import user as user_model
 from app.models.asset import Asset
+from app.models.extension_sync import UserSyncToken
 from app.models.revoked_token import RevokedToken
 from app.schemas import token as token_schema
 from app.schemas.auth import Status
+from app.schemas.extension_sync import (
+    SyncTokenCreate,
+    SyncTokenCreatedResponse,
+    SyncTokenResponse,
+)
 from app.schemas.msg import Msg
 from app.schemas.user import User, UserCreate, UserPasswordChange
 from app.services.audit_logger import log_event
@@ -271,3 +281,81 @@ def logout(
         db.commit()
 
     return {"msg": "Successfully logged out"}
+
+
+@router.get("/sync-tokens", response_model=List[SyncTokenResponse])
+def list_sync_tokens(
+    db: Session = Depends(get_db),
+    current_user: user_model.User = Depends(get_current_active_user),
+):
+    """List scoped browser-extension sync tokens for the current user."""
+    return (
+        db.query(UserSyncToken)
+        .filter(UserSyncToken.user_id == current_user.id)
+        .order_by(UserSyncToken.created_at.desc())
+        .all()
+    )
+
+
+@router.post(
+    "/sync-tokens",
+    response_model=SyncTokenCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_sync_token(
+    token_in: SyncTokenCreate,
+    db: Session = Depends(get_db),
+    current_user: user_model.User = Depends(get_current_active_user),
+):
+    """Create a scoped, revocable browser-extension sync token (returned once)."""
+    raw_token = f"as_sync_{secrets.token_urlsafe(32)}"
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    expires_at = (
+        now + timedelta(days=token_in.expires_in_days)
+        if token_in.expires_in_days
+        else None
+    )
+    sync_tok = UserSyncToken(
+        user_id=current_user.id,
+        name=token_in.name.strip(),
+        token_hash=token_hash,
+        token_prefix=raw_token[:14],
+        scope="import:write",
+        expires_at=expires_at,
+    )
+    db.add(sync_tok)
+    db.commit()
+    db.refresh(sync_tok)
+    return SyncTokenCreatedResponse(
+        id=sync_tok.id,
+        name=sync_tok.name,
+        token_prefix=sync_tok.token_prefix,
+        scope=sync_tok.scope,
+        last_used_at=sync_tok.last_used_at,
+        expires_at=sync_tok.expires_at,
+        revoked_at=sync_tok.revoked_at,
+        created_at=sync_tok.created_at,
+        raw_token=raw_token,
+    )
+
+
+@router.delete("/sync-tokens/{token_id}", response_model=Msg)
+def revoke_sync_token(
+    token_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: user_model.User = Depends(get_current_active_user),
+):
+    """Revoke an existing browser-extension sync token."""
+    sync_tok = (
+        db.query(UserSyncToken)
+        .filter(UserSyncToken.id == token_id, UserSyncToken.user_id == current_user.id)
+        .first()
+    )
+    if not sync_tok:
+        raise HTTPException(status_code=404, detail="Sync token not found")
+    if sync_tok.revoked_at is None:
+        sync_tok.revoked_at = datetime.now(timezone.utc)
+        db.add(sync_tok)
+        db.commit()
+    return {"msg": "Sync token revoked"}

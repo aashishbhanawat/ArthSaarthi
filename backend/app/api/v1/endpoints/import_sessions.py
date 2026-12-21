@@ -2,7 +2,7 @@ import logging
 import shutil
 import uuid
 from datetime import date as date_type
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -468,7 +468,10 @@ def get_import_session_preview(
 
             is_broker_sync = bool(
                 import_session.source
-                and any(k in import_session.source.lower() for k in ("api", "breeze", "broker"))
+                and any(
+                    k in import_session.source.lower()
+                    for k in ("api", "breeze", "broker", "extension")
+                )
             )
 
             if not asset:
@@ -483,9 +486,12 @@ def get_import_session_preview(
                 needs_mapping.append(parsed_transaction)
                 continue
 
-            # Update display ticker symbol to canonical resolved ticker for broker sync sessions
-            if is_broker_sync and asset and asset.ticker_symbol:
-                parsed_transaction.ticker_symbol = asset.ticker_symbol
+            # Update display ticker symbol & name to canonical resolved asset for broker/extension sync
+            if is_broker_sync and asset:
+                if asset.ticker_symbol:
+                    parsed_transaction.ticker_symbol = asset.ticker_symbol
+                if asset.name and not parsed_transaction.name:
+                    parsed_transaction.name = asset.name
             elif (
                 is_broker_sync
                 and parsed_transaction.ticker_symbol
@@ -573,9 +579,22 @@ def commit_import_session(
         for alias_in in commit_payload.aliases_to_create:
             crud.asset_alias.create(db, obj_in=alias_in)
 
-        # 2. Commit the selected transactions.
+        # 2. Commit the selected transactions (oldest -> newest, BUY before SELL on same date).
+        def _tx_sort_key(tx: schemas.ParsedTransaction) -> tuple:
+            dt = pd.to_datetime(tx.transaction_date)
+            tx_d = dt.date() if isinstance(dt, datetime) else dt
+            tx_t = dt.time() if isinstance(dt, datetime) else datetime.min.time()
+            is_sell = 0 if (tx.transaction_type or "").upper() == "BUY" else 1
+            return (tx_d, is_sell, tx_t)
+
+        sorted_transactions = sorted(
+            commit_payload.transactions_to_commit, key=_tx_sort_key
+        )
+
         transactions_created = 0
-        for parsed_tx in commit_payload.transactions_to_commit:
+        committed_portfolios: set[uuid.UUID] = set()
+        max_tx_date: Optional[date_type] = None
+        for parsed_tx in sorted_transactions:
             # Try to find asset: ISIN first, then robust symbol/alias resolution
             ticker_symbol = parsed_tx.ticker_symbol
             asset = resolve_asset_for_import_transaction(
@@ -613,18 +632,40 @@ def commit_import_session(
             )
 
             try:
+                target_portfolio_id = parsed_tx.portfolio_id or import_session.portfolio_id
+                if target_portfolio_id != import_session.portfolio_id:
+                    target_portfolio = crud.portfolio.get(db=db, id=target_portfolio_id)
+                    if not target_portfolio or target_portfolio.user_id != current_user.id:
+                        raise HTTPException(
+                            status_code=403,
+                            detail="Not enough permissions for target portfolio",
+                        )
                 crud.transaction.create_with_portfolio(
                     db=db,
                     obj_in=transaction_in,
-                    portfolio_id=import_session.portfolio_id,
+                    portfolio_id=target_portfolio_id,
                 )
                 transactions_created += 1
+                committed_portfolios.add(target_portfolio_id)
+                tx_dt = transaction_in.transaction_date
+                tx_d = tx_dt.date() if isinstance(tx_dt, datetime) else tx_dt
+                if max_tx_date is None or tx_d > max_tx_date:
+                    max_tx_date = tx_d
             except HTTPException as he:
                 db.rollback()
                 error_detail = he.detail
-                # Enhance error message with ticker if it's a holdings error
+                # Enhance error message with exact transaction details if it's a holdings error
                 if "Insufficient holdings" in str(error_detail):
-                    error_detail = f"{asset.ticker_symbol}: {error_detail}"
+                    tx_dt_val = transaction_in.transaction_date
+                    tx_d_str = (
+                        tx_dt_val.strftime("%Y-%m-%d")
+                        if hasattr(tx_dt_val, "strftime")
+                        else str(parsed_tx.transaction_date)[:10]
+                    )
+                    error_detail = (
+                        f"{asset.ticker_symbol} ({tx_d_str} {parsed_tx.transaction_type.upper()} "
+                        f"{parsed_tx.quantity} @ {parsed_tx.price_per_unit}): {error_detail}"
+                    )
 
                 log.error(
                     f"Failed to commit transaction for {asset.ticker_symbol} "
@@ -651,10 +692,38 @@ def commit_import_session(
             obj_in={"status": "COMPLETED", "error_message": None},
         )
 
+        # 4. Advance extension sync watermark atomically upon commit
+        if import_session.source.startswith("extension_"):
+            broker_name = import_session.source[len("extension_") :]
+            wm = (
+                db.query(models.ExtensionSyncWatermark)
+                .filter(
+                    models.ExtensionSyncWatermark.user_id == current_user.id,
+                    models.ExtensionSyncWatermark.broker_name == broker_name,
+                )
+                .first()
+            )
+            new_sync_date = max_tx_date or datetime.now(timezone.utc).date()
+            if wm:
+                if wm.last_synced_date is None or new_sync_date > wm.last_synced_date:
+                    wm.last_synced_date = new_sync_date
+                wm.last_synced_at = datetime.now(timezone.utc)
+                db.add(wm)
+            else:
+                db.add(
+                    models.ExtensionSyncWatermark(
+                        user_id=current_user.id,
+                        broker_name=broker_name,
+                        last_synced_date=new_sync_date,
+                        last_synced_at=datetime.now(timezone.utc),
+                    )
+                )
+
         db.commit()
 
-        # Invalidate cache after successful commit
-        invalidate_caches_for_portfolio(db, portfolio_id=import_session.portfolio_id)
+        # Invalidate caches for all portfolios touched by this commit
+        for pid in committed_portfolios or {import_session.portfolio_id}:
+            invalidate_caches_for_portfolio(db, portfolio_id=pid)
 
         return {"msg": f"Successfully committed {transactions_created} transactions."}
 
@@ -1084,6 +1153,13 @@ async def create_broker_sync_import_session(
                 detail=detail_msg,
             )
 
+        parsed_items.sort(
+            key=lambda item: (
+                str(item.get("transaction_date") or "")[:10],
+                0 if str(item.get("transaction_type") or "").upper() == "BUY" else 1,
+            )
+        )
+
         session_id = uuid.uuid4()
         upload_dir = Path(settings.IMPORT_UPLOAD_DIR)
         upload_dir.mkdir(exist_ok=True)
@@ -1132,5 +1208,168 @@ async def create_broker_sync_import_session(
             status_code=500,
             detail=f"Failed to sync from broker API: {str(e)}",
         )
+
+
+def _build_holding_portfolio_hints(
+    db: Session, user_id: uuid.UUID
+) -> Dict[str, uuid.UUID]:
+    """Map asset ticker/ISIN -> portfolio_id for assets the user already holds."""
+    hints: Dict[str, uuid.UUID] = {}
+    user_portfolios = crud.portfolio.get_multi_by_owner(db=db, user_id=user_id)
+    for pf in user_portfolios:
+        rows = (
+            db.query(models.Asset.ticker_symbol, models.Asset.isin)
+            .join(models.Transaction, models.Transaction.asset_id == models.Asset.id)
+            .filter(models.Transaction.portfolio_id == pf.id)
+            .distinct()
+            .all()
+        )
+        for ticker, isin in rows:
+            if ticker and ticker.upper() not in hints:
+                hints[ticker.upper()] = pf.id
+            if isin and isin.upper() not in hints:
+                hints[isin.upper()] = pf.id
+    return hints
+
+
+@router.get("/extension/status", response_model=schemas.ExtensionSyncStatusResponse)
+def get_extension_sync_status(
+    broker_name: str,
+    db: Session = Depends(deps.get_db),
+    current_user: models.User = Depends(deps.get_current_user_for_extension_import),
+) -> Any:
+    """Return last_synced_date watermark, recommended date window, and portfolio hints."""
+    clean_broker = broker_name.strip().lower()
+    wm = (
+        db.query(models.ExtensionSyncWatermark)
+        .filter(
+            models.ExtensionSyncWatermark.user_id == current_user.id,
+            models.ExtensionSyncWatermark.broker_name == clean_broker,
+        )
+        .first()
+    )
+    today = datetime.now(timezone.utc).date()
+    if wm and wm.last_synced_date:
+        rec_from = wm.last_synced_date - timedelta(days=2)
+    else:
+        rec_from = today - timedelta(days=30)
+
+    portfolios = crud.portfolio.get_multi_by_owner(db=db, user_id=current_user.id)
+    hints = _build_holding_portfolio_hints(db, current_user.id)
+    return schemas.ExtensionSyncStatusResponse(
+        broker_name=clean_broker,
+        last_synced_date=wm.last_synced_date if wm else None,
+        last_synced_at=wm.last_synced_at if wm else None,
+        recommended_from_date=rec_from,
+        recommended_to_date=today,
+        portfolios=[
+            schemas.ExtensionPortfolioOption(id=p.id, name=p.name) for p in portfolios
+        ],
+        holding_portfolio_hints=hints,
+    )
+
+
+@router.post(
+    "/extension/sync",
+    response_model=schemas.ExtensionSyncResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_extension_sync_import_session(
+    *,
+    db: Session = Depends(deps.get_db),
+    current_user: models.User = Depends(deps.get_current_user_for_extension_import),
+    sync_req: schemas.ExtensionSyncRequest = Body(...),
+) -> Any:
+    """Stage transactions pushed by the ArthSaarthi Sync browser extension."""
+    clean_broker = sync_req.broker_name.strip().lower()
+    user_portfolios = crud.portfolio.get_multi_by_owner(db=db, user_id=current_user.id)
+    if not user_portfolios:
+        raise HTTPException(
+            status_code=400,
+            detail="Please create at least one portfolio in ArthSaarthi before syncing.",
+        )
+
+    default_pid = sync_req.default_portfolio_id or user_portfolios[0].id
+    owned_pids = {p.id for p in user_portfolios}
+    if default_pid not in owned_pids:
+        raise HTTPException(status_code=403, detail="Not enough permissions for portfolio")
+
+    if not sync_req.transactions:
+        raise HTTPException(
+            status_code=400,
+            detail=f"No new transactions found for {clean_broker} in the selected window.",
+        )
+
+    hints = _build_holding_portfolio_hints(db, current_user.id)
+    parsed_items: List[Dict[str, Any]] = []
+    for tx in sync_req.transactions:
+        tx_pid = tx.portfolio_id
+        if tx_pid and tx_pid not in owned_pids:
+            raise HTTPException(
+                status_code=403, detail="Not enough permissions for target portfolio"
+            )
+        if tx_pid is None:
+            if tx.isin and tx.isin.upper() in hints:
+                tx_pid = hints[tx.isin.upper()]
+            elif tx.ticker_symbol and tx.ticker_symbol.upper() in hints:
+                tx_pid = hints[tx.ticker_symbol.upper()]
+            else:
+                tx_pid = default_pid
+
+        parsed_items.append(
+            {
+                "transaction_date": tx.transaction_date,
+                "ticker_symbol": tx.ticker_symbol.strip(),
+                "transaction_type": tx.transaction_type.upper(),
+                "quantity": tx.quantity,
+                "price_per_unit": tx.price_per_unit,
+                "fees": tx.fees,
+                "isin": tx.isin,
+                "name": tx.name,
+                "portfolio_id": str(tx_pid),
+            }
+        )
+
+    parsed_items.sort(
+        key=lambda item: (
+            str(item.get("transaction_date") or "")[:10],
+            0 if str(item.get("transaction_type") or "").upper() == "BUY" else 1,
+        )
+    )
+
+    session_id = uuid.uuid4()
+    upload_dir = Path(settings.IMPORT_UPLOAD_DIR)
+    upload_dir.mkdir(exist_ok=True)
+    parsed_file_path = upload_dir / f"parsed_{session_id}.json"
+
+    df = pd.DataFrame(parsed_items)
+    df.to_json(parsed_file_path, orient="records", date_format="iso")
+
+    import_session_in = schemas.ImportSessionCreate(
+        file_name=f"{clean_broker}_extension_sync.json",
+        file_path=str(parsed_file_path),
+        portfolio_id=default_pid,
+        source=f"extension_{clean_broker}",
+        status="PARSED",
+    )
+    import_session = crud.import_session.create_with_owner(
+        db=db, obj_in=import_session_in, owner_id=current_user.id
+    )
+    crud.import_session.update(
+        db,
+        db_obj=import_session,
+        obj_in=schemas.ImportSessionUpdate(
+            parsed_file_path=str(parsed_file_path), status="PARSED"
+        ),
+    )
+    db.commit()
+    db.refresh(import_session)
+
+    return schemas.ExtensionSyncResponse(
+        session_id=import_session.id,
+        preview_url=f"/#/import/{import_session.id}/preview",
+        staged_count=len(parsed_items),
+        broker_name=clean_broker,
+    )
 
 

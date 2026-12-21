@@ -74,6 +74,7 @@ class ParsedTransaction(BaseModel):
     fees: float
     isin: str | None = None
     name: str | None = None
+    portfolio_id: uuid.UUID | None = None
 
     @root_validator(pre=True)
     @classmethod

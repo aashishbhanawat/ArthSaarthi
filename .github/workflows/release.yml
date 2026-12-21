@@ -116,6 +116,10 @@ jobs:
         if: runner.os != 'Windows'
         run: chmod +x ${{ matrix.build_script }}
 
+      - name: Package browser extension
+        run: python scripts/package-extension.py
+        shell: bash
+
       - name: Run build script
         run: ${{ matrix.build_script }}
         shell: bash
@@ -195,8 +199,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v3
 
+      - name: Package browser extension
+        run: python3 scripts/package-extension.py
+
       - name: Create source code zip
         run: zip -r source-code-${{ github.ref_name }}.zip . -x ".git/*"
+
+      - name: Upload Browser Extension Zip
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: ./frontend/public/arthsaarthi-sync-extension.zip
+          asset_name: arthsaarthi-sync-extension-${{ github.ref_name }}.zip
+          asset_content_type: application/zip
 
       - name: Upload Source Code Zip
         uses: actions/upload-release-asset@v1
@@ -261,6 +278,9 @@ jobs:
       - name: Install Frontend Dependencies
         working-directory: ./frontend
         run: npm install
+
+      - name: Package browser extension
+        run: python scripts/package-extension.py
 
       - name: Build Frontend
         working-directory: ./frontend
