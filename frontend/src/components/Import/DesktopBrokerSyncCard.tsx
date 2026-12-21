@@ -89,11 +89,56 @@ export const DesktopBrokerSyncCard: React.FC = () => {
     loadWatermark(brokerId);
   }, [brokerId, isSupported, loadWatermark]);
 
+  const stageAndNavigate = useCallback(
+    async (
+      targetBrokerId: string,
+      targetFromDate: string,
+      targetToDate: string,
+      transactions: Parameters<typeof syncExtensionTransactions>[0]['transactions']
+    ) => {
+      setStatusMessage(
+        `Staging ${transactions.length} transactions in ArthSaarthi...`
+      );
+      const syncResponse = await syncExtensionTransactions({
+        broker_name: targetBrokerId,
+        transactions,
+        from_date: targetFromDate,
+        to_date: targetToDate,
+      });
+      navigate(`/import/${syncResponse.session_id}/preview`);
+    },
+    [navigate]
+  );
+
+  useEffect(() => {
+    if (!isSupported || !electronApi?.onBrokerSyncResult) return;
+    return electronApi.onBrokerSyncResult(async (payload) => {
+      setSyncing(true);
+      setError(null);
+      try {
+        await stageAndNavigate(
+          payload.brokerId,
+          payload.fromDate || fromDate,
+          payload.toDate || toDate,
+          payload.transactions
+        );
+      } catch (err: unknown) {
+        setStatusMessage(null);
+        setError(
+          err instanceof Error ? err.message : 'Failed to stage transactions.'
+        );
+      } finally {
+        setSyncing(false);
+      }
+    });
+  }, [electronApi, fromDate, isSupported, stageAndNavigate, toDate]);
+
   if (!isSupported) {
     return null;
   }
 
   const selectedAdapter = adapters.find((a) => a.id === brokerId);
+  const isDomOnlyPortal = brokerId.startsWith('icici_direct');
 
   const handleOpenBroker = async () => {
     if (!electronApi?.openBrokerSyncWindow) return;
@@ -101,10 +146,9 @@ export const DesktopBrokerSyncCard: React.FC = () => {
     setError(null);
     setStatusMessage(null);
     try {
-      await electronApi.openBrokerSyncWindow(brokerId);
+      await electronApi.openBrokerSyncWindow({ brokerId, fromDate, toDate });
       setStatusMessage(
-        selectedAdapter?.hint ||
-          'Log in to the broker window, then click Fetch & Preview Trades.'
+        'Log in inside the broker window, then click "Fetch & Import Trades" in its top menu bar.'
       );
     } catch (err: unknown) {
       setError(
@@ -117,11 +161,36 @@ export const DesktopBrokerSyncCard: React.FC = () => {
     }
   };
 
-  const handleFetchAndPreview = async () => {
-    if (!electronApi?.extractBrokerSyncTrades) return;
+  const handleSyncTrades = async () => {
+    if (
+      !electronApi?.extractBrokerSyncTrades ||
+      !electronApi?.openBrokerSyncWindow
+    ) {
+      return;
+    }
     setSyncing(true);
     setError(null);
-    setStatusMessage('Extracting trades from built-in broker window...');
+
+    // DOM-based portals (ICICI Direct) need the user to select dates & click View first.
+    if (isDomOnlyPortal) {
+      try {
+        await electronApi.openBrokerSyncWindow({ brokerId, fromDate, toDate });
+        setStatusMessage(
+          'Select dates & click View in the broker window, then click "Fetch & Import Trades" in its top menu bar.'
+        );
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not open the built-in broker window.'
+        );
+      } finally {
+        setSyncing(false);
+      }
+      return;
+    }
+
+    setStatusMessage('Checking saved broker session...');
     try {
       const result = await electronApi.extractBrokerSyncTrades({
         brokerId,
@@ -130,10 +199,9 @@ export const DesktopBrokerSyncCard: React.FC = () => {
       });
 
       if (!result.loggedIn) {
-        setStatusMessage(null);
-        setError(
-          result.error ||
-            'Broker session not logged in. Open the broker window, log in, and retry.'
+        await electronApi.openBrokerSyncWindow({ brokerId, fromDate, toDate });
+        setStatusMessage(
+          'Please log in inside the opened broker window, then click "Fetch & Import Trades" in its top menu bar.'
         );
         return;
       }
@@ -149,16 +217,7 @@ export const DesktopBrokerSyncCard: React.FC = () => {
         return;
       }
 
-      setStatusMessage(
-        `Staging ${result.transactions.length} transactions in ArthSaarthi...`
-      );
-      const syncResponse = await syncExtensionTransactions({
-        broker_name: brokerId,
-        transactions: result.transactions,
-        from_date: fromDate,
-        to_date: toDate,
-      });
-      navigate(`/import/${syncResponse.session_id}/preview`);
+      await stageAndNavigate(brokerId, fromDate, toDate, result.transactions);
     } catch (err: unknown) {
       setStatusMessage(null);
       setError(
@@ -255,32 +314,33 @@ export const DesktopBrokerSyncCard: React.FC = () => {
         <div className="p-2.5 mb-3 rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
           {selectedAdapter.hint}{' '}
           <span className="opacity-80">
-            After logging in, switch back to this window (or close the broker
-            window for Zerodha/Groww) and click Fetch &amp; Preview Trades.
+            Click <strong>Sync Trades</strong> — if login is needed, use{' '}
+            <strong>Fetch &amp; Import Trades</strong> in the broker
+            window&apos;s top menu bar.
           </span>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
+        {selectedAdapter?.supportsExtract !== false && (
+          <button
+            type="button"
+            onClick={handleSyncTrades}
+            disabled={syncing || opening || !selectedAdapter}
+            className="btn btn-primary btn-sm"
+          >
+            {syncing ? 'Syncing...' : 'Sync Trades'}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={handleOpenBroker}
           disabled={opening || syncing || !selectedAdapter}
           className="btn btn-outline btn-sm"
         >
-          {opening ? 'Opening...' : '1. Open Broker Login'}
+          {opening ? 'Opening...' : 'Open Broker Window'}
         </button>
-
-        {selectedAdapter?.supportsExtract !== false && (
-          <button
-            type="button"
-            onClick={handleFetchAndPreview}
-            disabled={syncing || opening || !selectedAdapter}
-            className="btn btn-primary btn-sm"
-          >
-            {syncing ? 'Fetching...' : '2. Fetch & Preview Trades'}
-          </button>
-        )}
       </div>
 
       {statusMessage && (

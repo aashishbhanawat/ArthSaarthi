@@ -13,6 +13,7 @@ let tray = null;
 let isQuitting = false;
 let brokerRegistryPromise = null;
 const brokerWindows = new Map();
+const brokerSyncParams = new Map();
 
 function getBrokerPartition(brokerId) {
   if (brokerId.startsWith('zerodha_')) return 'persist:broker-zerodha';
@@ -516,74 +517,18 @@ async function createMainWindow(backendPort) {
     }));
   });
 
-  ipcMain.removeHandler('broker-sync-open');
-  ipcMain.handle('broker-sync-open', async (event, brokerId) => {
-    const registry = await loadBrokerRegistry();
-    const adapter = registry.BROKER_ADAPTERS[brokerId];
-    if (!adapter) {
-      throw new Error(`Unsupported broker: ${brokerId}`);
-    }
-
-    const existing = brokerWindows.get(brokerId);
-    if (existing && !existing.isDestroyed()) {
-      if (existing.isMinimized()) existing.restore();
-      existing.show();
-      existing.focus();
-      return { ok: true, url: existing.webContents.getURL(), title: existing.getTitle() };
-    }
-
-    const partition = getBrokerPartition(brokerId);
-    const brokerSession = session.fromPartition(partition);
-    brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
-
-    const brokerWin = new BrowserWindow({
-      width: 1180,
-      height: 820,
-      title: `ArthSaarthi Broker Sync — ${adapter.label}`,
-      autoHideMenuBar: true,
-      webPreferences: {
-        partition,
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-      },
-    });
-
-    // Keep broker SSO / report redirects (e.g. ICICI secure -> ireports) inside this window
-    brokerWin.webContents.setWindowOpenHandler(({ url }) => {
-      if (adapter.hostPattern.test(url)) {
-        brokerWin.loadURL(url);
-      } else {
-        const { shell } = require('electron');
-        shell.openExternal(url);
-      }
-      return { action: 'deny' };
-    });
-
-    brokerWin.on('closed', () => {
-      if (brokerWindows.get(brokerId) === brokerWin) {
-        brokerWindows.delete(brokerId);
-      }
-    });
-
-    brokerWindows.set(brokerId, brokerWin);
-    await brokerWin.loadURL(adapter.loginUrl);
-    return { ok: true, url: brokerWin.webContents.getURL(), title: brokerWin.getTitle() };
-  });
-
-  ipcMain.removeHandler('broker-sync-extract');
-  ipcMain.handle('broker-sync-extract', async (event, { brokerId, fromDate, toDate }) => {
+  const runBrokerExtraction = async (brokerId, fromDate, toDate, explicitWin = null) => {
     const registry = await loadBrokerRegistry();
     const adapter = registry.BROKER_ADAPTERS[brokerId];
     if (!adapter) {
       return { loggedIn: false, error: `Unsupported broker: ${brokerId}`, transactions: [], rawCount: 0 };
     }
 
-    let brokerWin = brokerWindows.get(brokerId);
+    let brokerWin = explicitWin && !explicitWin.isDestroyed() ? explicitWin : brokerWindows.get(brokerId);
     let tempHiddenWin = null;
     if (!brokerWin || brokerWin.isDestroyed()) {
       // Fall back to a hidden window sharing the saved persistent session so users
-      // can close the login window after authenticating (especially for API portals).
+      // can sync silently or close the login window after authenticating.
       const partition = getBrokerPartition(brokerId);
       const brokerSession = session.fromPartition(partition);
       brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
@@ -664,6 +609,134 @@ async function createMainWindow(backendPort) {
       transactions,
       rawCount: rawRows.length,
     };
+  };
+
+  ipcMain.removeHandler('broker-sync-open');
+  ipcMain.handle('broker-sync-open', async (event, arg) => {
+    const brokerId = typeof arg === 'string' ? arg : arg?.brokerId;
+    const fromDate = typeof arg === 'object' && arg?.fromDate ? arg.fromDate : '';
+    const toDate = typeof arg === 'object' && arg?.toDate ? arg.toDate : '';
+    brokerSyncParams.set(brokerId, { fromDate, toDate });
+
+    const registry = await loadBrokerRegistry();
+    const adapter = registry.BROKER_ADAPTERS[brokerId];
+    if (!adapter) {
+      throw new Error(`Unsupported broker: ${brokerId}`);
+    }
+
+    const existing = brokerWindows.get(brokerId);
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) existing.restore();
+      existing.show();
+      existing.focus();
+      return { ok: true, url: existing.webContents.getURL(), title: existing.getTitle() };
+    }
+
+    const partition = getBrokerPartition(brokerId);
+    const brokerSession = session.fromPartition(partition);
+    brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
+
+    const brokerWin = new BrowserWindow({
+      width: 1180,
+      height: 820,
+      title: `ArthSaarthi Broker Sync — ${adapter.label}`,
+      autoHideMenuBar: false,
+      webPreferences: {
+        partition,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+
+    const handleInWindowFetch = async () => {
+      const { dialog } = require('electron');
+      const params = brokerSyncParams.get(brokerId) || { fromDate, toDate };
+      const extraction = await runBrokerExtraction(
+        brokerId,
+        params.fromDate,
+        params.toDate,
+        brokerWin
+      );
+
+      if (!extraction.loggedIn || (extraction.error && extraction.transactions.length === 0)) {
+        dialog.showMessageBox(brokerWin, {
+          type: 'warning',
+          title: 'ArthSaarthi Sync',
+          message: extraction.error || 'Please log in to the broker portal and retry.',
+        });
+        return;
+      }
+
+      if (extraction.transactions.length === 0) {
+        dialog.showMessageBox(brokerWin, {
+          type: 'info',
+          title: 'ArthSaarthi Sync',
+          message: `No trades found in date range (${params.fromDate} to ${params.toDate}).`,
+        });
+        return;
+      }
+
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.webContents.send('broker-sync-result', {
+          brokerId,
+          fromDate: params.fromDate,
+          toDate: params.toDate,
+          transactions: extraction.transactions,
+        });
+      }
+      if (!brokerWin.isDestroyed()) {
+        brokerWin.close();
+      }
+    };
+
+    const windowMenu = Menu.buildFromTemplate([
+      {
+        label: 'Fetch & Import Trades',
+        click: handleInWindowFetch,
+      },
+      {
+        label: 'Back to ArthSaarthi',
+        click: () => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        },
+      },
+    ]);
+    brokerWin.setMenu(windowMenu);
+
+    // Keep broker SSO / report redirects (e.g. ICICI secure -> ireports) inside this window
+    brokerWin.webContents.setWindowOpenHandler(({ url }) => {
+      if (adapter.hostPattern.test(url)) {
+        brokerWin.loadURL(url);
+      } else {
+        const { shell } = require('electron');
+        shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
+
+    brokerWin.on('closed', () => {
+      if (brokerWindows.get(brokerId) === brokerWin) {
+        brokerWindows.delete(brokerId);
+      }
+    });
+
+    brokerWindows.set(brokerId, brokerWin);
+    await brokerWin.loadURL(adapter.loginUrl);
+    return { ok: true, url: brokerWin.webContents.getURL(), title: brokerWin.getTitle() };
+  });
+
+  ipcMain.removeHandler('broker-sync-extract');
+  ipcMain.handle('broker-sync-extract', async (event, { brokerId, fromDate, toDate }) => {
+    brokerSyncParams.set(brokerId, { fromDate, toDate });
+    return runBrokerExtraction(brokerId, fromDate, toDate);
   });
 
   if (isDev) {

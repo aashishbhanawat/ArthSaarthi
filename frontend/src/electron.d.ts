@@ -43,13 +43,21 @@ declare global {
       // Built-in Desktop Broker Sync API
       getBrokerSyncAdapters?: () => Promise<BrokerSyncAdapterInfo[]>;
       openBrokerSyncWindow?: (
-        brokerId: string
+        payload: string | { brokerId: string; fromDate?: string; toDate?: string }
       ) => Promise<{ ok: boolean; url: string; title: string }>;
       extractBrokerSyncTrades?: (payload: {
         brokerId: string;
         fromDate: string;
         toDate: string;
       }) => Promise<BrokerSyncExtractResult>;
+      onBrokerSyncResult?: (
+        callback: (data: {
+          brokerId: string;
+          fromDate: string;
+          toDate: string;
+          transactions: BrokerSyncExtractResult['transactions'];
+        }) => void
+      ) => () => void;
     };
   }
 }
