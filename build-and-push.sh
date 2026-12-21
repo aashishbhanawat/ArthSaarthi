@@ -59,6 +59,14 @@ docker buildx build \
   -t "$DOCKER_REGISTRY/$BACKEND_IMAGE_NAME:latest" \
   -f backend/Dockerfile.prod ./backend $PUSH_FLAG
 
+echo "Packaging browser extension into frontend/public/arthsaarthi-sync-extension.zip..."
+PYTHON_BIN="$(command -v python3 || command -v python)"
+if [ -z "$PYTHON_BIN" ]; then
+  echo "Error: python3 or python is required to package the browser extension."
+  exit 1
+fi
+"$PYTHON_BIN" scripts/package-extension.py
+
 echo "Building multi-architecture frontend image..."
 docker buildx build \
   $PLATFORM_FLAG \
