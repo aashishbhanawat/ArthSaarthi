@@ -206,13 +206,25 @@ class AmfiIndiaProvider(FinancialDataProvider):
         }
 
     def search(self, query: str) -> List[Dict[str, Any]]:
-        """Searches for funds by name or scheme code."""
-        query = query.lower()
+        """Searches for funds by name (order-independent tokens) or scheme code."""
+        import re
+
+        q_lower = query.strip().lower()
+        tokens = [t for t in re.split(r"[^a-z0-9]+", q_lower) if t]
         all_data = self.get_all_nav_data()
 
         results = []
         for scheme_code, details in all_data.items():
-            if query in scheme_code or query in details["scheme_name"].lower():
+            name_lower = details["scheme_name"].lower()
+            if q_lower in scheme_code or q_lower in name_lower:
+                results.append(
+                    {
+                        "ticker_symbol": scheme_code,
+                        "name": details["scheme_name"],
+                        "asset_type": "Mutual Fund",
+                    }
+                )
+            elif tokens and all(t in name_lower for t in tokens):
                 results.append(
                     {
                         "ticker_symbol": scheme_code,

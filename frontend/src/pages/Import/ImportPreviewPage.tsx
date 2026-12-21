@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useImportSession, useImportSessionPreview, useCommitImportSession } from '../../hooks/useImport';
+import { usePortfolios } from '../../hooks/usePortfolios';
 import { formatCurrency, formatDate } from '../../utils/formatting';
 import { ParsedTransaction, AssetAliasCreate } from '../../types/import';
 import AssetAliasMappingModal from '../../components/modals/AssetAliasMappingModal';
@@ -15,6 +16,10 @@ const ImportPreviewPage: React.FC = () => {
     const [aliasesToCreate, setAliasesToCreate] = useState<AssetAliasCreate[]>([]);
     const [isAliasModalOpen, setAliasModalOpen] = useState(false);
     const [tickerToMap, setTickerToMap] = useState<string | null>(null);
+    const [rowPortfolioOverrides, setRowPortfolioOverrides] = useState<Record<number, string>>({});
+    const [bulkPortfolioId, setBulkPortfolioId] = useState<string>('');
+
+    const { data: portfolios = [] } = usePortfolios();
 
 
     const { data: session, isLoading: isLoadingSession, error: sessionError } = useImportSession(sessionId!);
@@ -34,6 +39,17 @@ const ImportPreviewPage: React.FC = () => {
             setSelectedTransactionIndices(initialSelection);
         }
     }, [previewData?.valid_new]);
+
+    useEffect(() => {
+        if (session && allSelectableTransactions.length > 0) {
+            const initialMap: Record<number, string> = {};
+            allSelectableTransactions.forEach((tx, idx) => {
+                initialMap[idx] = tx.portfolio_id || session.portfolio_id;
+            });
+            setRowPortfolioOverrides(initialMap);
+            setBulkPortfolioId(session.portfolio_id);
+        }
+    }, [allSelectableTransactions, session]);
 
     const hasCommittedTransactions =
         commitMutation.data?.msg.startsWith("Successfully committed") &&
@@ -92,7 +108,12 @@ const ImportPreviewPage: React.FC = () => {
 
     const handleCommit = () => {
         if (sessionId && session.portfolio_id) {
-            const transactions_to_commit = allSelectableTransactions.filter((_, index) => selectedTransactionIndices.has(index));
+            const transactions_to_commit = allSelectableTransactions
+                .map((tx, index) => ({
+                    ...tx,
+                    portfolio_id: rowPortfolioOverrides[index] || tx.portfolio_id || session.portfolio_id,
+                }))
+                .filter((_, index) => selectedTransactionIndices.has(index));
             commitMutation.mutate({
                 sessionId,
                 portfolioId: session.portfolio_id,
@@ -102,6 +123,17 @@ const ImportPreviewPage: React.FC = () => {
                 },
             });
         }
+    };
+
+    const handleBulkAssignPortfolio = () => {
+        if (!bulkPortfolioId) return;
+        setRowPortfolioOverrides((prev) => {
+            const next = { ...prev };
+            selectedTransactionIndices.forEach((idx) => {
+                next[idx] = bulkPortfolioId;
+            });
+            return next;
+        });
     };
 
     const handleCancel = () => navigate('/import');
@@ -135,6 +167,9 @@ const ImportPreviewPage: React.FC = () => {
                             <th className="p-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
                             <th className="p-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Price/Unit</th>
                             <th className="p-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Fees</th>
+                            {selectable && portfolios.length > 1 && (
+                                <th className="p-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Target Portfolio</th>
+                            )}
                         </tr>
                     </thead>
                     <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-600 text-gray-900 dark:text-gray-200">
@@ -147,11 +182,38 @@ const ImportPreviewPage: React.FC = () => {
                                     )}
                                     <td className="p-3 whitespace-nowrap">{isDuplicate ? <span className="badge badge-warning">Duplicate</span> : <span className="badge badge-success">New</span>}</td>
                                     <td className="p-3 whitespace-nowrap">{formatDate(tx.transaction_date)}</td>
-                                    <td className="p-3 whitespace-nowrap font-medium">{tx.ticker_symbol}</td>
+                                    <td className="p-3 whitespace-nowrap font-medium">
+                                        <div>{tx.ticker_symbol}</div>
+                                        {tx.name && tx.name !== tx.ticker_symbol && (
+                                            <div className="text-xs font-normal text-gray-500 dark:text-gray-400 max-w-[260px] truncate" title={tx.name}>
+                                                {tx.name}
+                                            </div>
+                                        )}
+                                    </td>
                                     <td className="p-3 whitespace-nowrap"><span className={`badge ${tx.transaction_type.toUpperCase() === 'BUY' ? 'badge-success' : 'badge-error'}`}>{tx.transaction_type.toUpperCase()}</span></td>
                                     <td className="p-3 whitespace-nowrap text-right">{tx.quantity}</td>
                                     <td className="p-3 whitespace-nowrap text-right">{formatCurrency(tx.price_per_unit)}</td>
                                     <td className="p-3 whitespace-nowrap text-right">{formatCurrency(tx.fees)}</td>
+                                    {selectable && portfolios.length > 1 && (
+                                        <td className="p-3 whitespace-nowrap">
+                                            <select
+                                                value={rowPortfolioOverrides[overallIndex] || session.portfolio_id}
+                                                onChange={(e) =>
+                                                    setRowPortfolioOverrides((prev) => ({
+                                                        ...prev,
+                                                        [overallIndex]: e.target.value,
+                                                    }))
+                                                }
+                                                className="select select-xs select-bordered max-w-[160px]"
+                                            >
+                                                {portfolios.map((pf) => (
+                                                    <option key={pf.id} value={pf.id}>
+                                                        {pf.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </td>
+                                    )}
                                 </tr>
                             )
                         })}
@@ -184,6 +246,14 @@ const ImportPreviewPage: React.FC = () => {
                             onToggleSelection={() => handleToggleSelection(overallIndex)}
                             isDuplicate={isDuplicate}
                             isNeedsMapping={false}
+                            portfolios={portfolios}
+                            selectedPortfolioId={rowPortfolioOverrides[overallIndex] || session.portfolio_id}
+                            onChangePortfolio={(pid) =>
+                                setRowPortfolioOverrides((prev) => ({
+                                    ...prev,
+                                    [overallIndex]: pid,
+                                }))
+                            }
                         />
                     );
                 })}
@@ -311,9 +381,35 @@ const ImportPreviewPage: React.FC = () => {
             <div className="space-y-6">
                 {/* New Transactions */}
                 <div className="card p-4 sm:p-6 overflow-hidden">
-                    <h2 className="text-xl font-medium mb-4">
-                        New Transactions ({previewData.valid_new.length})
-                    </h2>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h2 className="text-xl font-medium">
+                            New Transactions ({previewData.valid_new.length})
+                        </h2>
+                        {portfolios.length > 1 && allSelectableTransactions.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span className="text-gray-500 dark:text-gray-400">Bulk Assign Selected:</span>
+                                <select
+                                    value={bulkPortfolioId}
+                                    onChange={(e) => setBulkPortfolioId(e.target.value)}
+                                    className="select select-xs select-bordered"
+                                >
+                                    {portfolios.map((pf) => (
+                                        <option key={pf.id} value={pf.id}>
+                                            {pf.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <button
+                                    type="button"
+                                    onClick={handleBulkAssignPortfolio}
+                                    disabled={selectedTransactionIndices.size === 0}
+                                    className="btn btn-xs btn-outline"
+                                >
+                                    Apply ({selectedTransactionIndices.size})
+                                </button>
+                            </div>
+                        )}
+                    </div>
                     {previewData.valid_new.length > 0 ? <TransactionTable transactions={previewData.valid_new} selectable={true} /> : <p className="text-center text-gray-500 py-4">No new transactions to import.</p>}
                 </div>
 

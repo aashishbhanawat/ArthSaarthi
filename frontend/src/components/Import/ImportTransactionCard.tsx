@@ -9,6 +9,9 @@ interface ImportTransactionCardProps {
     isDuplicate: boolean;
     isNeedsMapping: boolean;
     onMapTicker?: () => void;
+    portfolios?: { id: string; name: string }[];
+    selectedPortfolioId?: string;
+    onChangePortfolio?: (portfolioId: string) => void;
 }
 
 const ImportTransactionCard: React.FC<ImportTransactionCardProps> = ({
@@ -17,7 +20,10 @@ const ImportTransactionCard: React.FC<ImportTransactionCardProps> = ({
     onToggleSelection,
     isDuplicate,
     isNeedsMapping,
-    onMapTicker
+    onMapTicker,
+    portfolios,
+    selectedPortfolioId,
+    onChangePortfolio,
 }) => {
     return (
         <div
@@ -82,6 +88,23 @@ const ImportTransactionCard: React.FC<ImportTransactionCardProps> = ({
                             </>
                         )}
                     </div>
+
+                    {!isNeedsMapping && portfolios && portfolios.length > 1 && onChangePortfolio && (
+                        <div className="mt-3 pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-2">
+                            <span className="text-xs text-gray-500 dark:text-gray-400">Portfolio:</span>
+                            <select
+                                value={selectedPortfolioId || ''}
+                                onChange={(e) => onChangePortfolio(e.target.value)}
+                                className="select select-xs select-bordered max-w-[180px]"
+                            >
+                                {portfolios.map((pf) => (
+                                    <option key={pf.id} value={pf.id}>
+                                        {pf.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     {isNeedsMapping && onMapTicker && (
                         <div className="mt-4 pt-3 border-t border-blue-200 dark:border-blue-800">

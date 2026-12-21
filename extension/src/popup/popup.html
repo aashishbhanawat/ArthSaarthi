@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ArthSaarthi Sync</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; width: 340px; margin: 0; padding: 14px; background: #0f172a; color: #f8fafc; }
+    h1 { font-size: 15px; margin: 0 0 4px; }
+    .sub { font-size: 11px; color: #94a3b8; margin-bottom: 12px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 11px; color: #cbd5e1; margin-bottom: 4px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 12px; margin-bottom: 8px; }
+    button { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; background: #2563eb; color: #fff; }
+    button.secondary { background: #334155; margin-top: 6px; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .status { font-size: 11px; margin-top: 8px; color: #93c5fd; }
+    .error { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <h1>ArthSaarthi Sync</h1>
+  <div class="sub">1-click incremental Equity &amp; MF import</div>
+
+  <div class="card">
+    <div id="connSummary" class="sub" style="margin-bottom:8px;">Not connected to ArthSaarthi</div>
+    <button id="autoLinkBtn">1-Click Connect ArthSaarthi</button>
+    <details style="margin-top:8px;">
+      <summary style="font-size:11px; color:#94a3b8; cursor:pointer;">Manual Server URL / Token</summary>
+      <div style="margin-top:8px;">
+        <label for="serverUrl">ArthSaarthi Server URL (or Desktop localhost)</label>
+        <input id="serverUrl" type="url" placeholder="http://localhost:30100" />
+        <label for="syncToken">Scoped Sync Token</label>
+        <input id="syncToken" type="password" placeholder="as_sync_..." />
+        <button id="saveConfigBtn" class="secondary">Save Connection</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <label for="brokerSelect">Broker / MF Portal</label>
+    <select id="brokerSelect">
+      <option value="zerodha_console">Zerodha Console (Equity)</option>
+      <option value="zerodha_coin">Zerodha Coin (Mutual Funds)</option>
+      <option value="groww">Groww (Equity &amp; MF)</option>
+      <option value="mfcentral">MFCentral (All CAMS + KFintech)</option>
+      <option value="icici_direct">ICICI Direct (Equity)</option>
+      <option value="icici_direct_mf">ICICI Direct (Mutual Funds)</option>
+    </select>
+    <div id="brokerHint" class="sub" style="color:#fcd34d; margin-bottom:8px;"></div>
+    <div id="watermarkInfo" class="sub">Checking last sync date...</div>
+    <label for="fromDate">From Date</label>
+    <input id="fromDate" type="date" />
+    <label for="toDate">To Date</label>
+    <input id="toDate" type="date" />
+    <button id="syncBtn">Fetch &amp; Preview Trades</button>
+    <button id="brokerLoginBtn" class="secondary" style="display:none;">Open Broker Login</button>
+    <div id="statusMsg" class="status"></div>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

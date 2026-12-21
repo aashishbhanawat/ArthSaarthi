@@ -78,6 +78,16 @@ from .dashboard import (
     PortfolioHistoryResponse,
     TopMover,
 )
+from .extension_sync import (
+    ExtensionPortfolioOption,
+    ExtensionSyncRequest,
+    ExtensionSyncResponse,
+    ExtensionSyncStatusResponse,
+    ExtensionTransactionItem,
+    SyncTokenCreate,
+    SyncTokenCreatedResponse,
+    SyncTokenResponse,
+)
 from .fixed_deposit import (
     FixedDeposit,
     FixedDepositCreate,
@@ -339,6 +349,14 @@ __all__ = [
     "ValuationBand",
     "ValuationModelResult",
     "WaccBreakdown",
+    "ExtensionPortfolioOption",
+    "ExtensionSyncRequest",
+    "ExtensionSyncResponse",
+    "ExtensionSyncStatusResponse",
+    "ExtensionTransactionItem",
+    "SyncTokenCreate",
+    "SyncTokenCreatedResponse",
+    "SyncTokenResponse",
 ]
 
 # Manually update forward references to resolve circular dependencies

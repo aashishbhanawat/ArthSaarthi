@@ -1030,6 +1030,88 @@ class AssetSeeder:
         return stats
 
     # --- Phase 6: Diversification Enrichment (FR6.4) ---
+    def process_amfi_mutual_funds(self) -> dict:
+        """Seed all Indian Mutual Fund schemes from AMFI NAVAll.txt into the local assets table."""
+        from app.cache.factory import get_cache_client
+        from app.services.providers.amfi_provider import AmfiIndiaProvider
+
+        stats = {"created": 0, "skipped": 0}
+        try:
+            print("Processing AMFI Mutual Funds (NAVAll.txt)...")
+            amfi = AmfiIndiaProvider(cache_client=get_cache_client())
+            nav_data = amfi.get_all_nav_data()
+            if not nav_data:
+                print("AMFI NAVAll.txt returned no data; skipping MF seeding.")
+                return stats
+
+            existing_tickers = {
+                row[0].upper()
+                for row in self.db.query(models.Asset.ticker_symbol).all()
+                if row[0]
+            }
+            existing_isins = {
+                row[0].upper()
+                for row in self.db.query(models.Asset.isin).filter(models.Asset.isin.isnot(None)).all()
+                if row[0]
+            }
+            existing_mf_names = {
+                row[0].upper()
+                for row in self.db.query(models.Asset.name)
+                .filter(
+                    models.Asset.asset_type.in_(["Mutual Fund", "MUTUAL_FUND", "MUTUAL FUND"]),
+                    models.Asset.currency == "INR",
+                )
+                .all()
+                if row[0]
+            }
+
+            to_insert = []
+            for scheme_code, fund_data in nav_data.items():
+                code = str(scheme_code).strip().upper()
+                name = str(fund_data.get("scheme_name") or "").strip()
+                if not code or not name or code in existing_tickers:
+                    stats["skipped"] += 1
+                    continue
+                if name.upper() in existing_mf_names:
+                    stats["skipped"] += 1
+                    continue
+
+                raw_isin = (fund_data.get("isin") or "").strip().upper()
+                isin_val = raw_isin if (raw_isin and raw_isin not in existing_isins) else None
+
+                to_insert.append(
+                    models.Asset(
+                        ticker_symbol=code,
+                        name=name,
+                        asset_type="Mutual Fund",
+                        exchange="AMFI",
+                        currency="INR",
+                        isin=isin_val,
+                        sector=fund_data.get("mf_category") or "Mutual Fund",
+                        industry=fund_data.get("mf_sub_category"),
+                        country="India",
+                    )
+                )
+                existing_tickers.add(code)
+                existing_mf_names.add(name.upper())
+                if isin_val:
+                    existing_isins.add(isin_val)
+
+            if to_insert:
+                self.db.bulk_save_objects(to_insert)
+                self.db.commit()
+                stats["created"] = len(to_insert)
+                self.created_count += len(to_insert)
+
+            print(
+                f"AMFI Mutual Funds Completed: Created={stats['created']}, "
+                f"Skipped={stats['skipped']}"
+            )
+        except Exception as e:
+            self.db.rollback()
+            logger.error(f"Error in process_amfi_mutual_funds: {e}")
+        return stats
+
     def enrich_assets(self, max_assets: int = 50) -> dict:
         """
         Enriches assets with sector/industry/country/market_cap data.

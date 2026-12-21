@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "ArthSaarthi Sync",
+  "version": "1.0.0",
+  "description": "1-click incremental Equity & Mutual Fund trade sync from your logged-in broker tab directly to your ArthSaarthi server or Desktop app.",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": [
+    "https://console.zerodha.com/*",
+    "https://kite.zerodha.com/*",
+    "https://coin.zerodha.com/*",
+    "https://groww.in/*",
+    "https://app.mfcentral.com/*",
+    "https://secure.icicidirect.com/*",
+    "https://ireports.icicidirect.com/*",
+    "https://mf.icicidirect.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_title": "ArthSaarthi Sync"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  }
+}

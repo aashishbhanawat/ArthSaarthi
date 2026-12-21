@@ -26,6 +26,22 @@ export interface ParsedTransaction {
     fees: number;
     isin?: string | null;
     name?: string | null;
+    portfolio_id?: string | null;
+}
+
+export interface SyncToken {
+    id: string;
+    name: string;
+    token_prefix: string;
+    scope: string;
+    last_used_at?: string | null;
+    expires_at?: string | null;
+    revoked_at?: string | null;
+    created_at: string;
+}
+
+export interface SyncTokenCreated extends SyncToken {
+    raw_token: string;
 }
 
 export interface AssetAliasCreate {

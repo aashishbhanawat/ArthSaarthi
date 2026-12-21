@@ -5,7 +5,9 @@ import {
     ImportSessionCommit,
     AssetAliasCreate,
     FDImportPreview,
-    FDImportCommit
+    FDImportCommit,
+    SyncToken,
+    SyncTokenCreated,
 } from '../types/import';
 import { Msg } from '../types/msg';
 
@@ -97,5 +99,20 @@ export const commitFDImportSession = async (
         `/api/v1/import-sessions/${sessionId}/fd-commit`,
         commitPayload
     );
+    return response.data;
+};
+
+export const getSyncTokens = async (): Promise<SyncToken[]> => {
+    const response = await apiClient.get('/api/v1/auth/sync-tokens');
+    return response.data;
+};
+
+export const createSyncToken = async (name: string): Promise<SyncTokenCreated> => {
+    const response = await apiClient.post('/api/v1/auth/sync-tokens', { name });
+    return response.data;
+};
+
+export const revokeSyncToken = async (tokenId: string): Promise<Msg> => {
+    const response = await apiClient.delete(`/api/v1/auth/sync-tokens/${tokenId}`);
     return response.data;
 };

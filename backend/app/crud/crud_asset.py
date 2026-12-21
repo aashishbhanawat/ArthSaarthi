@@ -44,9 +44,13 @@ class CRUDAsset(CRUDBase[Asset, AssetCreate, AssetUpdate]):
         if db_asset:
             return db_asset
 
+        extra_fields = {k: v for k, v in details.items() if k != "ticker_symbol"}
+        if ticker_symbol.upper().startswith("ISIN:") and not extra_fields.get("isin"):
+            extra_fields["isin"] = ticker_symbol.split(":", 1)[1].upper()
+
         new_asset_data = AssetCreate(
             ticker_symbol=final_ticker,
-            **{k: v for k, v in details.items() if k != "ticker_symbol"},
+            **extra_fields,
         )
         return self.create(db=db, obj_in=new_asset_data)
 
@@ -145,10 +149,12 @@ class CRUDAsset(CRUDBase[Asset, AssetCreate, AssetUpdate]):
         if not ticker_symbol or not isinstance(ticker_symbol, str):
             return None
 
-        # Handle ISIN: prefix
+        # Handle ISIN: prefix (check both `isin` column and `ticker_symbol` column)
         if ticker_symbol.upper().startswith("ISIN:"):
             isin_code = ticker_symbol.split(":", 1)[1]
-            return self.get_by_isin(db, isin_code=isin_code)
+            by_isin = self.get_by_isin(db, isin_code=isin_code)
+            if by_isin:
+                return by_isin
 
         return (
             db.query(self.model)

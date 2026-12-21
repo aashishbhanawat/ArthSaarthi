@@ -194,3 +194,10 @@ def process_all_sources(
         except Exception as e:
             if log:
                 log.warning(f"Upstox metadata processing skipped/failed: {e}")
+
+    # Phase 7: AMFI Mutual Fund Master Seeding (NAVAll.txt)
+    try:
+        seeder.process_amfi_mutual_funds()
+    except Exception as e:
+        if log:
+            log.warning(f"AMFI mutual fund seeding skipped/failed: {e}")
