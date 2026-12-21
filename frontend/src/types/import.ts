@@ -44,6 +44,35 @@ export interface SyncTokenCreated extends SyncToken {
     raw_token: string;
 }
 
+export interface ExtensionSyncStatus {
+    broker_name: string;
+    last_synced_date: string | null;
+    last_synced_at: string | null;
+    recommended_from_date: string;
+    recommended_to_date: string;
+    portfolios: { id: string; name: string }[];
+    holding_portfolio_hints: Record<string, string>;
+}
+
+export interface ExtensionSyncPayloadItem {
+    transaction_date: string;
+    ticker_symbol: string;
+    transaction_type: string;
+    quantity: number;
+    price_per_unit: number;
+    fees?: number;
+    isin?: string | null;
+    name?: string | null;
+    portfolio_id?: string | null;
+}
+
+export interface ExtensionSyncResponse {
+    session_id: string;
+    preview_url: string;
+    staged_count: number;
+    broker_name: string;
+}
+
 export interface AssetAliasCreate {
     asset_id: string;
     alias_symbol: string;

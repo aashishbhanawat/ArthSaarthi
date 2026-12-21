@@ -1,3 +1,18 @@
+## 2026-12-21: Implement Built-in Desktop Broker Sync (`#655`)
+
+**Task:** Added built-in broker & MF sync for Electron Desktop mode on branch `feat/655-desktop-builtin-broker-sync` so users do not need to install the browser extension:
+1. **Shared Adapter Bundling (`frontend/package.json`):** Added `../extension/src/adapters/registry.js` to `extraResources` so packaged Desktop builds reuse the exact same adapters as the Chrome extension.
+2. **Electron Main & Preload (`frontend/electron/main.cjs`, `frontend/electron/preload.cjs`):**
+   - Added `broker-sync-get-brokers`, `broker-sync-open`, and `broker-sync-extract` IPC handlers with persistent per-broker-family partitions (`persist:broker-zerodha`, `persist:broker-icici`, `persist:broker-groww`), clean Chrome `User-Agent`, `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, and same-window SSO/redirect handling.
+   - Executed `extractTradesFromPage` via `webContents.executeJavaScript(...)` and normalized rows with `normalizeTransactions`.
+3. **Frontend API & UI (`frontend/src/electron.d.ts`, `frontend/src/types/import.ts`, `frontend/src/services/importApi.ts`, `frontend/src/components/Import/DesktopBrokerSyncCard.tsx`, `frontend/src/pages/Import/DataImportPage.tsx`):**
+   - Added `getExtensionSyncStatus` and `syncExtensionTransactions` reusing the existing authenticated backend endpoints (no backend or DB changes required).
+   - Added `DesktopBrokerSyncCard` (rendered only in Desktop mode) with broker selector, per-portal hint, `last_synced_date` watermark, date pickers, **1. Open Broker Login**, and **2. Fetch & Preview Trades** → navigates directly to `/import/<session_id>/preview`. Kept `ExtensionSyncTokenCard` below as fallback.
+
+**Verification:** `node --check` passed on `main.cjs` and `preload.cjs`; ESM import of `extension/src/adapters/registry.js` verified (`6` brokers); Docker frontend `tsc --noEmit` and `eslint` passed with exit code `0`.
+
+---
+
 ## 2026-12-21: Implement Browser Extension Sync, Multi-Portfolio Import & AMFI MF Seeding (`FR7.1.11` / `#652`)
 
 **Task:** Implemented the lightweight Manifest V3 browser extension for zero-friction incremental Equity & Mutual Fund import on branch `feat/652-browser-extension-sync`:
