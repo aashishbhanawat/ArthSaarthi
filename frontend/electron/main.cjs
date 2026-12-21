@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, session } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, Menu, Tray, nativeImage, session } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
@@ -33,6 +33,70 @@ async function loadBrokerRegistry() {
     })();
   }
   return brokerRegistryPromise;
+}
+
+function buildBrokerToolbarHtml(label, isDomOnly) {
+  const hint = isDomOnly
+    ? 'Log in, pick dates &amp; click View, then click Fetch &amp; Import Trades →'
+    : 'Log in below, then click Fetch &amp; Import Trades →';
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    height: 48px;
+    background: #1e293b;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    border-bottom: 1px solid #334155;
+    user-select: none;
+  }
+  .left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge {
+    background: #4f46e5;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .label { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hint { font-size: 12px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  button {
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .btn-fetch { background: #10b981; color: #052e16; }
+  .btn-fetch:hover:not(:disabled) { background: #34d399; }
+  .btn-back { background: #334155; color: #f8fafc; }
+  .btn-back:hover { background: #475569; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <span class="badge">ArthSaarthi Sync</span>
+    <span class="label">${label.replace(/[<>&]/g, '')}</span>
+    <span class="hint">${hint}</span>
+  </div>
+  <div class="actions">
+    <button id="fetchBtn" class="btn-fetch" onclick="window.location.href='arthsaarthi-sync://fetch'">Fetch &amp; Import Trades</button>
+    <button class="btn-back" onclick="window.location.href='arthsaarthi-sync://back'">Back to ArthSaarthi</button>
+  </div>
+</body>
+</html>`;
 }
 
 function getCleanChromeUserAgent(targetSession) {
@@ -517,16 +581,22 @@ async function createMainWindow(backendPort) {
     }));
   });
 
-  const runBrokerExtraction = async (brokerId, fromDate, toDate, explicitWin = null) => {
+  const runBrokerExtraction = async (brokerId, fromDate, toDate, explicitView = null) => {
     const registry = await loadBrokerRegistry();
     const adapter = registry.BROKER_ADAPTERS[brokerId];
     if (!adapter) {
       return { loggedIn: false, error: `Unsupported broker: ${brokerId}`, transactions: [], rawCount: 0 };
     }
 
-    let brokerWin = explicitWin && !explicitWin.isDestroyed() ? explicitWin : brokerWindows.get(brokerId);
+    const existingEntry = brokerWindows.get(brokerId);
+    let brokerWebContents =
+      explicitView && !explicitView.webContents.isDestroyed()
+        ? explicitView.webContents
+        : existingEntry && !existingEntry.win.isDestroyed() && !existingEntry.brokerView.webContents.isDestroyed()
+        ? existingEntry.brokerView.webContents
+        : null;
     let tempHiddenWin = null;
-    if (!brokerWin || brokerWin.isDestroyed()) {
+    if (!brokerWebContents) {
       // Fall back to a hidden window sharing the saved persistent session so users
       // can sync silently or close the login window after authenticating.
       const partition = getBrokerPartition(brokerId);
@@ -543,9 +613,9 @@ async function createMainWindow(backendPort) {
           sandbox: true,
         },
       });
-      brokerWin = tempHiddenWin;
+      brokerWebContents = tempHiddenWin.webContents;
       try {
-        await brokerWin.loadURL(adapter.loginUrl);
+        await tempHiddenWin.loadURL(adapter.loginUrl);
       } catch (err) {
         if (!tempHiddenWin.isDestroyed()) tempHiddenWin.destroy();
         return {
@@ -563,7 +633,7 @@ async function createMainWindow(backendPort) {
 
     let result;
     try {
-      result = await brokerWin.webContents.executeJavaScript(script, true);
+      result = await brokerWebContents.executeJavaScript(script, true);
     } catch (err) {
       return {
         loggedIn: false,
@@ -625,22 +695,38 @@ async function createMainWindow(backendPort) {
     }
 
     const existing = brokerWindows.get(brokerId);
-    if (existing && !existing.isDestroyed()) {
-      if (existing.isMinimized()) existing.restore();
-      existing.show();
-      existing.focus();
-      return { ok: true, url: existing.webContents.getURL(), title: existing.getTitle() };
+    if (existing && !existing.win.isDestroyed()) {
+      if (existing.win.isMinimized()) existing.win.restore();
+      existing.win.show();
+      existing.win.focus();
+      return {
+        ok: true,
+        url: existing.brokerView.webContents.getURL(),
+        title: existing.win.getTitle(),
+      };
     }
 
     const partition = getBrokerPartition(brokerId);
     const brokerSession = session.fromPartition(partition);
     brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
 
-    const brokerWin = new BrowserWindow({
+    const TOOLBAR_HEIGHT = 48;
+    const brokerWin = new BaseWindow({
       width: 1180,
       height: 820,
       title: `ArthSaarthi Broker Sync — ${adapter.label}`,
-      autoHideMenuBar: false,
+      autoHideMenuBar: true,
+    });
+
+    const toolbarView = new WebContentsView({
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+
+    const brokerView = new WebContentsView({
       webPreferences: {
         partition,
         nodeIntegration: false,
@@ -649,15 +735,52 @@ async function createMainWindow(backendPort) {
       },
     });
 
+    brokerWin.contentView.addChildView(toolbarView);
+    brokerWin.contentView.addChildView(brokerView);
+
+    const layoutViews = () => {
+      if (brokerWin.isDestroyed()) return;
+      const { width, height } = brokerWin.getContentBounds();
+      toolbarView.setBounds({ x: 0, y: 0, width, height: TOOLBAR_HEIGHT });
+      brokerView.setBounds({
+        x: 0,
+        y: TOOLBAR_HEIGHT,
+        width,
+        height: Math.max(0, height - TOOLBAR_HEIGHT),
+      });
+    };
+    layoutViews();
+    brokerWin.on('resize', layoutViews);
+
+    const setToolbarBusy = (busy) => {
+      if (brokerWin.isDestroyed() || toolbarView.webContents.isDestroyed()) return;
+      toolbarView.webContents
+        .executeJavaScript(
+          `(() => {
+            const b = document.getElementById('fetchBtn');
+            if (!b) return;
+            b.disabled = ${busy ? 'true' : 'false'};
+            b.textContent = ${JSON.stringify(busy ? 'Fetching...' : 'Fetch & Import Trades')};
+          })()`
+        )
+        .catch(() => {});
+    };
+
     const handleInWindowFetch = async () => {
       const { dialog } = require('electron');
       const params = brokerSyncParams.get(brokerId) || { fromDate, toDate };
-      const extraction = await runBrokerExtraction(
-        brokerId,
-        params.fromDate,
-        params.toDate,
-        brokerWin
-      );
+      setToolbarBusy(true);
+      let extraction;
+      try {
+        extraction = await runBrokerExtraction(
+          brokerId,
+          params.fromDate,
+          params.toDate,
+          brokerView
+        );
+      } finally {
+        setToolbarBusy(false);
+      }
 
       if (!extraction.loggedIn || (extraction.error && extraction.transactions.length === 0)) {
         dialog.showMessageBox(brokerWin, {
@@ -693,28 +816,33 @@ async function createMainWindow(backendPort) {
       }
     };
 
-    const windowMenu = Menu.buildFromTemplate([
-      {
-        label: 'Fetch & Import Trades',
-        click: handleInWindowFetch,
-      },
-      {
-        label: 'Back to ArthSaarthi',
-        click: () => {
+    toolbarView.webContents.on('will-navigate', (navEvent, navUrl) => {
+      if (navUrl.startsWith('arthsaarthi-sync://')) {
+        navEvent.preventDefault();
+        if (navUrl === 'arthsaarthi-sync://fetch') {
+          handleInWindowFetch();
+        } else if (navUrl === 'arthsaarthi-sync://back') {
           if (mainWindow && !mainWindow.isDestroyed()) {
             if (mainWindow.isMinimized()) mainWindow.restore();
             mainWindow.show();
             mainWindow.focus();
           }
-        },
-      },
-    ]);
-    brokerWin.setMenu(windowMenu);
+        }
+      }
+    });
 
-    // Keep broker SSO / report redirects (e.g. ICICI secure -> ireports) inside this window
-    brokerWin.webContents.setWindowOpenHandler(({ url }) => {
+    const toolbarHtml = buildBrokerToolbarHtml(
+      adapter.label,
+      brokerId.startsWith('icici_direct')
+    );
+    await toolbarView.webContents.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(toolbarHtml)}`
+    );
+
+    // Keep broker SSO / report redirects (e.g. ICICI secure -> ireports) inside this view
+    brokerView.webContents.setWindowOpenHandler(({ url }) => {
       if (adapter.hostPattern.test(url)) {
-        brokerWin.loadURL(url);
+        brokerView.webContents.loadURL(url);
       } else {
         const { shell } = require('electron');
         shell.openExternal(url);
@@ -723,14 +851,15 @@ async function createMainWindow(backendPort) {
     });
 
     brokerWin.on('closed', () => {
-      if (brokerWindows.get(brokerId) === brokerWin) {
+      const entry = brokerWindows.get(brokerId);
+      if (entry && entry.win === brokerWin) {
         brokerWindows.delete(brokerId);
       }
     });
 
-    brokerWindows.set(brokerId, brokerWin);
-    await brokerWin.loadURL(adapter.loginUrl);
-    return { ok: true, url: brokerWin.webContents.getURL(), title: brokerWin.getTitle() };
+    brokerWindows.set(brokerId, { win: brokerWin, brokerView });
+    await brokerView.webContents.loadURL(adapter.loginUrl);
+    return { ok: true, url: brokerView.webContents.getURL(), title: brokerWin.getTitle() };
   });
 
   ipcMain.removeHandler('broker-sync-extract');

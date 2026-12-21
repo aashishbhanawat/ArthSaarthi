@@ -148,7 +148,7 @@ export const DesktopBrokerSyncCard: React.FC = () => {
     try {
       await electronApi.openBrokerSyncWindow({ brokerId, fromDate, toDate });
       setStatusMessage(
-        'Log in inside the broker window, then click "Fetch & Import Trades" in its top menu bar.'
+        'Log in inside the broker window, then click the green "Fetch & Import Trades" button in its top bar.'
       );
     } catch (err: unknown) {
       setError(
