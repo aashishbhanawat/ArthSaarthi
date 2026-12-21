@@ -49,6 +49,12 @@ def test_seed_assets_with_local_dir(mocker, tmp_path, mock_db_session_empty):
     # Mock seed_interest_rates to avoid recursion with mock DB
     mocker.patch("app.db.initial_data.seed_interest_rates")
 
+    # Mock AMFI network seeding so local-dir unit test stays deterministic & offline
+    mocker.patch(
+        "app.services.asset_seeder.AssetSeeder.process_amfi_mutual_funds",
+        return_value={"created": 0, "skipped": 0},
+    )
+
     # Run the command
     result = runner.invoke(
         main_app, ["db", "seed-assets", "--local-dir", str(tmp_path), "--debug"]
