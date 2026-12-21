@@ -253,7 +253,11 @@ export const DesktopBrokerSyncCard: React.FC = () => {
 
       {selectedAdapter?.hint && (
         <div className="p-2.5 mb-3 rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200">
-          {selectedAdapter.hint}
+          {selectedAdapter.hint}{' '}
+          <span className="opacity-80">
+            After logging in, switch back to this window (or close the broker
+            window for Zerodha/Groww) and click Fetch &amp; Preview Trades.
+          </span>
         </div>
       )}
 

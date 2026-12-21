@@ -540,7 +540,6 @@ async function createMainWindow(backendPort) {
       width: 1180,
       height: 820,
       title: `ArthSaarthi Broker Sync — ${adapter.label}`,
-      parent: mainWindow || undefined,
       autoHideMenuBar: true,
       webPreferences: {
         partition,
@@ -580,14 +579,37 @@ async function createMainWindow(backendPort) {
       return { loggedIn: false, error: `Unsupported broker: ${brokerId}`, transactions: [], rawCount: 0 };
     }
 
-    const brokerWin = brokerWindows.get(brokerId);
+    let brokerWin = brokerWindows.get(brokerId);
+    let tempHiddenWin = null;
     if (!brokerWin || brokerWin.isDestroyed()) {
-      return {
-        loggedIn: false,
-        error: `Open ${adapter.label} and log in first.`,
-        transactions: [],
-        rawCount: 0,
-      };
+      // Fall back to a hidden window sharing the saved persistent session so users
+      // can close the login window after authenticating (especially for API portals).
+      const partition = getBrokerPartition(brokerId);
+      const brokerSession = session.fromPartition(partition);
+      brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
+      tempHiddenWin = new BrowserWindow({
+        width: 1180,
+        height: 820,
+        show: false,
+        webPreferences: {
+          partition,
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+        },
+      });
+      brokerWin = tempHiddenWin;
+      try {
+        await brokerWin.loadURL(adapter.loginUrl);
+      } catch (err) {
+        if (!tempHiddenWin.isDestroyed()) tempHiddenWin.destroy();
+        return {
+          loggedIn: false,
+          error: err?.message || `Could not load ${adapter.label}.`,
+          transactions: [],
+          rawCount: 0,
+        };
+      }
     }
 
     const script = `(${registry.extractTradesFromPage.toString()})(${JSON.stringify(
@@ -604,6 +626,10 @@ async function createMainWindow(backendPort) {
         transactions: [],
         rawCount: 0,
       };
+    } finally {
+      if (tempHiddenWin && !tempHiddenWin.isDestroyed()) {
+        tempHiddenWin.destroy();
+      }
     }
 
     if (!result?.loggedIn) {
