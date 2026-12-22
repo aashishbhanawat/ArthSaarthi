@@ -78,31 +78,8 @@ def upgrade() -> None:
         unique=False,
     )
 
-    op.create_table(
-        "smtp_configs",
-        sa.Column("id", GUID(), nullable=False),
-        sa.Column("provider", sa.String(length=50), server_default="custom", nullable=False),
-        sa.Column("host", sa.String(length=255), nullable=False),
-        sa.Column("port", sa.Integer(), server_default="587", nullable=False),
-        sa.Column("username", sa.String(length=255), nullable=True),
-        sa.Column("encrypted_password", sa.Text(), nullable=True),
-        sa.Column("use_tls", sa.Boolean(), server_default=sa.text("true"), nullable=False),
-        sa.Column("use_ssl", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        sa.Column("from_email", sa.String(length=255), nullable=True),
-        sa.Column("from_name", sa.String(length=120), server_default="ArthSaarthi", nullable=False),
-        sa.Column("frontend_url", sa.String(length=255), nullable=True),
-        sa.Column(
-            "updated_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("CURRENT_TIMESTAMP"),
-            nullable=False,
-        ),
-        sa.PrimaryKeyConstraint("id"),
-    )
-
 
 def downgrade() -> None:
-    op.drop_table("smtp_configs")
     op.drop_index("ix_email_change_tokens_user_id", table_name="email_change_tokens")
     op.drop_index("ix_email_change_tokens_token_hash", table_name="email_change_tokens")
     op.drop_table("email_change_tokens")
