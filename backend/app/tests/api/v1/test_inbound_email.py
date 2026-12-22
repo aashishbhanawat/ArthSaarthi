@@ -49,15 +49,26 @@ def test_email_connection_crud_encryption_and_imap_sync(
     user, pw = create_random_user(db, is_admin=False)
     headers = get_auth_headers(user.email, pw)
 
-    # 1. Presets include Gmail, Yahoo, Outlook (oauth2), iCloud, Zoho, Forwarding
+    # 1. Presets include Gmail, Yahoo (app_password + oauth2), Outlook (oauth2), iCloud, Zoho, Forwarding
     presets_resp = client.get("/api/v1/email-connections/presets", headers=headers)
     assert presets_resp.status_code == 200
-    provider_ids = {p["provider"] for p in presets_resp.data if hasattr(presets_resp, "data")} if False else {
-        p["provider"] for p in presets_resp.json()
-    }
+    presets_by_id = {p["provider"]: p for p in presets_resp.json()}
     assert {"gmail", "yahoo", "outlook", "icloud", "zoho", "forwarding"}.issubset(
-        provider_ids
+        presets_by_id.keys()
     )
+    assert "oauth2" in presets_by_id["yahoo"]["supported_auth_types"]
+
+    yahoo_auth_resp = client.get(
+        "/api/v1/email-connections/oauth/yahoo/authorize-url",
+        headers=headers,
+        params={
+            "client_id": "yahoo-client-123",
+            "redirect_uri": "http://localhost:3000/callback",
+        },
+    )
+    assert yahoo_auth_resp.status_code == 200
+    assert "api.login.yahoo.com/oauth2/request_auth" in yahoo_auth_resp.json()["authorize_url"]
+    assert "mail-r" in yahoo_auth_resp.json()["authorize_url"]
 
     # 2. Create connection -> secrets encrypted at rest, masked in response
     create_resp = client.post(

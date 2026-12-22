@@ -32,19 +32,20 @@ EMAIL_PROVIDER_PRESETS: List[EmailProviderPreset] = [
         imap_host="imap.mail.yahoo.com",
         imap_port=993,
         use_ssl=True,
-        supported_auth_types=["app_password"],
+        supported_auth_types=["app_password", "oauth2"],
         recommended_auth_type="app_password",
         setup_url="https://login.yahoo.com/myaccount/security/",
         setup_url_label="Open Yahoo Account Security",
         warning=(
             "Yahoo may not show the 'Generate app password' option on some accounts "
-            "or regions. If unavailable, consider auto-forwarding financial emails to a "
-            "Gmail/custom IMAP mailbox instead."
+            "or regions. If unavailable, switch Auth Type to OAuth2 (XOAUTH2) using a "
+            "Yahoo Developer App (developer.yahoo.com/apps) with 'mail-r' scope, or "
+            "use auto-forwarding to a Gmail/custom IMAP mailbox."
         ),
         steps=[
             "Enable 2-Step Verification in Yahoo Account Security.",
             "Under 'External connections' or 'App passwords', generate a password for ArthSaarthi.",
-            "Paste the generated password into the Password field below.",
+            "If App Passwords are unavailable, switch Auth Type to OAuth2 and enter your Yahoo Developer App Client ID, Client Secret, and Refresh Token.",
         ],
     ),
     EmailProviderPreset(
@@ -176,6 +177,11 @@ OAUTH_ENDPOINTS: Dict[str, Dict[str, str]] = {
         "auth_url": "https://accounts.google.com/o/oauth2/v2/auth",
         "token_url": "https://oauth2.googleapis.com/token",
         "scope": "https://mail.google.com/",
+    },
+    "yahoo": {
+        "auth_url": "https://api.login.yahoo.com/oauth2/request_auth",
+        "token_url": "https://api.login.yahoo.com/oauth2/get_token",
+        "scope": "mail-r",
     },
     "outlook": {
         "auth_url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
