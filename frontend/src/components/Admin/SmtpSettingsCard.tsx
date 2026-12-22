@@ -19,14 +19,98 @@ interface SmtpConfigData {
 
 const PROVIDER_PRESETS: Record<
   string,
-  { label: string; host: string; port: number; use_tls: boolean; use_ssl: boolean }
+  {
+    label: string;
+    host: string;
+    port: number;
+    use_tls: boolean;
+    use_ssl: boolean;
+    setupUrl?: string;
+    setupLinkLabel?: string;
+    steps: string[];
+  }
 > = {
-  gmail: { label: 'Gmail (App Password)', host: 'smtp.gmail.com', port: 587, use_tls: true, use_ssl: false },
-  yahoo: { label: 'Yahoo Mail (App Password)', host: 'smtp.mail.yahoo.com', port: 587, use_tls: true, use_ssl: false },
-  outlook: { label: 'Outlook / Microsoft 365', host: 'smtp.office365.com', port: 587, use_tls: true, use_ssl: false },
-  icloud: { label: 'iCloud Mail (App-Specific Password)', host: 'smtp.mail.me.com', port: 587, use_tls: true, use_ssl: false },
-  zoho: { label: 'Zoho Mail', host: 'smtp.zoho.in', port: 587, use_tls: true, use_ssl: false },
-  custom: { label: 'Custom SMTP', host: '', port: 587, use_tls: true, use_ssl: false },
+  gmail: {
+    label: 'Gmail (App Password)',
+    host: 'smtp.gmail.com',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    setupUrl: 'https://myaccount.google.com/apppasswords',
+    setupLinkLabel: 'Open Google App Passwords',
+    steps: [
+      'Ensure 2-Step Verification is enabled on your Google Account.',
+      'Click "Open Google App Passwords" above, enter an app name (e.g. ArthSaarthi), and click Create.',
+      'Paste the generated 16-character password (no spaces) into SMTP Password below and use your full Gmail address as Username & From Email.',
+    ],
+  },
+  yahoo: {
+    label: 'Yahoo Mail (App Password)',
+    host: 'smtp.mail.yahoo.com',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    setupUrl: 'https://login.yahoo.com/myaccount/security/app-password',
+    setupLinkLabel: 'Open Yahoo Account Security',
+    steps: [
+      'Enable 2-Step Verification in Yahoo Account Security first (the App Password option only appears after 2SV is enabled).',
+      'Click "Open Yahoo Account Security" above, scroll to "External app passwords" / "Generate app password", select "Other App", and name it ArthSaarthi.',
+      'Copy the generated password into SMTP Password below. (Note: Yahoo disables App Passwords on some newer/regional accounts — if missing, use Gmail/Zoho or OAuth2.)',
+    ],
+  },
+  outlook: {
+    label: 'Outlook / Microsoft 365',
+    host: 'smtp.office365.com',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    setupUrl: 'https://account.live.com/proofs/manage/additional',
+    setupLinkLabel: 'Open Microsoft Security Settings',
+    steps: [
+      'Note: Personal Outlook.com / Hotmail accounts have deprecated basic SMTP passwords; Microsoft 365 / OAuth2 (XOAUTH2) is recommended.',
+      'For eligible Microsoft 365 accounts with 2FA, open Microsoft Security Settings above → "Create a new app password" and paste it below.',
+      'Use your full Outlook/M365 email as both SMTP Username and From Email.',
+    ],
+  },
+  icloud: {
+    label: 'iCloud Mail (App-Specific Password)',
+    host: 'smtp.mail.me.com',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    setupUrl: 'https://appleid.apple.com/account/manage',
+    setupLinkLabel: 'Open Apple Account Management',
+    steps: [
+      'Open Apple Account Management above and sign in.',
+      'Go to Sign-In and Security → App-Specific Passwords → Generate an app-specific password for ArthSaarthi.',
+      'Use your @icloud.com (or @me.com) email as Username & From Email and paste the generated password below.',
+    ],
+  },
+  zoho: {
+    label: 'Zoho Mail',
+    host: 'smtp.zoho.in',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    setupUrl: 'https://accounts.zoho.com/home#security/app_password',
+    setupLinkLabel: 'Open Zoho App Passwords',
+    steps: [
+      'Enable Two-Factor Authentication in Zoho Accounts.',
+      'Click "Open Zoho App Passwords" above (use accounts.zoho.in if your account is on the India DC) → Application-Specific Passwords → Generate New Password.',
+      'Use smtp.zoho.in (India) or smtp.zoho.com (Global) as SMTP Host and your Zoho email as Username & From Email.',
+    ],
+  },
+  custom: {
+    label: 'Custom SMTP',
+    host: '',
+    port: 587,
+    use_tls: true,
+    use_ssl: false,
+    steps: [
+      'Enter your SMTP server host and port (usually 587 for STARTTLS or 465 for SSL).',
+      'Provide your SMTP username, password, and From Email address, then click Save and Send Test Email.',
+    ],
+  },
 };
 
 export const SmtpSettingsCard: React.FC = () => {
@@ -196,6 +280,31 @@ export const SmtpSettingsCard: React.FC = () => {
             />
           </div>
         </div>
+
+        {PROVIDER_PRESETS[provider] && (
+          <div className="rounded-md bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 p-3 text-xs text-blue-900 dark:text-blue-200 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                Setup Steps — {PROVIDER_PRESETS[provider].label}
+              </span>
+              {PROVIDER_PRESETS[provider].setupUrl && (
+                <a
+                  href={PROVIDER_PRESETS[provider].setupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-blue-700 dark:text-blue-300 underline hover:opacity-80"
+                >
+                  {PROVIDER_PRESETS[provider].setupLinkLabel} ↗
+                </a>
+              )}
+            </div>
+            <ol className="list-decimal list-inside space-y-0.5 opacity-90">
+              {PROVIDER_PRESETS[provider].steps.map((step, idx) => (
+                <li key={idx}>{step}</li>
+              ))}
+            </ol>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
