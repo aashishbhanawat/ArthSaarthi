@@ -10,7 +10,7 @@ from datetime import date
 from enum import Enum
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ _optional_oauth2 = OAuth2PasswordBearer(
 
 
 def _require_admin_in_non_android(
+    request: Request,
     db: Session = Depends(get_db),
     token: Optional[str] = Depends(_optional_oauth2),
 ) -> Optional[models.User]:
@@ -39,7 +40,7 @@ def _require_admin_in_non_android(
         return None
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    user = get_current_user(db=db, token=token)
+    user = get_current_user(request=request, db=db, token=token)
     return get_current_admin_user(current_user=user)
 
 

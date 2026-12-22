@@ -67,7 +67,11 @@ def get_current_user(
         # Re-raise other runtime errors
         raise
 
-    if token_data.exp and not request.url.path.endswith("/auth/logout"):
+    if (
+        request is not None
+        and token_data.exp
+        and not request.url.path.endswith("/auth/logout")
+    ):
         now_ts = int(datetime.now(timezone.utc).timestamp())
         remaining_seconds = token_data.exp - now_ts
         effective_threshold_mins = min(
@@ -112,7 +116,9 @@ async def get_path_portfolio_id(portfolio_id: uuid.UUID) -> Dict[str, uuid.UUID]
 
 
 def get_current_user_for_extension_import(
-    db: Session = Depends(get_db), token: str = Depends(reusable_oauth2)
+    request: Request,
+    db: Session = Depends(get_db),
+    token: str = Depends(reusable_oauth2),
 ) -> User:
     """Authenticate either a scoped Extension Sync Token (`as_sync_...`) or a standard JWT."""
     if token.startswith("as_sync_"):
@@ -154,4 +160,4 @@ def get_current_user_for_extension_import(
         db.add(sync_tok)
         db.commit()
         return user
-    return get_current_user(db=db, token=token)
+    return get_current_user(request=request, db=db, token=token)
