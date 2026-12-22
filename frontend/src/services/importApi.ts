@@ -8,6 +8,9 @@ import {
     FDImportCommit,
     SyncToken,
     SyncTokenCreated,
+    ExtensionSyncStatus,
+    ExtensionSyncPayloadItem,
+    ExtensionSyncResponse,
 } from '../types/import';
 import { Msg } from '../types/msg';
 
@@ -114,5 +117,28 @@ export const createSyncToken = async (name: string): Promise<SyncTokenCreated> =
 
 export const revokeSyncToken = async (tokenId: string): Promise<Msg> => {
     const response = await apiClient.delete(`/api/v1/auth/sync-tokens/${tokenId}`);
+    return response.data;
+};
+
+export const getExtensionSyncStatus = async (
+    brokerName: string
+): Promise<ExtensionSyncStatus> => {
+    const response = await apiClient.get('/api/v1/import-sessions/extension/status', {
+        params: { broker_name: brokerName },
+    });
+    return response.data;
+};
+
+export const syncExtensionTransactions = async (payload: {
+    broker_name: string;
+    transactions: ExtensionSyncPayloadItem[];
+    default_portfolio_id?: string | null;
+    from_date?: string | null;
+    to_date?: string | null;
+}): Promise<ExtensionSyncResponse> => {
+    const response = await apiClient.post(
+        '/api/v1/import-sessions/extension/sync',
+        payload
+    );
     return response.data;
 };

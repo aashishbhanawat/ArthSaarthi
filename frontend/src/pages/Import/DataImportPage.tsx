@@ -5,6 +5,7 @@ import { useCreateImportSession, useCreateFDImportSession } from '../../hooks/us
 import { ArrowUpTrayIcon, LockClosedIcon } from '@heroicons/react/24/solid';
 import { AxiosError } from 'axios';
 import { BrokerApiSyncCard } from '../../components/Import/BrokerApiSyncCard';
+import DesktopBrokerSyncCard from '../../components/Import/DesktopBrokerSyncCard';
 import ExtensionSyncTokenCard from '../../components/Import/ExtensionSyncTokenCard';
 
 const DataImportPage: React.FC = () => {
@@ -267,7 +268,10 @@ const DataImportPage: React.FC = () => {
             {/* Direct Broker API Sync Card */}
             <BrokerApiSyncCard portfolios={portfolios} isLoadingPortfolios={isLoadingPortfolios} />
 
-            {/* Lightweight Browser Extension Sync Card */}
+            {/* Built-in Desktop Broker Sync Card (Electron only, no extension needed) */}
+            <DesktopBrokerSyncCard />
+
+            {/* Lightweight Browser Extension Sync Card (kept as fallback in Desktop mode) */}
             <ExtensionSyncTokenCard />
         </div>
     );

@@ -46,6 +46,13 @@
       {
         "from": "public/ArthSaarthi.png",
         "to": "tray-icon.png"
+      },
+      {
+        "from": "../extension/src/adapters",
+        "to": "extension/src/adapters",
+        "filter": [
+          "registry.js"
+        ]
       }
     ],
     "icon": "public/ArthSaarthi.png",

@@ -450,6 +450,44 @@ class CRUDTransaction(CRUDBase[Transaction, TransactionCreate, TransactionUpdate
             .first()
         )
 
+    def get_duplicate_portfolio_ids(
+        self,
+        db: Session,
+        *,
+        portfolio_ids: List[uuid.UUID],
+        asset_id: uuid.UUID,
+        transaction_date: datetime,
+        transaction_type: str,
+        quantity: Decimal,
+        price_per_unit: Decimal,
+    ) -> List[uuid.UUID]:
+        if not portfolio_ids:
+            return []
+        price_tolerance = price_per_unit * Decimal("0.005")
+        price_low = price_per_unit - price_tolerance
+        price_high = price_per_unit + price_tolerance
+
+        qty_tolerance = quantity * Decimal("0.001")
+        qty_low = quantity - qty_tolerance
+        qty_high = quantity + qty_tolerance
+
+        rows = (
+            db.query(self.model.portfolio_id)
+            .filter(
+                self.model.portfolio_id.in_(portfolio_ids),
+                self.model.asset_id == asset_id,
+                self.model.transaction_date == transaction_date,
+                self.model.transaction_type == transaction_type,
+                self.model.quantity >= qty_low,
+                self.model.quantity <= qty_high,
+                self.model.price_per_unit >= price_low,
+                self.model.price_per_unit <= price_high,
+            )
+            .distinct()
+            .all()
+        )
+        return [r[0] for r in rows]
+
     def get_available_lots(
         self,
         db: Session,

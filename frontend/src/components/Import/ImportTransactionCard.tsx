@@ -64,9 +64,14 @@ const ImportTransactionCard: React.FC<ImportTransactionCardProps> = ({
                         </span>
                     </div>
 
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate mb-1">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate mb-0.5">
                         {transaction.ticker_symbol}
                     </h3>
+                    {transaction.name && transaction.name !== transaction.ticker_symbol && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400 truncate mb-1" title={transaction.name}>
+                            {transaction.name}
+                        </p>
+                    )}
 
                     <div className="grid grid-cols-2 gap-y-1 mt-2">
                         <div className="text-xs text-gray-500 dark:text-gray-400">Qty:</div>

@@ -7,6 +7,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   openReleasePage: (url) => ipcRenderer.invoke('open-release-page', url),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
+  // Built-in Desktop Broker Sync API (reuses extension/src/adapters/registry.js)
+  getBrokerSyncAdapters: () => ipcRenderer.invoke('broker-sync-get-brokers'),
+  openBrokerSyncWindow: (payload) => ipcRenderer.invoke('broker-sync-open', payload),
+  extractBrokerSyncTrades: (payload) => ipcRenderer.invoke('broker-sync-extract', payload),
+  onBrokerSyncResult: (callback) => {
+    const listener = (event, data) => callback(data);
+    ipcRenderer.on('broker-sync-result', listener);
+    return () => ipcRenderer.removeListener('broker-sync-result', listener);
+  },
 });
 
 // Splash screen specific API

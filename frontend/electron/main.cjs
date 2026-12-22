@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, Menu, Tray, nativeImage, session } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
 const portfinder = require('portfinder');
 const http = require('http');
@@ -10,6 +11,106 @@ let splashWindow;
 let storedBackendPort;
 let tray = null;
 let isQuitting = false;
+let brokerRegistryPromise = null;
+const brokerWindows = new Map();
+const brokerSyncParams = new Map();
+
+function getBrokerPartition(brokerId) {
+  if (brokerId.startsWith('zerodha_')) return 'persist:broker-zerodha';
+  if (brokerId.startsWith('icici_direct')) return 'persist:broker-icici';
+  if (brokerId === 'groww') return 'persist:broker-groww';
+  return `persist:broker-${brokerId}`;
+}
+
+async function loadBrokerRegistry() {
+  if (!brokerRegistryPromise) {
+    brokerRegistryPromise = (async () => {
+      const isDev = (await import('electron-is-dev')).default;
+      const registryPath = isDev
+        ? path.join(__dirname, '../../extension/src/adapters/registry.js')
+        : path.join(process.resourcesPath, 'extension', 'src', 'adapters', 'registry.js');
+      return import(pathToFileURL(registryPath).href);
+    })();
+  }
+  return brokerRegistryPromise;
+}
+
+function buildBrokerToolbarHtml(label, { isDomOnly = false, supportsExtract = true } = {}) {
+  const hint = !supportsExtract
+    ? 'Log in, go to Statement → SEBI CAS (Download Excel/PDF), then upload it in Data Import (MFCentral CAS).'
+    : isDomOnly
+    ? 'Log in, pick dates &amp; click View, then click Fetch &amp; Import Trades →'
+    : 'Log in below, then click Fetch &amp; Import Trades →';
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body {
+    height: 48px;
+    background: #1e293b;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    border-bottom: 1px solid #334155;
+    user-select: none;
+  }
+  .left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge {
+    background: #4f46e5;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .label { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hint { font-size: 12px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  button {
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+  }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .btn-fetch { background: #10b981; color: #052e16; }
+  .btn-fetch:hover:not(:disabled) { background: #34d399; }
+  .btn-back { background: #334155; color: #f8fafc; }
+  .btn-back:hover { background: #475569; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <span class="badge">ArthSaarthi Sync</span>
+    <span class="label">${label.replace(/[<>&]/g, '')}</span>
+    <span class="hint">${hint}</span>
+  </div>
+  <div class="actions">
+    ${
+      supportsExtract
+        ? `<button id="fetchBtn" class="btn-fetch" onclick="window.location.href='arthsaarthi-sync://fetch'">Fetch &amp; Import Trades</button>`
+        : ''
+    }
+    <button class="btn-back" onclick="window.location.href='arthsaarthi-sync://back'">Back to ArthSaarthi</button>
+  </div>
+</body>
+</html>`;
+}
+
+function getCleanChromeUserAgent(targetSession) {
+  return targetSession
+    .getUserAgent()
+    .replace(/\s*Electron\/[^\s]+/g, '')
+    .replace(/\s*ArthSaarthi\/[^\s]+/g, '');
+}
 
 app.setName('ArthSaarthi');
 
@@ -471,6 +572,306 @@ async function createMainWindow(backendPort) {
   ipcMain.removeHandler('get-app-version');
   ipcMain.handle('get-app-version', () => {
     return app.getVersion();
+  });
+
+  // Built-in Desktop Broker Sync handlers (reuses extension/src/adapters/registry.js)
+  ipcMain.removeHandler('broker-sync-get-brokers');
+  ipcMain.handle('broker-sync-get-brokers', async () => {
+    const registry = await loadBrokerRegistry();
+    return Object.values(registry.BROKER_ADAPTERS).map((adapter) => ({
+      id: adapter.id,
+      label: adapter.label,
+      loginUrl: adapter.loginUrl,
+      hint: adapter.hint,
+      supportsExtract: adapter.id !== 'mfcentral',
+    }));
+  });
+
+  const runBrokerExtraction = async (brokerId, fromDate, toDate, explicitView = null) => {
+    const registry = await loadBrokerRegistry();
+    const adapter = registry.BROKER_ADAPTERS[brokerId];
+    if (!adapter) {
+      return { loggedIn: false, error: `Unsupported broker: ${brokerId}`, transactions: [], rawCount: 0 };
+    }
+
+    const existingEntry = brokerWindows.get(brokerId);
+    let brokerWebContents =
+      explicitView && !explicitView.webContents.isDestroyed()
+        ? explicitView.webContents
+        : existingEntry && !existingEntry.win.isDestroyed() && !existingEntry.brokerView.webContents.isDestroyed()
+        ? existingEntry.brokerView.webContents
+        : null;
+    let tempHiddenWin = null;
+    if (!brokerWebContents) {
+      // Fall back to a hidden window sharing the saved persistent session so users
+      // can sync silently or close the login window after authenticating.
+      const partition = getBrokerPartition(brokerId);
+      const brokerSession = session.fromPartition(partition);
+      brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
+      tempHiddenWin = new BrowserWindow({
+        width: 1180,
+        height: 820,
+        show: false,
+        webPreferences: {
+          partition,
+          nodeIntegration: false,
+          contextIsolation: true,
+          sandbox: true,
+        },
+      });
+      brokerWebContents = tempHiddenWin.webContents;
+      try {
+        await tempHiddenWin.loadURL(adapter.loginUrl);
+      } catch (err) {
+        if (!tempHiddenWin.isDestroyed()) tempHiddenWin.destroy();
+        return {
+          loggedIn: false,
+          error: err?.message || `Could not load ${adapter.label}.`,
+          transactions: [],
+          rawCount: 0,
+        };
+      }
+    }
+
+    const script = `(${registry.extractTradesFromPage.toString()})(${JSON.stringify(
+      brokerId
+    )}, ${JSON.stringify(fromDate)}, ${JSON.stringify(toDate)})`;
+
+    let result;
+    try {
+      result = await brokerWebContents.executeJavaScript(script, true);
+    } catch (err) {
+      return {
+        loggedIn: false,
+        error: err?.message || 'Failed to read broker page.',
+        transactions: [],
+        rawCount: 0,
+      };
+    } finally {
+      if (tempHiddenWin && !tempHiddenWin.isDestroyed()) {
+        tempHiddenWin.destroy();
+      }
+    }
+
+    if (!result?.loggedIn) {
+      return {
+        loggedIn: false,
+        error: result?.error || 'Broker session not logged in. Please log in and retry.',
+        transactions: [],
+        rawCount: 0,
+      };
+    }
+
+    const rawRows = Array.isArray(result.rows) ? result.rows : [];
+    if (result.error && rawRows.length === 0) {
+      return {
+        loggedIn: true,
+        error: result.error,
+        transactions: [],
+        rawCount: 0,
+      };
+    }
+
+    const transactions = registry.normalizeTransactions(rawRows, brokerId);
+    let error = null;
+    if (transactions.length === 0 && rawRows.length > 0) {
+      const sampleKeys = Object.keys(rawRows[0] || {}).slice(0, 12).join(', ');
+      error = `Found ${rawRows.length} rows but none matched fields (keys: ${sampleKeys}).`;
+    }
+
+    return {
+      loggedIn: true,
+      error,
+      transactions,
+      rawCount: rawRows.length,
+    };
+  };
+
+  ipcMain.removeHandler('broker-sync-open');
+  ipcMain.handle('broker-sync-open', async (event, arg) => {
+    const brokerId = typeof arg === 'string' ? arg : arg?.brokerId;
+    const fromDate = typeof arg === 'object' && arg?.fromDate ? arg.fromDate : '';
+    const toDate = typeof arg === 'object' && arg?.toDate ? arg.toDate : '';
+    brokerSyncParams.set(brokerId, { fromDate, toDate });
+
+    const registry = await loadBrokerRegistry();
+    const adapter = registry.BROKER_ADAPTERS[brokerId];
+    if (!adapter) {
+      throw new Error(`Unsupported broker: ${brokerId}`);
+    }
+
+    const existing = brokerWindows.get(brokerId);
+    if (existing && !existing.win.isDestroyed()) {
+      if (existing.win.isMinimized()) existing.win.restore();
+      existing.win.show();
+      existing.win.focus();
+      return {
+        ok: true,
+        url: existing.brokerView.webContents.getURL(),
+        title: existing.win.getTitle(),
+      };
+    }
+
+    const partition = getBrokerPartition(brokerId);
+    const brokerSession = session.fromPartition(partition);
+    brokerSession.setUserAgent(getCleanChromeUserAgent(brokerSession));
+
+    const TOOLBAR_HEIGHT = 48;
+    const brokerWin = new BaseWindow({
+      width: 1180,
+      height: 820,
+      title: `ArthSaarthi Broker Sync — ${adapter.label}`,
+      autoHideMenuBar: true,
+    });
+
+    const toolbarView = new WebContentsView({
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+
+    const brokerView = new WebContentsView({
+      webPreferences: {
+        partition,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+      },
+    });
+
+    brokerWin.contentView.addChildView(toolbarView);
+    brokerWin.contentView.addChildView(brokerView);
+
+    const layoutViews = () => {
+      if (brokerWin.isDestroyed()) return;
+      const { width, height } = brokerWin.getContentBounds();
+      toolbarView.setBounds({ x: 0, y: 0, width, height: TOOLBAR_HEIGHT });
+      brokerView.setBounds({
+        x: 0,
+        y: TOOLBAR_HEIGHT,
+        width,
+        height: Math.max(0, height - TOOLBAR_HEIGHT),
+      });
+    };
+    layoutViews();
+    brokerWin.on('resize', layoutViews);
+
+    const setToolbarBusy = (busy) => {
+      if (brokerWin.isDestroyed() || toolbarView.webContents.isDestroyed()) return;
+      toolbarView.webContents
+        .executeJavaScript(
+          `(() => {
+            const b = document.getElementById('fetchBtn');
+            if (!b) return;
+            b.disabled = ${busy ? 'true' : 'false'};
+            b.textContent = ${JSON.stringify(busy ? 'Fetching...' : 'Fetch & Import Trades')};
+          })()`
+        )
+        .catch(() => {});
+    };
+
+    const handleInWindowFetch = async () => {
+      const { dialog } = require('electron');
+      const params = brokerSyncParams.get(brokerId) || { fromDate, toDate };
+      setToolbarBusy(true);
+      let extraction;
+      try {
+        extraction = await runBrokerExtraction(
+          brokerId,
+          params.fromDate,
+          params.toDate,
+          brokerView
+        );
+      } finally {
+        setToolbarBusy(false);
+      }
+
+      if (!extraction.loggedIn || (extraction.error && extraction.transactions.length === 0)) {
+        dialog.showMessageBox(brokerWin, {
+          type: 'warning',
+          title: 'ArthSaarthi Sync',
+          message: extraction.error || 'Please log in to the broker portal and retry.',
+        });
+        return;
+      }
+
+      if (extraction.transactions.length === 0) {
+        dialog.showMessageBox(brokerWin, {
+          type: 'info',
+          title: 'ArthSaarthi Sync',
+          message: `No trades found in date range (${params.fromDate} to ${params.toDate}).`,
+        });
+        return;
+      }
+
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.webContents.send('broker-sync-result', {
+          brokerId,
+          fromDate: params.fromDate,
+          toDate: params.toDate,
+          transactions: extraction.transactions,
+        });
+      }
+      if (!brokerWin.isDestroyed()) {
+        brokerWin.close();
+      }
+    };
+
+    toolbarView.webContents.on('will-navigate', (navEvent, navUrl) => {
+      if (navUrl.startsWith('arthsaarthi-sync://')) {
+        navEvent.preventDefault();
+        if (navUrl === 'arthsaarthi-sync://fetch') {
+          handleInWindowFetch();
+        } else if (navUrl === 'arthsaarthi-sync://back') {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.show();
+            mainWindow.focus();
+          }
+        }
+      }
+    });
+
+    const toolbarHtml = buildBrokerToolbarHtml(adapter.label, {
+      isDomOnly: brokerId.startsWith('icici_direct'),
+      supportsExtract: brokerId !== 'mfcentral',
+    });
+    await toolbarView.webContents.loadURL(
+      `data:text/html;charset=utf-8,${encodeURIComponent(toolbarHtml)}`
+    );
+
+    // Keep broker SSO / report redirects (e.g. ICICI secure -> ireports) inside this view
+    brokerView.webContents.setWindowOpenHandler(({ url }) => {
+      if (adapter.hostPattern.test(url)) {
+        brokerView.webContents.loadURL(url);
+      } else {
+        const { shell } = require('electron');
+        shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
+
+    brokerWin.on('closed', () => {
+      const entry = brokerWindows.get(brokerId);
+      if (entry && entry.win === brokerWin) {
+        brokerWindows.delete(brokerId);
+      }
+    });
+
+    brokerWindows.set(brokerId, { win: brokerWin, brokerView });
+    await brokerView.webContents.loadURL(adapter.loginUrl);
+    return { ok: true, url: brokerView.webContents.getURL(), title: brokerWin.getTitle() };
+  });
+
+  ipcMain.removeHandler('broker-sync-extract');
+  ipcMain.handle('broker-sync-extract', async (event, { brokerId, fromDate, toDate }) => {
+    brokerSyncParams.set(brokerId, { fromDate, toDate });
+    return runBrokerExtraction(brokerId, fromDate, toDate);
   });
 
   if (isDev) {

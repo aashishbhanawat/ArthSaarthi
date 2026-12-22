@@ -216,7 +216,7 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
     return m ? decodeURIComponent(m[1]) : '';
   };
 
-  const extractRowsFromDomTables = () => {
+  const extractRowsFromDomTables = (ignoreDateFilter = false) => {
     const docs = [document];
     for (const ifr of Array.from(document.querySelectorAll('iframe'))) {
       try {
@@ -231,11 +231,9 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
       )
     );
     const extracted = [];
-    for (const table of tables) {
-      const headerCells = Array.from(
-        table.querySelectorAll('thead th, tr:first-child th, [role="columnheader"], mat-header-cell')
-      );
-      if (headerCells.length < 4) continue;
+    let pendingHeaders = null;
+
+    const parseHeaders = (headerCells) => {
       const headers = headerCells.map((th) => th.innerText.trim().toLowerCase());
       const symIdx = headers.findIndex((h) => /symbol|instrument|stock|scrip|scheme|fund|security/.test(h));
       const dateIdx = headers.findIndex((h) => /date|time/.test(h));
@@ -243,12 +241,34 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
       const qtyIdx = headers.findIndex((h) => /qty|quantity|units/.test(h));
       const priceIdx = headers.findIndex((h) => /price|rate|nav|avg/.test(h));
       const isinIdx = headers.findIndex((h) => /isin/.test(h));
-      if (symIdx === -1 || qtyIdx === -1 || priceIdx === -1) continue;
-
       const statusIdx = headers.findIndex((h) => /status/.test(h));
+      if (symIdx === -1 || qtyIdx === -1 || priceIdx === -1) return null;
+      return { symIdx, dateIdx, typeIdx, qtyIdx, priceIdx, isinIdx, statusIdx };
+    };
+
+    for (const table of tables) {
+      const headerCells = Array.from(
+        table.querySelectorAll('thead th, tr:first-child th, [role="columnheader"], mat-header-cell')
+      );
+      let cols = headerCells.length >= 4 ? parseHeaders(headerCells) : null;
       const bodyRows = Array.from(
         table.querySelectorAll('tbody tr, [role="row"]:not(:first-child), mat-row')
       );
+
+      // Handle split header/body tables (e.g. sticky-header UI tables)
+      if (cols && bodyRows.length === 0) {
+        pendingHeaders = cols;
+        continue;
+      }
+      if (!cols && bodyRows.length > 0 && pendingHeaders) {
+        cols = pendingHeaders;
+        pendingHeaders = null;
+      } else {
+        pendingHeaders = null;
+      }
+      if (!cols) continue;
+
+      const { symIdx, dateIdx, typeIdx, qtyIdx, priceIdx, isinIdx, statusIdx } = cols;
       for (const tr of bodyRows) {
         const tds = Array.from(
           tr.querySelectorAll('td, [role="cell"], [role="gridcell"], mat-cell')
@@ -275,7 +295,7 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
               jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
               jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
             };
-            const mmm = rawDate.match(/(\d{1,2})[-\s]([A-Za-z]{3,})[-\s,](\d{4})/);
+            const mmm = rawDate.match(/(\d{1,2})[-\s]+([A-Za-z]{3,})[-\s,]+(\d{4})/);
             if (mmm) {
               const mm = monMap[mmm[2].slice(0, 3).toLowerCase()];
               if (mm) txDate = `${mmm[3]}-${mm}-${mmm[1].padStart(2, '0')}`;
@@ -288,8 +308,10 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
           }
         }
         if (!txDate || !(qty > 0) || !(price > 0)) continue;
-        if (fromDate && txDate < fromDate) continue;
-        if (toDate && txDate > toDate) continue;
+        if (!ignoreDateFilter) {
+          if (fromDate && txDate < fromDate) continue;
+          if (toDate && txDate > toDate) continue;
+        }
         extracted.push({
           ticker_symbol: tds[symIdx].split('\n')[0].trim(),
           transaction_date: txDate,
@@ -312,29 +334,40 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
       let lastResp = null;
       let lastJson = null;
 
+      const extractPageRows = (json) => {
+        const rawResult = json?.data?.result;
+        return (
+          (Array.isArray(rawResult) ? rawResult : null) ||
+          (rawResult && typeof rawResult === 'object'
+            ? rawResult.rows || rawResult.trades || rawResult.data || rawResult.items
+            : null) ||
+          json?.data?.rows ||
+          json?.data?.trades ||
+          (Array.isArray(json?.data) ? json.data : null) ||
+          json?.result ||
+          []
+        );
+      };
+
       for (let page = 1; page <= 200; page++) {
         const url = `/api/reports/tradebook?segment=EQ&from_date=${encodeURIComponent(fromDate)}&to_date=${encodeURIComponent(toDate)}&page=${page}`;
         let json = null;
         let resp = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < 10; attempt++) {
           resp = await fetch(url, { credentials: 'include', headers });
           if (!resp.ok) break;
           json = await resp.json();
           const state = String(json?.data?.state || '').toUpperCase();
-          if (state !== 'PENDING' && state !== 'PROCESSING') break;
+          const isPending =
+            /PENDING|PROCESSING|STARTED|QUEUED|INITIATED|PROGRESS/.test(state);
+          if (!isPending) break;
           await new Promise((r) => setTimeout(r, 800));
         }
         lastResp = resp;
         lastJson = json;
         if (!resp || !resp.ok || !json) break;
 
-        const pageRows =
-          json?.data?.result ||
-          json?.data?.rows ||
-          json?.data?.trades ||
-          (Array.isArray(json?.data) ? json.data : null) ||
-          json?.result ||
-          [];
+        const pageRows = extractPageRows(json);
         if (!Array.isArray(pageRows) || pageRows.length === 0) break;
         allRows.push(...pageRows);
 
@@ -346,22 +379,24 @@ export async function extractTradesFromPage(brokerId, fromDate, toDate) {
       if (allRows.length > 0) {
         return { loggedIn: true, rows: allRows };
       }
+      const domRows = extractRowsFromDomTables(false);
+      if (domRows.length > 0) return { loggedIn: true, rows: domRows };
+      const domRowsAnyDate = extractRowsFromDomTables(true);
+      if (domRowsAnyDate.length > 0) return { loggedIn: true, rows: domRowsAnyDate };
+
       if (lastResp && lastResp.ok && lastJson) {
-        const domRows = extractRowsFromDomTables();
-        if (domRows.length > 0) return { loggedIn: true, rows: domRows };
-        const dataKeys =
-          lastJson?.data && typeof lastJson.data === 'object'
-            ? Object.keys(lastJson.data).join(',')
-            : typeof lastJson?.data;
+        const stateStr = String(lastJson?.data?.state || 'none');
+        const resVal = lastJson?.data?.result;
+        const resDesc = Array.isArray(resVal)
+          ? `arr(${resVal.length})`
+          : typeof resVal;
         const tblCount = document.querySelectorAll('table').length;
         return {
           loggedIn: true,
           rows: [],
-          error: `0 trades extracted (API data keys: ${dataKeys || 'none'}, DOM tables: ${tblCount}). Ensure trades are visible on Reports -> Tradebook.`,
+          error: `0 trades extracted (API state: ${stateStr}, result: ${resDesc}, DOM tables: ${tblCount}). Ensure trades are visible on Reports -> Tradebook.`,
         };
       }
-      const domRows = extractRowsFromDomTables();
-      if (domRows.length > 0) return { loggedIn: true, rows: domRows };
       if (lastResp && lastResp.status === 401) return { loggedIn: false, rows: [] };
       return {
         loggedIn: true,

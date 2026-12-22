@@ -26,10 +26,46 @@ const ImportPreviewPage: React.FC = () => {
     const { data: previewData, isLoading: isLoadingPreview, error: previewError } = useImportSessionPreview(sessionId!, aliasesToCreate);
     const commitMutation = useCommitImportSession();
 
-    const allSelectableTransactions = useMemo(() => {
+    const allSelectableRows = useMemo(() => {
         if (!previewData) return [];
-        return [...previewData.valid_new, ...previewData.duplicates];
+        return [
+            ...previewData.valid_new.map((tx, idx) => ({
+                tx,
+                initialDuplicate: false,
+                rowId: idx,
+            })),
+            ...previewData.duplicates.map((tx, idx) => ({
+                tx,
+                initialDuplicate: true,
+                rowId: previewData.valid_new.length + idx,
+            })),
+        ];
     }, [previewData]);
+
+    const isRowDuplicateForPortfolio = (
+        row: { tx: ParsedTransaction; initialDuplicate: boolean },
+        targetPortfolioId: string
+    ) => {
+        if (Array.isArray(row.tx.duplicate_portfolio_ids)) {
+            return row.tx.duplicate_portfolio_ids.includes(targetPortfolioId);
+        }
+        return row.initialDuplicate;
+    };
+
+    const { dynamicNewRows, dynamicDuplicateRows } = useMemo(() => {
+        const defaultPid = session?.portfolio_id || '';
+        const newRows: typeof allSelectableRows = [];
+        const dupRows: typeof allSelectableRows = [];
+        for (const row of allSelectableRows) {
+            const targetPid = rowPortfolioOverrides[row.rowId] || row.tx.portfolio_id || defaultPid;
+            if (isRowDuplicateForPortfolio(row, targetPid)) {
+                dupRows.push(row);
+            } else {
+                newRows.push(row);
+            }
+        }
+        return { dynamicNewRows: newRows, dynamicDuplicateRows: dupRows };
+    }, [allSelectableRows, rowPortfolioOverrides, session?.portfolio_id]);
 
     // When data loads, pre-select all valid new transactions
     useEffect(() => {
@@ -41,15 +77,15 @@ const ImportPreviewPage: React.FC = () => {
     }, [previewData?.valid_new]);
 
     useEffect(() => {
-        if (session && allSelectableTransactions.length > 0) {
+        if (session && allSelectableRows.length > 0) {
             const initialMap: Record<number, string> = {};
-            allSelectableTransactions.forEach((tx, idx) => {
-                initialMap[idx] = tx.portfolio_id || session.portfolio_id;
+            allSelectableRows.forEach(({ tx, rowId }) => {
+                initialMap[rowId] = tx.portfolio_id || session.portfolio_id;
             });
             setRowPortfolioOverrides(initialMap);
             setBulkPortfolioId(session.portfolio_id);
         }
-    }, [allSelectableTransactions, session]);
+    }, [allSelectableRows, session]);
 
     const hasCommittedTransactions =
         commitMutation.data?.msg.startsWith("Successfully committed") &&
@@ -81,11 +117,10 @@ const ImportPreviewPage: React.FC = () => {
     };
 
     const handleToggleSelectAll = () => {
-        if (selectedTransactionIndices.size === allSelectableTransactions.length) {
+        if (selectedTransactionIndices.size === allSelectableRows.length) {
             setSelectedTransactionIndices(new Set()); // Deselect all
         } else {
-            // Performance: Using .keys() is faster and uses less memory than .map() for extracting array indices
-            const allIndices = new Set(allSelectableTransactions.keys());
+            const allIndices = new Set(allSelectableRows.map((r) => r.rowId));
             setSelectedTransactionIndices(allIndices); // Select all
         }
     };
@@ -106,14 +141,38 @@ const ImportPreviewPage: React.FC = () => {
         setAliasesToCreate(prev => [...prev.filter(a => a.alias_symbol !== alias.alias_symbol), alias]);
     };
 
+    const handleChangeRowPortfolio = (rowId: number, nextPortfolioId: string) => {
+        const row = allSelectableRows.find((r) => r.rowId === rowId);
+        if (row) {
+            const prevPid = rowPortfolioOverrides[rowId] || row.tx.portfolio_id || session.portfolio_id;
+            const wasDup = isRowDuplicateForPortfolio(row, prevPid);
+            const nowDup = isRowDuplicateForPortfolio(row, nextPortfolioId);
+            if (wasDup && !nowDup) {
+                setSelectedTransactionIndices((prev) => new Set([...prev, rowId]));
+            } else if (!wasDup && nowDup) {
+                setSelectedTransactionIndices((prev) => {
+                    const next = new Set(prev);
+                    next.delete(rowId);
+                    return next;
+                });
+            }
+        }
+        setRowPortfolioOverrides((prev) => ({
+            ...prev,
+            [rowId]: nextPortfolioId,
+        }));
+    };
+
     const handleCommit = () => {
         if (sessionId && session.portfolio_id) {
-            const transactions_to_commit = allSelectableTransactions
-                .map((tx, index) => ({
-                    ...tx,
-                    portfolio_id: rowPortfolioOverrides[index] || tx.portfolio_id || session.portfolio_id,
-                }))
-                .filter((_, index) => selectedTransactionIndices.has(index));
+            const transactions_to_commit = allSelectableRows
+                .filter(({ rowId }) => selectedTransactionIndices.has(rowId))
+                .map(({ tx, rowId }) => {
+                    const targetPid = rowPortfolioOverrides[rowId] || tx.portfolio_id || session.portfolio_id;
+                    return targetPid && targetPid !== session.portfolio_id
+                        ? { ...tx, portfolio_id: targetPid }
+                        : tx;
+                });
             commitMutation.mutate({
                 sessionId,
                 portfolioId: session.portfolio_id,
@@ -127,6 +186,17 @@ const ImportPreviewPage: React.FC = () => {
 
     const handleBulkAssignPortfolio = () => {
         if (!bulkPortfolioId) return;
+        const newlyNonDup: number[] = [];
+        const newlyDup: number[] = [];
+        selectedTransactionIndices.forEach((rowId) => {
+            const row = allSelectableRows.find((r) => r.rowId === rowId);
+            if (!row) return;
+            const prevPid = rowPortfolioOverrides[rowId] || row.tx.portfolio_id || session.portfolio_id;
+            const wasDup = isRowDuplicateForPortfolio(row, prevPid);
+            const nowDup = isRowDuplicateForPortfolio(row, bulkPortfolioId);
+            if (wasDup && !nowDup) newlyNonDup.push(rowId);
+            if (!wasDup && nowDup) newlyDup.push(rowId);
+        });
         setRowPortfolioOverrides((prev) => {
             const next = { ...prev };
             selectedTransactionIndices.forEach((idx) => {
@@ -134,6 +204,14 @@ const ImportPreviewPage: React.FC = () => {
             });
             return next;
         });
+        if (newlyNonDup.length > 0 || newlyDup.length > 0) {
+            setSelectedTransactionIndices((prev) => {
+                const next = new Set(prev);
+                newlyNonDup.forEach((id) => next.add(id));
+                newlyDup.forEach((id) => next.delete(id));
+                return next;
+            });
+        }
     };
 
     const handleCancel = () => navigate('/import');
@@ -150,7 +228,7 @@ const ImportPreviewPage: React.FC = () => {
 
     const canCommit = session.status === 'PARSED' && selectedTransactionIndices.size > 0;
 
-    const TransactionTable = ({ transactions, selectable = false, isDuplicate = false, offset = 0 }: { transactions: ParsedTransaction[], selectable?: boolean, isDuplicate?: boolean, offset?: number }) => (
+    const TransactionTable = ({ rows, selectable = false, isDuplicate = false }: { rows: typeof allSelectableRows, selectable?: boolean, isDuplicate?: boolean }) => (
         <>
             {/* Desktop Table View */}
             <div className="hidden lg:block overflow-x-auto">
@@ -158,7 +236,7 @@ const ImportPreviewPage: React.FC = () => {
                     <thead className="bg-gray-50 dark:bg-gray-700">
                         <tr>
                             {selectable && (
-                                <th className="p-3 w-12"><input type="checkbox" className="checkbox" checked={selectedTransactionIndices.size === allSelectableTransactions.length && allSelectableTransactions.length > 0} onChange={handleToggleSelectAll} /></th>
+                                <th className="p-3 w-12"><input type="checkbox" className="checkbox" checked={selectedTransactionIndices.size === allSelectableRows.length && allSelectableRows.length > 0} onChange={handleToggleSelectAll} /></th>
                             )}
                             <th className="p-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Status</th>
                             <th className="p-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Date</th>
@@ -173,12 +251,11 @@ const ImportPreviewPage: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-600 text-gray-900 dark:text-gray-200">
-                        {transactions.map((tx, index) => {
-                            const overallIndex = offset + index;
+                        {rows.map(({ tx, rowId }) => {
                             return (
-                                <tr key={overallIndex} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                                <tr key={rowId} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                     {selectable && (
-                                        <td className="p-3"><input type="checkbox" className="checkbox" checked={selectedTransactionIndices.has(overallIndex)} onChange={() => handleToggleSelection(overallIndex)} /></td>
+                                        <td className="p-3"><input type="checkbox" className="checkbox" checked={selectedTransactionIndices.has(rowId)} onChange={() => handleToggleSelection(rowId)} /></td>
                                     )}
                                     <td className="p-3 whitespace-nowrap">{isDuplicate ? <span className="badge badge-warning">Duplicate</span> : <span className="badge badge-success">New</span>}</td>
                                     <td className="p-3 whitespace-nowrap">{formatDate(tx.transaction_date)}</td>
@@ -197,13 +274,8 @@ const ImportPreviewPage: React.FC = () => {
                                     {selectable && portfolios.length > 1 && (
                                         <td className="p-3 whitespace-nowrap">
                                             <select
-                                                value={rowPortfolioOverrides[overallIndex] || session.portfolio_id}
-                                                onChange={(e) =>
-                                                    setRowPortfolioOverrides((prev) => ({
-                                                        ...prev,
-                                                        [overallIndex]: e.target.value,
-                                                    }))
-                                                }
+                                                value={rowPortfolioOverrides[rowId] || session.portfolio_id}
+                                                onChange={(e) => handleChangeRowPortfolio(rowId, e.target.value)}
                                                 className="select select-xs select-bordered max-w-[160px]"
                                             >
                                                 {portfolios.map((pf) => (
@@ -223,37 +295,31 @@ const ImportPreviewPage: React.FC = () => {
 
             {/* Mobile Card View */}
             <div className="lg:hidden space-y-1">
-                {selectable && transactions.length > 0 && (
+                {selectable && rows.length > 0 && (
                     <div className="flex justify-between items-center mb-3 px-1">
                         <label className="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-400">
                             <input
                                 type="checkbox"
                                 className="checkbox checkbox-sm"
-                                checked={selectedTransactionIndices.size === allSelectableTransactions.length && allSelectableTransactions.length > 0}
+                                checked={selectedTransactionIndices.size === allSelectableRows.length && allSelectableRows.length > 0}
                                 onChange={handleToggleSelectAll}
                             />
                             Select All
                         </label>
                     </div>
                 )}
-                {transactions.map((tx, index) => {
-                    const overallIndex = offset + index;
+                {rows.map(({ tx, rowId }) => {
                     return (
                         <ImportTransactionCard
-                            key={overallIndex}
+                            key={rowId}
                             transaction={tx}
-                            isSelected={selectedTransactionIndices.has(overallIndex)}
-                            onToggleSelection={() => handleToggleSelection(overallIndex)}
+                            isSelected={selectedTransactionIndices.has(rowId)}
+                            onToggleSelection={() => handleToggleSelection(rowId)}
                             isDuplicate={isDuplicate}
                             isNeedsMapping={false}
                             portfolios={portfolios}
-                            selectedPortfolioId={rowPortfolioOverrides[overallIndex] || session.portfolio_id}
-                            onChangePortfolio={(pid) =>
-                                setRowPortfolioOverrides((prev) => ({
-                                    ...prev,
-                                    [overallIndex]: pid,
-                                }))
-                            }
+                            selectedPortfolioId={rowPortfolioOverrides[rowId] || session.portfolio_id}
+                            onChangePortfolio={(pid) => handleChangeRowPortfolio(rowId, pid)}
                         />
                     );
                 })}
@@ -383,9 +449,9 @@ const ImportPreviewPage: React.FC = () => {
                 <div className="card p-4 sm:p-6 overflow-hidden">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                         <h2 className="text-xl font-medium">
-                            New Transactions ({previewData.valid_new.length})
+                            New Transactions ({dynamicNewRows.length})
                         </h2>
-                        {portfolios.length > 1 && allSelectableTransactions.length > 0 && (
+                        {portfolios.length > 1 && allSelectableRows.length > 0 && (
                             <div className="flex flex-wrap items-center gap-2 text-xs">
                                 <span className="text-gray-500 dark:text-gray-400">Bulk Assign Selected:</span>
                                 <select
@@ -410,17 +476,17 @@ const ImportPreviewPage: React.FC = () => {
                             </div>
                         )}
                     </div>
-                    {previewData.valid_new.length > 0 ? <TransactionTable transactions={previewData.valid_new} selectable={true} /> : <p className="text-center text-gray-500 py-4">No new transactions to import.</p>}
+                    {dynamicNewRows.length > 0 ? <TransactionTable rows={dynamicNewRows} selectable={true} /> : <p className="text-center text-gray-500 py-4">No new transactions to import.</p>}
                 </div>
 
                 {/* Duplicate Transactions */}
-                {previewData.duplicates.length > 0 && (
+                {dynamicDuplicateRows.length > 0 && (
                     <div className="card p-4 sm:p-6 overflow-hidden">
                         <h2 className="text-xl font-medium mb-4">
-                            Potential Duplicates ({previewData.duplicates.length})
+                            Potential Duplicates ({dynamicDuplicateRows.length})
                         </h2>
-                        <p className="text-sm text-gray-500 mb-4">These transactions seem to already exist in this portfolio. Select them if you want to import them anyway.</p>
-                        <TransactionTable transactions={previewData.duplicates} selectable={true} isDuplicate={true} offset={previewData.valid_new.length} />
+                        <p className="text-sm text-gray-500 mb-4">These transactions seem to already exist in the selected target portfolio. Select them if you want to import them anyway, or choose a different target portfolio.</p>
+                        <TransactionTable rows={dynamicDuplicateRows} selectable={true} isDuplicate={true} />
                     </div>
                 )}
 
