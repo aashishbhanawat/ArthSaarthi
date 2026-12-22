@@ -16,6 +16,7 @@ import AdminAuditLogsPage from './pages/Admin/AdminAuditLogsPage';
 import PortfolioPage from './pages/Portfolio/PortfolioPage';
 import PortfolioDetailPage from './pages/Portfolio/PortfolioDetailPage';
 import DataImportPage from './pages/Import/DataImportPage';
+import EmailConnectionsPage from './pages/Import/EmailConnectionsPage';
 import ImportPreviewPage from './pages/Import/ImportPreviewPage';
 import FDImportPreviewPage from './pages/Import/FDImportPreviewPage';
 import TransactionsPage from './pages/TransactionsPage';
@@ -74,6 +75,7 @@ function AppRoutes() {
           <Route path="/portfolios" element={<PortfolioPage />} />
           <Route path="/portfolios/:id" element={<PortfolioDetailPage />} />
           <Route path="/import" element={<DataImportPage />} />
+          <Route path="/import/email" element={<EmailConnectionsPage />} />
           <Route path="/import/:sessionId/preview" element={<ImportPreviewPage />} />
           <Route path="/import/fd/:sessionId/preview" element={<FDImportPreviewPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />

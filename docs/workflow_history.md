@@ -1,3 +1,19 @@
+## 2026-12-22: Implement Inbound Email Watcher (`FR7.1.12` / `#659`)
+
+**Task:** Implemented `FR7.1.12` (Inbound Email Watcher for Bank/CC Statements & Transaction Alerts) on branch `feat/659-inbound-email-watcher`:
+1. **Functional Requirement (`docs/FR7.1.12_inbound_email_watcher.md`):** Documented provider support, encrypted credential storage, UID watermark idempotency, in-memory PDF unlock, and HTML sanitization guardrails.
+2. **Database & Alembic (`email_connection.py`, `t20a1b2c3d4e`):** Added `email_connections` (encrypted IMAP passwords, OAuth2 secrets/refresh tokens, encrypted PDF passwords, UID watermark) and `inbound_email_events` (deduplicated by `connection_id` + `message_id_header`, linked to `import_sessions`).
+3. **Inbound Email Services (`backend/app/services/inbound_email/`):**
+   - `providers.py`: Presets & setup guides for Gmail, Yahoo, Outlook (`XOAUTH2`), iCloud, Zoho, Fastmail, Rediffmail, Proton Mail Bridge, Auto-Forwarding, and Custom IMAP, plus user-supplied Google/Microsoft OAuth2 code exchange & token refresh.
+   - `pdf_unlock.py`: In-memory PDF decryption (`io.BytesIO` + `pdfplumber`) and statement classification (CAMS, MFCentral, KFintech, HDFC/ICICI/SBI FD, Zerodha/ICICI contract notes, Bank/CC statements).
+   - `alert_parser.py`: HTML-to-plain-text sanitization and Indian Bank/CC transaction alert parser (`txn_type`, `amount`, `account_last4`, `merchant`, `available_balance`).
+   - `imap_poller.py` & `inbound_email_task.py`: Incremental UID-based `IMAP4_SSL`/`XOAUTH2` polling, log secret scrubbing, `ImportSession` staging, and `inbound_email_sync` APScheduler job.
+4. **API & Frontend (`email_connections.py`, `EmailConnectionsPage.tsx`, `DataImportPage.tsx`, `App.tsx`):** Added `/api/v1/email-connections/*` endpoints and `/import/email` UI with provider presets, setup deep-links, encrypted PDF passwords, Test/Sync controls, and Inbound Email Activity with `NEEDS_PASSWORD` retry.
+
+**Verification:** `pytest app/tests/api/v1/test_inbound_email.py` passed (`2 passed` on PostgreSQL and `2 passed` on Desktop SQLite+Encryption); frontend `npx tsc --noEmit` and `npx eslint` passed with 0 errors.
+
+---
+
 ## 2026-12-22: Implement Admin Audit Log Viewer UI (`FR2.4` / `#637`)
 
 **Task:** Implemented `FR2.4` (Admin Audit Log Viewer UI & API) on branch `feat/637-admin-audit-log-viewer`:

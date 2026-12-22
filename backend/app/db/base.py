@@ -27,3 +27,4 @@ from app.models.corporate_action_event import CorporateActionEvent  # noqa
 from app.models.market_news import MarketNewsArticle  # noqa
 from app.models.revoked_token import RevokedToken  # noqa
 from app.models.auth_token import EmailChangeToken, PasswordResetToken, SmtpConfig  # noqa
+from app.models.email_connection import EmailConnection, InboundEmailEvent  # noqa

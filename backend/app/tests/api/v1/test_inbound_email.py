@@ -1,0 +1,128 @@
+from email.message import EmailMessage
+from typing import Callable, Dict
+from unittest.mock import MagicMock, patch
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models.email_connection import EmailConnection
+from app.services.inbound_email.alert_parser import (
+    parse_transaction_alert,
+    sanitize_html_to_text,
+)
+from app.tests.utils.user import create_random_user
+
+pytestmark = pytest.mark.usefixtures("pre_unlocked_key_manager")
+
+
+def test_html_sanitization_and_alert_parser() -> None:
+    raw_html = (
+        "<html><head><style>body{color:red}</style>"
+        "<script>alert('xss')</script></head>"
+        "<body>Dear Customer, INR 2,450.50 debited from HDFC Bank A/c XX1234 "
+        "at SWIGGY on 22-12-2026. Avl Bal INR 45,100.00.</body></html>"
+    )
+    text = sanitize_html_to_text(raw_html)
+    assert "alert('xss')" not in text
+    assert "<script>" not in text
+
+    parsed = parse_transaction_alert(
+        subject="HDFC Bank Account Alert",
+        body_text=text,
+        sender="alerts@hdfcbank.net",
+    )
+    assert parsed is not None
+    assert parsed["bank_name"] == "HDFC Bank"
+    assert parsed["txn_type"] == "DEBIT"
+    assert parsed["amount"] == 2450.50
+    assert parsed["account_last4"] == "1234"
+    assert parsed["merchant"] == "SWIGGY"
+    assert parsed["available_balance"] == 45100.00
+
+
+def test_email_connection_crud_encryption_and_imap_sync(
+    client: TestClient,
+    db: Session,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+) -> None:
+    user, pw = create_random_user(db, is_admin=False)
+    headers = get_auth_headers(user.email, pw)
+
+    # 1. Presets include Gmail, Yahoo, Outlook (oauth2), iCloud, Zoho, Forwarding
+    presets_resp = client.get("/api/v1/email-connections/presets", headers=headers)
+    assert presets_resp.status_code == 200
+    provider_ids = {p["provider"] for p in presets_resp.data if hasattr(presets_resp, "data")} if False else {
+        p["provider"] for p in presets_resp.json()
+    }
+    assert {"gmail", "yahoo", "outlook", "icloud", "zoho", "forwarding"}.issubset(
+        provider_ids
+    )
+
+    # 2. Create connection -> secrets encrypted at rest, masked in response
+    create_resp = client.post(
+        "/api/v1/email-connections/",
+        headers=headers,
+        json={
+            "provider": "gmail",
+            "auth_type": "app_password",
+            "imap_host": "imap.gmail.com",
+            "imap_port": 993,
+            "use_ssl": True,
+            "folder": "INBOX",
+            "email_address": "watcher@gmail.com",
+            "password": "super-secret-app-password",
+            "pdf_passwords": ["ABCDE1234F"],
+        },
+    )
+    assert create_resp.status_code == 201
+    conn_data = create_resp.json()
+    conn_id = conn_data["id"]
+    assert conn_data["has_password"] is True
+    assert conn_data["pdf_password_count"] == 1
+    assert "super-secret-app-password" not in str(conn_data)
+
+    db_conn = db.query(EmailConnection).filter(EmailConnection.id == conn_id).first()
+    assert db_conn is not None
+    assert db_conn.encrypted_password != "super-secret-app-password"
+
+    # 3. Mock IMAP4_SSL sync with a Bank Transaction Alert email
+    msg = EmailMessage()
+    msg["Message-ID"] = "<alert-001@icicibank.com>"
+    msg["From"] = "credit_cards@icicibank.com"
+    msg["Subject"] = "ICICI Bank Credit Card Transaction Alert"
+    msg.set_content(
+        "Dear Customer, Rs. 1,299.00 spent on ICICI Credit Card XX5678 at AMAZON on 22-12-2026."
+    )
+
+    mock_imap = MagicMock()
+    mock_imap.login.return_value = ("OK", [b"Logged in"])
+    mock_imap.select.return_value = ("OK", [b"1"])
+    mock_imap.uid.side_effect = [
+        ("OK", [b"101"]),
+        ("OK", [(b"101 (RFC822 {100})", msg.as_bytes())]),
+    ]
+
+    with patch("app.services.inbound_email.imap_poller.imaplib.IMAP4_SSL", return_value=mock_imap):
+        sync_resp = client.post(
+            f"/api/v1/email-connections/{conn_id}/sync", headers=headers
+        )
+    assert sync_resp.status_code == 200
+    sync_body = sync_resp.json()
+    assert sync_body["fetched_count"] == 1
+    assert sync_body["alert_count"] == 1
+    assert sync_body["last_seen_uid"] == 101
+
+    # 4. Verify InboundEmailEvent recorded
+    events_resp = client.get("/api/v1/email-connections/events", headers=headers)
+    assert events_resp.status_code == 200
+    events = events_resp.json()["items"]
+    assert len(events) == 1
+    assert events[0]["category"] == "TXN_ALERT"
+    assert events[0]["parsed_summary"]["amount"] == 1299.0
+    assert events[0]["parsed_summary"]["account_last4"] == "5678"
+    assert events[0]["parsed_summary"]["instrument"] == "CREDIT_CARD"
+
+    # 5. Delete connection
+    del_resp = client.delete(f"/api/v1/email-connections/{conn_id}", headers=headers)
+    assert del_resp.status_code == 204

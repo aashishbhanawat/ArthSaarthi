@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { usePortfolios } from '../../hooks/usePortfolios';
 import { useCreateImportSession, useCreateFDImportSession } from '../../hooks/useImport';
-import { ArrowUpTrayIcon, LockClosedIcon } from '@heroicons/react/24/solid';
+import { ArrowUpTrayIcon, EnvelopeIcon, LockClosedIcon } from '@heroicons/react/24/solid';
 import { AxiosError } from 'axios';
 import { BrokerApiSyncCard } from '../../components/Import/BrokerApiSyncCard';
 import DesktopBrokerSyncCard from '../../components/Import/DesktopBrokerSyncCard';
@@ -270,6 +270,25 @@ const DataImportPage: React.FC = () => {
 
             {/* Built-in Desktop Broker Sync Card (Electron only, no extension needed) */}
             <DesktopBrokerSyncCard />
+
+            {/* Inbound Email Watcher Card */}
+            <div className="card p-6 mt-6 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-start gap-3">
+                    <EnvelopeIcon className="h-6 w-6 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                    <div>
+                        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                            Inbound Email Watcher (Statements &amp; Transaction Alerts)
+                        </h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                            Connect Gmail, Yahoo, Outlook (OAuth2), iCloud, Zoho, or an auto-forwarding
+                            mailbox to automatically stage CAS/FD statements and parse Bank/CC alerts.
+                        </p>
+                    </div>
+                </div>
+                <Link to="/import/email" className="btn btn-primary whitespace-nowrap">
+                    Configure Email Sync
+                </Link>
+            </div>
 
             {/* Lightweight Browser Extension Sync Card (kept as fallback in Desktop mode) */}
             <ExtensionSyncTokenCard />
