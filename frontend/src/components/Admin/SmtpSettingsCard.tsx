@@ -55,7 +55,7 @@ const PROVIDER_PRESETS: Record<
     steps: [
       'Ensure 2-Step Verification is enabled in Yahoo Account Security.',
       'Click "Open Yahoo Account Security" above and look for "Generate app password" → "Other App" → name it ArthSaarthi.',
-      '⚠️ Warning: Yahoo has removed/disabled App Passwords on some accounts even when 2-Step Verification is on. If unavailable, use Gmail/Zoho, or configure your own Yahoo OAuth2 app (Yahoo Developer Portal → Create App with Mail permissions, planned under #659).',
+      '⚠️ Warning: Yahoo has removed/disabled App Passwords on some accounts even when 2-Step Verification is on. If unavailable, use Gmail/Zoho, or configure your own Yahoo OAuth2 app (Yahoo Developer Portal → Create App with Mail permissions).',
     ],
   },
   outlook: {
@@ -69,7 +69,7 @@ const PROVIDER_PRESETS: Record<
     steps: [
       '⚠️ Warning: Personal Outlook.com / Hotmail accounts have deprecated basic SMTP passwords, so App Passwords may not work for some users.',
       'For eligible Microsoft 365 accounts with 2FA, open Microsoft Security Settings above → "Create a new app password" and paste it below.',
-      'For OAuth2 (XOAUTH2) with your own app credentials: register an app in Microsoft Entra ID (Azure App Registrations → Web redirect URI + Mail.Send/SMTP.Send permissions, planned under #659).',
+      'For OAuth2 (XOAUTH2) with your own app credentials: register an app in Microsoft Entra ID (Azure App Registrations → Web redirect URI + Mail.Send/SMTP.Send permissions).',
     ],
   },
   icloud: {
