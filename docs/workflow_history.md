@@ -1,3 +1,16 @@
+## 2026-12-22: Implement Forgot Password (#634), Login Email Change (#635), Sliding Window Session (#636) & Email Strategy (#659)
+
+**Task:** Implemented `FR1.6`, `FR1.5.3`, and `FR14.3` on branch `feat/auth-634-635-636`, and planned inbound email statement/alert ingestion in `#659`:
+1. **Database & Alembic (`auth_token.py`, `r18e0f1a2b3c`):** Added `password_reset_tokens` and `email_change_tokens` tables with SHA-256 `token_hash`, expiry, and single-use `is_used` flags.
+2. **Outbound Email Service (`backend/app/core/email.py`, `config.py`):** Added SMTP service (with Gmail, Yahoo, Outlook, iCloud, and Zoho presets) for production and console mock in dev/test.
+3. **Password Reset (`#634` / `FR1.6`):** Added `POST /api/v1/auth/password-recovery/{email}` (non-enumerating 200), `POST /api/v1/auth/reset-password/`, `ForgotPasswordPage.tsx`, `ResetPasswordPage.tsx`, Login link, and Desktop-mode setup warning.
+4. **Login Email Change (`#635` / `FR1.5.3`):** Added `POST /api/v1/users/me/email-change-request` (with current password confirmation & audit logging), `POST /api/v1/auth/verify-email-change`, `ChangeEmailForm.tsx`, and `VerifyEmailChangePage.tsx`.
+5. **Sliding Window Session Expiry (`#636` / `FR14.3`):** Extended `get_current_user` + `SecurityHeadersMiddleware` to emit `X-Refreshed-Token` (exposed via CORS) when remaining lifetime falls below `min(SLIDING_SESSION_THRESHOLD_MINUTES, ACCESS_TOKEN_EXPIRE_MINUTES / 2)`, and updated `AuthContext.tsx` Axios interceptor to store refreshed tokens.
+
+**Verification:** `test_auth_flows.py` passed (`3 passed` on PostgreSQL and `3 passed` on Desktop SQLite+Encryption); Alembic `upgrade`/`downgrade`/`upgrade` verified; frontend `tsc --noEmit`, `eslint`, and `AuthContext` Jest suites (`3 suites, 7 passed`) passed.
+
+---
+
 ## 2026-12-22: Fix Desktop Broker Sync Toolbar (MFCentral), Zerodha Console Extraction & Multi-Portfolio Duplicate Preview (`#655`)
 
 **Task:** Fixed post-merge issues on branch `feat/655-desktop-builtin-broker-sync`:

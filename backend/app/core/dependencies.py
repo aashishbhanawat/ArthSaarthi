@@ -1,8 +1,9 @@
 import logging
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Dict
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
 from pydantic import ValidationError
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import crud
 from app.core import security
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.revoked_token import RevokedToken
 from app.models.user import User
@@ -21,7 +23,9 @@ logger = logging.getLogger(__name__)
 
 
 def get_current_user(
-    db: Session = Depends(get_db), token: str = Depends(reusable_oauth2)
+    request: Request,
+    db: Session = Depends(get_db),
+    token: str = Depends(reusable_oauth2),
 ) -> User:
     try:
         payload = security.decode_access_token(token)
@@ -62,6 +66,21 @@ def get_current_user(
             )
         # Re-raise other runtime errors
         raise
+
+    if token_data.exp and not request.url.path.endswith("/auth/logout"):
+        now_ts = int(datetime.now(timezone.utc).timestamp())
+        remaining_seconds = token_data.exp - now_ts
+        effective_threshold_mins = min(
+            settings.SLIDING_SESSION_THRESHOLD_MINUTES,
+            max(1, settings.ACCESS_TOKEN_EXPIRE_MINUTES / 2),
+        )
+        threshold_seconds = effective_threshold_mins * 60
+        if 0 < remaining_seconds < threshold_seconds:
+            request.state.refreshed_token = security.create_access_token(
+                subject=user.email,
+                expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+            )
+
     return user
 
 

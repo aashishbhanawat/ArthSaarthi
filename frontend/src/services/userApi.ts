@@ -15,6 +15,37 @@ export const changePassword = async (data: UserPasswordChange): Promise<Msg> => 
   return response.data;
 };
 
+export const requestPasswordRecovery = async (email: string): Promise<Msg> => {
+  const response = await apiClient.post<Msg>(
+    `/api/v1/auth/password-recovery/${encodeURIComponent(email)}`
+  );
+  return response.data;
+};
+
+export const resetPassword = async (token: string, new_password: string): Promise<Msg> => {
+  const response = await apiClient.post<Msg>('/api/v1/auth/reset-password/', {
+    token,
+    new_password,
+  });
+  return response.data;
+};
+
+export const requestEmailChange = async (
+  new_email: string,
+  current_password: string
+): Promise<Msg> => {
+  const response = await apiClient.post<Msg>('/api/v1/users/me/email-change-request', {
+    new_email,
+    current_password,
+  });
+  return response.data;
+};
+
+export const verifyEmailChange = async (token: string): Promise<Msg> => {
+  const response = await apiClient.post<Msg>('/api/v1/auth/verify-email-change', { token });
+  return response.data;
+};
+
 const readBlobAsText = (blob: Blob): Promise<string> => {
   if (typeof blob.text === 'function') {
     return blob.text();

@@ -44,4 +44,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
                 "max-age=63072000; includeSubDomains"
             )
 
+        refreshed_token = getattr(request.state, "refreshed_token", None)
+        if refreshed_token and response.status_code < 400:
+            response.headers["X-Refreshed-Token"] = refreshed_token
+
         return response

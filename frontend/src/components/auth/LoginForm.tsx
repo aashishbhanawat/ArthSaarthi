@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import * as api from '../../services/api';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
@@ -98,6 +99,16 @@ const LoginForm: React.FC = () => {
                         Sign in
                     </LoadingButton>
                 </div>
+                {!window.electronAPI && (
+                    <div className="text-center">
+                        <Link
+                            to="/forgot-password"
+                            className="text-sm text-blue-600 hover:underline dark:text-blue-400"
+                        >
+                            Forgot password?
+                        </Link>
+                    </div>
+                )}
             </form>
         </div>
     );

@@ -1,15 +1,30 @@
+import hashlib
+import secrets
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app import crud
+from app.core import security
+from app.core.config import settings
 from app.core.dependencies import get_current_active_user, get_current_admin_user
+from app.core.email import send_email_change_verification
 from app.db.session import get_db
+from app.models.auth_token import EmailChangeToken
 from app.models.user import User as UserModel
-from app.schemas.user import User, UserCreate, UserUpdate, UserUpdateMe
+from app.schemas.msg import Msg
+from app.schemas.user import (
+    EmailChangeRequest,
+    User,
+    UserCreate,
+    UserUpdate,
+    UserUpdateMe,
+)
 from app.services.audit_logger import log_event
+from app.utils.ip import get_client_ip
 
 router = APIRouter()
 
@@ -35,6 +50,69 @@ def update_user_me(
     db.commit()
     db.refresh(updated_user)
     return updated_user
+
+
+@router.post("/me/email-change-request", response_model=Msg)
+def request_email_change(
+    payload: EmailChangeRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UserModel = Depends(get_current_active_user),
+):
+    """
+    Request a login email change with current password confirmation.
+    The current email remains active until the new email is verified.
+    """
+    if settings.DEPLOYMENT_MODE == "desktop":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email change is not supported in Desktop mode.",
+        )
+
+    if not security.verify_password(
+        payload.current_password, current_user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect current password.",
+        )
+
+    if payload.new_email.lower() == current_user.email.lower():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New email must be different from your current email.",
+        )
+
+    if crud.user.get_by_email(db, email=payload.new_email):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This email address is already registered.",
+        )
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    expires_at = datetime.now(timezone.utc) + timedelta(
+        hours=settings.EMAIL_CHANGE_TOKEN_EXPIRE_HOURS
+    )
+    db.add(
+        EmailChangeToken(
+            user_id=current_user.id,
+            new_email=payload.new_email,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+    )
+    log_event(
+        db,
+        user_id=current_user.id,
+        event_type="EMAIL_CHANGE_REQUESTED",
+        ip_address=get_client_ip(request),
+        details={"new_email": payload.new_email},
+    )
+    db.commit()
+
+    send_email_change_verification(email_to=payload.new_email, token=raw_token)
+    return {"msg": f"Verification email sent to {payload.new_email}."}
 
 
 @router.get("/", response_model=List[User])

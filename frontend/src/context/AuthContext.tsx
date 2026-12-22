@@ -95,7 +95,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const responseInterceptor = api.interceptors.response.use(
-      response => response,
+      (response) => {
+        const refreshedToken = response.headers?.['x-refreshed-token'];
+        if (typeof refreshedToken === 'string' && refreshedToken) {
+          localStorage.setItem('token', refreshedToken);
+          api.defaults.headers.common['Authorization'] = `Bearer ${refreshedToken}`;
+          setToken(refreshedToken);
+        }
+        return response;
+      },
       (error) => {
         const status = error.response?.status;
         const requestUrl: string = error.config?.url || '';

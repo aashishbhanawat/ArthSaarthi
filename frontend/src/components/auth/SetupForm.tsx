@@ -46,6 +46,12 @@ const SetupForm: React.FC<SetupFormProps> = ({ onSuccess }) => {
             <p className="text-center text-sm text-gray-600 mb-6">
                 Create the first administrator account.
             </p>
+            {Boolean(window.electronAPI) && (
+                <div className="mb-4 p-3 rounded bg-amber-50 border border-amber-300 text-amber-900 text-xs">
+                    <strong>Important (Desktop Mode):</strong> Your local data is encrypted with
+                    this password. Forgotten passwords cannot be recovered by email.
+                </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="form-group">
                     <label htmlFor="full_name" className="form-label">Full Name</label>

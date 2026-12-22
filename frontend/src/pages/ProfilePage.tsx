@@ -2,6 +2,7 @@ import React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import UpdateProfileForm from '../components/Profile/UpdateProfileForm';
 import ChangePasswordForm from '../components/Profile/ChangePasswordForm';
+import ChangeEmailForm from '../components/Profile/ChangeEmailForm';
 import BackupRestoreCard from '../components/Profile/BackupRestoreCard';
 import AndroidSettingsCard from '../components/Profile/AndroidSettingsCard';
 import { BrokerSettings } from '../components/settings/BrokerSettings';
@@ -83,6 +84,7 @@ const ProfilePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <UpdateProfileForm />
             <ChangePasswordForm />
+            <ChangeEmailForm />
           </div>
         )}
 

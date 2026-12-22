@@ -25,3 +25,4 @@ from app.models.revoked_token import RevokedToken  # noqa
 from app.models.asset_financial_statement import AssetFinancialStatement  # noqa
 from app.models.asset_valuation import AssetValuation  # noqa
 from app.models.extension_sync import ExtensionSyncWatermark, UserSyncToken  # noqa
+from app.models.auth_token import EmailChangeToken, PasswordResetToken  # noqa
