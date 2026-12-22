@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admin_aliases,
     admin_assets,
+    admin_audit_logs,
     admin_interest_rates,
     assets,
     auth,
@@ -68,6 +69,11 @@ api_router.include_router(
     admin_interest_rates.router,
     prefix="/admin/interest-rates",
     tags=["admin-interest-rates"],
+)
+api_router.include_router(
+    admin_audit_logs.router,
+    prefix="/admin/audit-logs",
+    tags=["admin-audit-logs"],
 )
 api_router.include_router(
     admin_assets.router,

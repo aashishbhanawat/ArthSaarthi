@@ -21,6 +21,7 @@ import {
     BellIcon,
     NewspaperIcon,
     ChevronDownIcon,
+    ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import { CorporateActionNotificationModal } from './Notifications/CorporateActionNotificationModal';
 import { getCorporateActionEvents } from '../services/corporateActionsApi';
@@ -306,6 +307,13 @@ const NavBar: React.FC = () => {
                                     >
                                         <ListBulletIcon className="h-4 w-4" aria-hidden="true" />
                                         <span>Symbol Aliases</span>
+                                    </NavLink>
+                                    <NavLink
+                                        to="/admin/audit-logs"
+                                        className={({ isActive }) => subLinkClass(isActive)}
+                                    >
+                                        <ShieldCheckIcon className="h-4 w-4" aria-hidden="true" />
+                                        <span>Audit Logs</span>
                                     </NavLink>
                                 </div>
                             )}

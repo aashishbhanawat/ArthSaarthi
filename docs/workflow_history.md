@@ -1,3 +1,15 @@
+## 2026-12-22: Implement Admin Audit Log Viewer UI (`FR2.4` / `#637`)
+
+**Task:** Implemented `FR2.4` (Admin Audit Log Viewer UI & API) on branch `feat/637-admin-audit-log-viewer`:
+1. **Backend Schemas & CRUD (`backend/app/schemas/audit_log.py`, `backend/app/crud/crud_audit_log.py`):** Added `AuditLogEntry` (including `user_email`) and `AuditLogPage` (`items`, `total`, `skip`, `limit`, `event_types`), plus `CRUDAuditLog.get_filtered(...)` supporting `user_id`, `event_type`, `start_date`, `end_date`, `search` (user email, IP address, or event type), pagination (`skip`, `limit`), and `joinedload(AuditLog.user)` ordered newest-first.
+2. **Admin API Endpoint (`backend/app/api/v1/endpoints/admin_audit_logs.py`, `backend/app/api/v1/api.py`):** Added `GET /api/v1/admin/audit-logs/` protected by `get_current_admin_user`, with `_sanitize_details` masking sensitive keys (`password`, `token`, `secret`, `api_key`, `key`) as `"***"`.
+3. **Frontend Admin UI & Navigation (`AdminAuditLogsPage.tsx`, `App.tsx`, `NavBar.tsx`, `MorePage.tsx`):** Added responsive `/admin/audit-logs` route under `<AdminRoute />` with Event Type, Search, From/To Date filters, Reset/Refresh controls, desktop table + mobile card views, expandable JSON details inspector, and pagination (`PAGE_SIZE = 25`).
+4. **Tests (`backend/app/tests/api/v1/test_admin_audit_logs.py`):** Added `test_admin_audit_logs_auth_filtering_and_sanitization` covering 401/403 authorization, PII masking, and `event_type`/`search` filtering.
+
+**Verification:** `pytest app/tests/api/v1/test_admin_audit_logs.py` passed (`1 passed` on PostgreSQL and `1 passed` on Desktop SQLite+Encryption); frontend `npx tsc --noEmit` and `npx eslint` on modified files passed with 0 errors.
+
+---
+
 ## 2026-12-22: Implement Forgot Password (#634), Login Email Change (#635), Sliding Window Session (#636) & Email Strategy (#659)
 
 **Task:** Implemented `FR1.6`, `FR1.5.3`, and `FR14.3` on branch `feat/auth-634-635-636`, and planned inbound email statement/alert ingestion in `#659`:
