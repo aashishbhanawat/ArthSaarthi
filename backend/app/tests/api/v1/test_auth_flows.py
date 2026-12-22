@@ -26,7 +26,7 @@ def test_password_recovery_and_reset_flow(
     user, old_password = create_random_user(db)
     sent_tokens: list[str] = []
 
-    def _capture_reset_email(*, email_to: str, token: str) -> bool:
+    def _capture_reset_email(*, email_to: str, token: str, **kwargs: object) -> bool:
         assert email_to == user.email
         sent_tokens.append(token)
         return True
@@ -94,7 +94,7 @@ def test_email_change_request_and_verification_flow(
 
     sent_tokens: list[str] = []
 
-    def _capture_verify_email(*, email_to: str, token: str) -> bool:
+    def _capture_verify_email(*, email_to: str, token: str, **kwargs: object) -> bool:
         sent_tokens.append(token)
         return True
 
@@ -102,6 +102,17 @@ def test_email_change_request_and_verification_flow(
         "app.api.v1.endpoints.users.send_email_change_verification",
         _capture_verify_email,
     )
+
+    # Production without SMTP_HOST should return 503 instead of claiming email was sent
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "SMTP_HOST", None)
+    no_smtp_resp = client.post(
+        "/api/v1/users/me/email-change-request",
+        headers=headers,
+        json={"new_email": "nosmtp@example.com", "current_password": password},
+    )
+    assert no_smtp_resp.status_code == 503
+    monkeypatch.setattr(settings, "ENVIRONMENT", "test")
 
     # Wrong password rejected
     bad_pw = client.post(
@@ -185,3 +196,44 @@ def test_sliding_window_session_refresh(
     payload = security.decode_access_token(new_token)
     assert payload["sub"] == user.email
     assert payload["exp"] > int(datetime.now(timezone.utc).timestamp()) + 600
+
+
+def test_admin_smtp_config_encrypted_at_rest(
+    client: TestClient,
+    db: Session,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+) -> None:
+    from app.models.auth_token import SmtpConfig
+
+    admin, admin_pw = create_random_user(db, is_admin=True)
+    headers = get_auth_headers(admin.email, admin_pw)
+
+    put_resp = client.put(
+        "/api/v1/system/smtp",
+        headers=headers,
+        json={
+            "provider": "gmail",
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "username": "admin@gmail.com",
+            "password": "my-secret-app-password",
+            "use_tls": True,
+            "use_ssl": False,
+            "from_email": "admin@gmail.com",
+            "from_name": "ArthSaarthi",
+        },
+    )
+    assert put_resp.status_code == 200
+    body = put_resp.json()
+    assert body["has_password"] is True
+    assert "password" not in body
+    assert "encrypted_password" not in body
+
+    db_row = db.query(SmtpConfig).first()
+    assert db_row is not None
+    assert db_row.encrypted_password != "my-secret-app-password"
+
+    get_resp = client.get("/api/v1/system/smtp", headers=headers)
+    assert get_resp.status_code == 200
+    assert get_resp.json()["host"] == "smtp.gmail.com"
+    assert get_resp.json()["source"] == "database"

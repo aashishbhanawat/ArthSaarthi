@@ -3,6 +3,7 @@ import AssetSyncCard from '../../components/Admin/AssetSyncCard';
 import { CacheDiagnostics } from '../../components/Admin/CacheDiagnostics';
 import { SchedulerDashboard } from '../../components/Admin/SchedulerDashboard';
 import { AIModelManagementCard } from '../../components/Admin/AIModelManagementCard';
+import { SmtpSettingsCard } from '../../components/Admin/SmtpSettingsCard';
 
 /**
  * SystemMaintenancePage - Admin page for system maintenance operations.
@@ -15,6 +16,7 @@ const SystemMaintenancePage: React.FC = () => {
 
             <div className="grid gap-6 md:grid-cols-1">
                 <AssetSyncCard />
+                <SmtpSettingsCard />
                 <AIModelManagementCard />
                 <CacheDiagnostics />
                 <SchedulerDashboard />

@@ -11,7 +11,7 @@ from app import crud
 from app.core import security
 from app.core.config import settings
 from app.core.dependencies import get_current_active_user, get_current_admin_user
-from app.core.email import send_email_change_verification
+from app.core.email import resolve_smtp_config, send_email_change_verification
 from app.db.session import get_db
 from app.models.auth_token import EmailChangeToken
 from app.models.user import User as UserModel
@@ -69,6 +69,12 @@ def request_email_change(
             detail="Email change is not supported in Desktop mode.",
         )
 
+    if settings.ENVIRONMENT.lower() == "production" and not resolve_smtp_config(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured. Please configure SMTP in Admin -> System Maintenance.",
+        )
+
     if not security.verify_password(
         payload.current_password, current_user.hashed_password
     ):
@@ -94,6 +100,14 @@ def request_email_change(
     expires_at = datetime.now(timezone.utc) + timedelta(
         hours=settings.EMAIL_CHANGE_TOKEN_EXPIRE_HOURS
     )
+    if not send_email_change_verification(
+        email_to=payload.new_email, token=raw_token, db=db
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Failed to send verification email. Please check SMTP configuration.",
+        )
+
     db.add(
         EmailChangeToken(
             user_id=current_user.id,
@@ -111,7 +125,6 @@ def request_email_change(
     )
     db.commit()
 
-    send_email_change_verification(email_to=payload.new_email, token=raw_token)
     return {"msg": f"Verification email sent to {payload.new_email}."}
 
 

@@ -16,7 +16,7 @@ from app.cache.factory import get_cache_client
 from app.core import security
 from app.core.config import settings
 from app.core.dependencies import get_current_active_user, reusable_oauth2
-from app.core.email import send_password_reset_email
+from app.core.email import resolve_smtp_config, send_password_reset_email
 from app.core.key_manager import key_manager
 from app.db.session import get_db
 from app.models import user as user_model
@@ -307,12 +307,42 @@ def recover_password(
             detail="Password recovery is not supported in Desktop mode.",
         )
 
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_reset_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password reset attempts. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
+    if settings.ENVIRONMENT.lower() == "production" and not resolve_smtp_config(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured. Please configure SMTP in Admin -> System Maintenance.",
+        )
+
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_recovery_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password recovery requests. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
     user = crud.user.get_by_email(db, email=email)
     if user and user.is_active:
         raw_token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         expires_at = datetime.now(timezone.utc) + timedelta(
-            hours=settings.PASSWORD_RESET_TOKEN_EXPIRE_HOURS
+            minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
         )
         db.add(
             PasswordResetToken(
@@ -322,7 +352,7 @@ def recover_password(
             )
         )
         db.commit()
-        send_password_reset_email(email_to=user.email, token=raw_token)
+        send_password_reset_email(email_to=user.email, token=raw_token, db=db)
         log_event(
             db,
             user_id=user.id,
@@ -347,6 +377,24 @@ def reset_password(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Password recovery is not supported in Desktop mode.",
+        )
+
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_reset_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password reset attempts. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
+    if settings.ENVIRONMENT.lower() == "production" and not resolve_smtp_config(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured. Please configure SMTP in Admin -> System Maintenance.",
         )
 
     token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
