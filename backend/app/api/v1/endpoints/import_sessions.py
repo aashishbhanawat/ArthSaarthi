@@ -492,10 +492,11 @@ def get_import_session_preview(
                 needs_mapping.append(parsed_transaction)
                 continue
 
-            # Update display ticker symbol & name to canonical resolved asset
+            # Update display ticker symbol & name to canonical resolved asset for broker/extension sync
             if asset:
                 if (
-                    asset.ticker_symbol
+                    is_broker_sync
+                    and asset.ticker_symbol
                     and not ticker_symbol.upper().startswith("ISIN:")
                 ):
                     parsed_transaction.ticker_symbol = asset.ticker_symbol
