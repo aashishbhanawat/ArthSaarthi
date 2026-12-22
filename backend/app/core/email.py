@@ -102,9 +102,18 @@ def _deliver_via_smtp(
                     server.login(cfg["username"], cfg["password"])
                 server.send_message(msg)
         return True, None
+    except smtplib.SMTPAuthenticationError:
+        logger.error("SMTP authentication failed when sending to %s.", to_email)
+        return False, "SMTP authentication failed. Check username and App Password."
+    except smtplib.SMTPException as exc:
+        logger.error("SMTP error when sending to %s: %s", to_email, type(exc).__name__)
+        return False, "SMTP protocol error. Check host, port, and TLS/SSL settings."
+    except OSError as exc:
+        logger.error("SMTP network error when sending to %s: %s", to_email, type(exc).__name__)
+        return False, "Could not connect to SMTP server. Check host and port."
     except Exception as exc:
-        logger.error("Failed to send email to %s: %s", to_email, exc, exc_info=True)
-        return False, str(exc)
+        logger.error("Unexpected error sending email to %s: %s", to_email, type(exc).__name__)
+        return False, "SMTP delivery failed. Check server logs for details."
 
 
 def send_email(
@@ -124,10 +133,8 @@ def send_email(
         cfg is None or cfg.get("source") != "database"
     ):
         logger.info(
-            "[MOCK EMAIL] To: %s | Subject: %s | Body: %s",
-            to_email,
-            subject,
-            text_body,
+            "[MOCK EMAIL] Simulated email dispatch in non-production mode (body_len=%d).",
+            len(text_body),
         )
         return True
 
@@ -161,7 +168,7 @@ def test_smtp_delivery(db: Session, *, to_email: str) -> Tuple[bool, str]:
     )
     if ok:
         return True, f"Test email sent successfully to {to_email}."
-    return False, f"SMTP connection failed: {err}"
+    return False, err or "SMTP connection failed."
 
 
 def send_password_reset_email(
