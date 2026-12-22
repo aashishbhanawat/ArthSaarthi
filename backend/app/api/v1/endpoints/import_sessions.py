@@ -403,6 +403,12 @@ def get_import_session_preview(
     pending_alias_map = {
         alias.alias_symbol: alias.asset_id for alias in aliases_to_create
     }
+    user_portfolio_ids = [
+        p[0]
+        for p in db.query(models.Portfolio.id)
+        .filter(models.Portfolio.user_id == current_user.id)
+        .all()
+    ]
     external_lookup_cache: dict[str, Optional[dict]] = {}
 
     def _cached_get_asset_details(lookup_key: str) -> Optional[dict]:
@@ -486,9 +492,12 @@ def get_import_session_preview(
                 needs_mapping.append(parsed_transaction)
                 continue
 
-            # Update display ticker symbol & name to canonical resolved asset for broker/extension sync
-            if is_broker_sync and asset:
-                if asset.ticker_symbol:
+            # Update display ticker symbol & name to canonical resolved asset
+            if asset:
+                if (
+                    asset.ticker_symbol
+                    and not ticker_symbol.upper().startswith("ISIN:")
+                ):
                     parsed_transaction.ticker_symbol = asset.ticker_symbol
                 if asset.name and not parsed_transaction.name:
                     parsed_transaction.name = asset.name
@@ -499,20 +508,23 @@ def get_import_session_preview(
             ):
                 parsed_transaction.ticker_symbol = parsed_transaction.ticker_symbol.rsplit(".", 1)[0]
 
-            # 2. Duplicate Detection
-            existing_transaction = None
+            # 2. Duplicate Detection (across all user portfolios so switching target portfolio updates live)
+            dup_portfolio_ids: list[uuid.UUID] = []
             # Only check duplicates if the asset already exists in the database
             # We use inspect(asset).persistent to check if it's attached
             if asset and getattr(asset, "id", None) and inspect(asset).persistent:
-                existing_transaction = crud.transaction.get_by_details(
+                dup_portfolio_ids = crud.transaction.get_duplicate_portfolio_ids(
                     db,
-                    portfolio_id=import_session.portfolio_id,
+                    portfolio_ids=user_portfolio_ids or [import_session.portfolio_id],
                     asset_id=asset.id,
                     transaction_date=pd.to_datetime(row_data["transaction_date"]),
                     transaction_type=row_data["transaction_type"].upper(),
                     quantity=Decimal(str(row_data["quantity"])),
                     price_per_unit=Decimal(str(row_data["price_per_unit"])),
                 )
+            parsed_transaction.duplicate_portfolio_ids = dup_portfolio_ids
+            target_pf_id = parsed_transaction.portfolio_id or import_session.portfolio_id
+            existing_transaction = target_pf_id in dup_portfolio_ids
 
             # Preserve ISIN before replacing ticker_symbol for display so commit can resolve it
             if ticker_symbol.upper().startswith("ISIN:") and not parsed_transaction.isin:
@@ -662,9 +674,14 @@ def commit_import_session(
                         if hasattr(tx_dt_val, "strftime")
                         else str(parsed_tx.transaction_date)[:10]
                     )
+                    name_suffix = (
+                        f" [{asset.name}]"
+                        if asset.name and asset.name != asset.ticker_symbol
+                        else ""
+                    )
                     error_detail = (
                         f"{asset.ticker_symbol} ({tx_d_str} {parsed_tx.transaction_type.upper()} "
-                        f"{parsed_tx.quantity} @ {parsed_tx.price_per_unit}): {error_detail}"
+                        f"{parsed_tx.quantity} @ {parsed_tx.price_per_unit}){name_suffix}: {error_detail}"
                     )
 
                 log.error(

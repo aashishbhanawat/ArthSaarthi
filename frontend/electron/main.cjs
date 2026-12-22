@@ -35,8 +35,10 @@ async function loadBrokerRegistry() {
   return brokerRegistryPromise;
 }
 
-function buildBrokerToolbarHtml(label, isDomOnly) {
-  const hint = isDomOnly
+function buildBrokerToolbarHtml(label, { isDomOnly = false, supportsExtract = true } = {}) {
+  const hint = !supportsExtract
+    ? 'Log in, go to Statement → SEBI CAS (Download Excel/PDF), then upload it in Data Import (MFCentral CAS).'
+    : isDomOnly
     ? 'Log in, pick dates &amp; click View, then click Fetch &amp; Import Trades →'
     : 'Log in below, then click Fetch &amp; Import Trades →';
   return `<!doctype html>
@@ -92,7 +94,11 @@ function buildBrokerToolbarHtml(label, isDomOnly) {
     <span class="hint">${hint}</span>
   </div>
   <div class="actions">
-    <button id="fetchBtn" class="btn-fetch" onclick="window.location.href='arthsaarthi-sync://fetch'">Fetch &amp; Import Trades</button>
+    ${
+      supportsExtract
+        ? `<button id="fetchBtn" class="btn-fetch" onclick="window.location.href='arthsaarthi-sync://fetch'">Fetch &amp; Import Trades</button>`
+        : ''
+    }
     <button class="btn-back" onclick="window.location.href='arthsaarthi-sync://back'">Back to ArthSaarthi</button>
   </div>
 </body>
@@ -831,10 +837,10 @@ async function createMainWindow(backendPort) {
       }
     });
 
-    const toolbarHtml = buildBrokerToolbarHtml(
-      adapter.label,
-      brokerId.startsWith('icici_direct')
-    );
+    const toolbarHtml = buildBrokerToolbarHtml(adapter.label, {
+      isDomOnly: brokerId.startsWith('icici_direct'),
+      supportsExtract: brokerId !== 'mfcentral',
+    });
     await toolbarView.webContents.loadURL(
       `data:text/html;charset=utf-8,${encodeURIComponent(toolbarHtml)}`
     );

@@ -1,3 +1,16 @@
+## 2026-12-22: Fix Desktop Broker Sync Toolbar (MFCentral), Zerodha Console Extraction & Multi-Portfolio Duplicate Preview (`#655`)
+
+**Task:** Fixed post-merge issues on branch `feat/655-desktop-builtin-broker-sync`:
+1. **MFCentral Toolbar (`frontend/electron/main.cjs`):** Updated `buildBrokerToolbarHtml` so portals with `supportsExtract === false` (`mfcentral`) hide the green **Fetch & Import Trades** button and instruct the user to download SEBI CAS (Excel/PDF) under Statement and upload it in Data Import (MFCentral CAS).
+2. **Zerodha Console Equity Extraction (`extension/src/adapters/registry.js`):** Extended `/api/reports/tradebook` polling to 10 attempts for non-terminal states (`PENDING`, `PROCESSING`, `STARTED`, `QUEUED`, `INITIATED`, `PROGRESS`), handled nested `data.result` objects, added split header/body `<table>` pairing in `extractRowsFromDomTables`, fixed `DD MMM, YYYY` date regex, and added an unfiltered DOM fallback when user-selected dates on the page differ from the default range.
+3. **Per-Portfolio Duplicate Re-evaluation & Resolved Asset Display (`crud_transaction.py`, `import_session.py`, `import_sessions.py`, `import.ts`, `ImportPreviewPage.tsx`, `ImportTransactionCard.tsx`):**
+   - Added `CRUDTransaction.get_duplicate_portfolio_ids` and `ParsedTransaction.duplicate_portfolio_ids` across all user portfolios; `ImportPreviewPage` dynamically moves rows between **Potential Duplicates** and **New Transactions** (and updates selection) when changing Target Portfolio or bulk-assigning.
+   - Normalized resolved `ticker_symbol` and `name` for all resolved assets in preview, showed `name` on mobile `ImportTransactionCard`, and included `[asset.name]` in insufficient-holdings commit error messages.
+
+**Verification:** `node --check` on `main.cjs` and `registry.js` passed; Docker `pytest app/tests/api/v1/test_extension_sync.py` (`4 passed`); Docker frontend `tsc --noEmit`, `eslint`, and `Jest ImportPreviewPage.test.tsx` (`3 passed`) passed.
+
+---
+
 ## 2026-12-21: Implement Built-in Desktop Broker Sync (`#655`)
 
 **Task:** Added built-in broker & MF sync for Electron Desktop mode on branch `feat/655-desktop-builtin-broker-sync` so users do not need to install the browser extension:

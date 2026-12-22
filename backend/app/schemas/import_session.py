@@ -75,6 +75,7 @@ class ParsedTransaction(BaseModel):
     isin: str | None = None
     name: str | None = None
     portfolio_id: uuid.UUID | None = None
+    duplicate_portfolio_ids: list[uuid.UUID] = []
 
     @root_validator(pre=True)
     @classmethod

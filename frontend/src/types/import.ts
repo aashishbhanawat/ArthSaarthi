@@ -27,6 +27,7 @@ export interface ParsedTransaction {
     isin?: string | null;
     name?: string | null;
     portfolio_id?: string | null;
+    duplicate_portfolio_ids?: string[];
 }
 
 export interface SyncToken {
@@ -64,6 +65,7 @@ export interface ExtensionSyncPayloadItem {
     isin?: string | null;
     name?: string | null;
     portfolio_id?: string | null;
+    duplicate_portfolio_ids?: string[];
 }
 
 export interface ExtensionSyncResponse {
