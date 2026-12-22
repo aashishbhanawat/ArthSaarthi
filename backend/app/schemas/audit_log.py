@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 from pydantic.version import VERSION
@@ -38,3 +38,15 @@ class AuditLog(AuditLogBase):
 
         class Config:
             orm_mode = True
+
+
+class AuditLogEntry(AuditLog):
+    user_email: Optional[str] = None
+
+
+class AuditLogPage(BaseModel):
+    items: List[AuditLogEntry]
+    total: int
+    skip: int
+    limit: int
+    event_types: List[str]
