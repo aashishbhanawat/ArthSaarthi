@@ -53,9 +53,9 @@ const PROVIDER_PRESETS: Record<
     setupUrl: 'https://login.yahoo.com/myaccount/security/app-password',
     setupLinkLabel: 'Open Yahoo Account Security',
     steps: [
-      'Enable 2-Step Verification in Yahoo Account Security first (the App Password option only appears after 2SV is enabled).',
-      'Click "Open Yahoo Account Security" above, scroll to "External app passwords" / "Generate app password", select "Other App", and name it ArthSaarthi.',
-      'Copy the generated password into SMTP Password below. (Note: Yahoo disables App Passwords on some newer/regional accounts — if missing, use Gmail/Zoho or OAuth2.)',
+      'Ensure 2-Step Verification is enabled in Yahoo Account Security.',
+      'Click "Open Yahoo Account Security" above and look for "Generate app password" → "Other App" → name it ArthSaarthi.',
+      '⚠️ Warning: Yahoo has removed/disabled App Passwords on some accounts even when 2-Step Verification is on. If unavailable, use Gmail/Zoho, or configure your own Yahoo OAuth2 app (Yahoo Developer Portal → Create App with Mail permissions, planned under #659).',
     ],
   },
   outlook: {
@@ -67,9 +67,9 @@ const PROVIDER_PRESETS: Record<
     setupUrl: 'https://account.live.com/proofs/manage/additional',
     setupLinkLabel: 'Open Microsoft Security Settings',
     steps: [
-      'Note: Personal Outlook.com / Hotmail accounts have deprecated basic SMTP passwords; Microsoft 365 / OAuth2 (XOAUTH2) is recommended.',
+      '⚠️ Warning: Personal Outlook.com / Hotmail accounts have deprecated basic SMTP passwords, so App Passwords may not work for some users.',
       'For eligible Microsoft 365 accounts with 2FA, open Microsoft Security Settings above → "Create a new app password" and paste it below.',
-      'Use your full Outlook/M365 email as both SMTP Username and From Email.',
+      'For OAuth2 (XOAUTH2) with your own app credentials: register an app in Microsoft Entra ID (Azure App Registrations → Web redirect URI + Mail.Send/SMTP.Send permissions, planned under #659).',
     ],
   },
   icloud: {
