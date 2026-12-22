@@ -115,6 +115,20 @@ class Settings(BaseSettings):
     SECRET_KEY: str = Field(default_factory=_get_or_create_secret_key)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    SLIDING_SESSION_THRESHOLD_MINUTES: int = 720
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 15
+    EMAIL_CHANGE_TOKEN_EXPIRE_HOURS: int = 1
+
+    # Outbound Email / SMTP (Server Mode)
+    SMTP_HOST: Optional[str] = None
+    SMTP_PORT: int = 587
+    SMTP_USER: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_TLS: bool = True
+    SMTP_SSL: bool = False
+    EMAILS_FROM_EMAIL: Optional[str] = None
+    EMAILS_FROM_NAME: str = "ArthSaarthi"
+    FRONTEND_URL: str = "http://localhost:3000"
 
     # Default admin user
     ADMIN_USERNAME: str = "admin"

@@ -10,7 +10,7 @@ from datetime import date
 from enum import Enum
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -31,6 +31,7 @@ _optional_oauth2 = OAuth2PasswordBearer(
 
 
 def _require_admin_in_non_android(
+    request: Request,
     db: Session = Depends(get_db),
     token: Optional[str] = Depends(_optional_oauth2),
 ) -> Optional[models.User]:
@@ -39,7 +40,7 @@ def _require_admin_in_non_android(
         return None
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    user = get_current_user(db=db, token=token)
+    user = get_current_user(request=request, db=db, token=token)
     return get_current_admin_user(current_user=user)
 
 
@@ -446,3 +447,139 @@ def run_daily_snapshots(
     except Exception as e:
         logger.error(f"Failed to run daily snapshots from API: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Snapshot process failed")
+
+
+# --- Admin SMTP Configuration Endpoints (Encrypted at Rest) ---
+
+
+class SmtpConfigSchema(BaseModel):
+    provider: str = "custom"
+    host: str
+    port: int = 587
+    username: Optional[str] = None
+    password: Optional[str] = None
+    use_tls: bool = True
+    use_ssl: bool = False
+    from_email: Optional[str] = None
+    from_name: str = "ArthSaarthi"
+    frontend_url: Optional[str] = None
+
+
+class SmtpConfigResponse(BaseModel):
+    provider: str
+    host: str
+    port: int
+    username: Optional[str] = None
+    has_password: bool
+    use_tls: bool
+    use_ssl: bool
+    from_email: Optional[str] = None
+    from_name: str
+    frontend_url: Optional[str] = None
+    source: str
+
+
+class SmtpTestRequest(BaseModel):
+    to_email: Optional[str] = None
+
+
+@router.get("/smtp", response_model=Optional[SmtpConfigResponse])
+def get_smtp_config(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin_user),
+):
+    from app.core.email import resolve_smtp_config
+    from app.models.auth_token import SmtpConfig
+
+    db_cfg = db.query(SmtpConfig).first()
+    if db_cfg:
+        return SmtpConfigResponse(
+            provider=db_cfg.provider,
+            host=db_cfg.host,
+            port=db_cfg.port,
+            username=db_cfg.username,
+            has_password=bool(db_cfg.encrypted_password),
+            use_tls=db_cfg.use_tls,
+            use_ssl=db_cfg.use_ssl,
+            from_email=db_cfg.from_email,
+            from_name=db_cfg.from_name,
+            frontend_url=db_cfg.frontend_url,
+            source="database",
+        )
+    env_cfg = resolve_smtp_config(None)
+    if env_cfg:
+        return SmtpConfigResponse(
+            provider=env_cfg["provider"],
+            host=env_cfg["host"],
+            port=int(env_cfg["port"]),
+            username=env_cfg.get("username"),
+            has_password=bool(env_cfg.get("password")),
+            use_tls=bool(env_cfg.get("use_tls")),
+            use_ssl=bool(env_cfg.get("use_ssl")),
+            from_email=env_cfg.get("from_email"),
+            from_name=str(env_cfg.get("from_name") or "ArthSaarthi"),
+            frontend_url=env_cfg.get("frontend_url"),
+            source="env",
+        )
+    return None
+
+
+@router.put("/smtp", response_model=SmtpConfigResponse)
+def upsert_smtp_config(
+    payload: SmtpConfigSchema,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin_user),
+):
+    from app.core.security import encrypt_credential
+    from app.models.auth_token import SmtpConfig
+
+    db_cfg = db.query(SmtpConfig).first()
+    if not db_cfg:
+        db_cfg = SmtpConfig(host=payload.host)
+
+    db_cfg.provider = payload.provider
+    db_cfg.host = payload.host.strip()
+    db_cfg.port = payload.port
+    db_cfg.username = payload.username.strip() if payload.username else None
+    if payload.password:
+        db_cfg.encrypted_password = encrypt_credential(payload.password)
+    db_cfg.use_tls = payload.use_tls
+    db_cfg.use_ssl = payload.use_ssl
+    db_cfg.from_email = payload.from_email.strip() if payload.from_email else None
+    db_cfg.from_name = payload.from_name.strip() or "ArthSaarthi"
+    db_cfg.frontend_url = (
+        payload.frontend_url.strip() if payload.frontend_url else None
+    )
+
+    db.add(db_cfg)
+    db.commit()
+    db.refresh(db_cfg)
+
+    return SmtpConfigResponse(
+        provider=db_cfg.provider,
+        host=db_cfg.host,
+        port=db_cfg.port,
+        username=db_cfg.username,
+        has_password=bool(db_cfg.encrypted_password),
+        use_tls=db_cfg.use_tls,
+        use_ssl=db_cfg.use_ssl,
+        from_email=db_cfg.from_email,
+        from_name=db_cfg.from_name,
+        frontend_url=db_cfg.frontend_url,
+        source="database",
+    )
+
+
+@router.post("/smtp/test")
+def test_smtp_config(
+    payload: SmtpTestRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_admin_user),
+):
+    from app.core.email import test_smtp_delivery
+
+    target_email = (payload.to_email or current_user.email).strip()
+    ok, message = test_smtp_delivery(db, to_email=target_email)
+    if not ok:
+        raise HTTPException(status_code=400, detail=message)
+    return {"msg": message}

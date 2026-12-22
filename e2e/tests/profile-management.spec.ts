@@ -76,7 +76,8 @@ test.describe('User Profile Management', () => {
 
     // 5. Logout
     await page.getByRole('button', { name: 'Logout' }).click();
-    await expect(page).toHaveURL(/.*\/login/);
+    await expect(page).toHaveURL(/.*#\/login/);
+    await expect(page.getByRole('heading', { name: 'Sign in to your account' })).toBeVisible();
 
     // 6. Login with the new password
     await page.getByLabel('Email address').fill(testUser.email);

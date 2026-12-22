@@ -1,5 +1,8 @@
 import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import VerifyEmailChangePage from './pages/VerifyEmailChangePage';
 import DashboardPage from './pages/DashboardPage';
 import InterestRateManagementPage from './pages/Admin/InterestRateManagementPage';
 import NavBar from './components/NavBar';
@@ -52,8 +55,11 @@ const AppLayout = () => (
 function AppRoutes() {
   return (
     <Routes>
-      {/* Public route for login, which will not have the sidebar */}
+      {/* Public routes for auth, which will not have the sidebar */}
       <Route path="/login" element={<AuthPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email-change" element={<VerifyEmailChangePage />} />
 
       {/* Protected routes are wrapped in the AppLayout to get the sidebar */}
       <Route element={<ProtectedRoute />}>

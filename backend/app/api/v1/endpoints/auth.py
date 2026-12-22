@@ -16,10 +16,12 @@ from app.cache.factory import get_cache_client
 from app.core import security
 from app.core.config import settings
 from app.core.dependencies import get_current_active_user, reusable_oauth2
+from app.core.email import resolve_smtp_config, send_password_reset_email
 from app.core.key_manager import key_manager
 from app.db.session import get_db
 from app.models import user as user_model
 from app.models.asset import Asset
+from app.models.auth_token import EmailChangeToken, PasswordResetToken
 from app.models.extension_sync import UserSyncToken
 from app.models.revoked_token import RevokedToken
 from app.schemas import token as token_schema
@@ -30,7 +32,13 @@ from app.schemas.extension_sync import (
     SyncTokenResponse,
 )
 from app.schemas.msg import Msg
-from app.schemas.user import User, UserCreate, UserPasswordChange
+from app.schemas.user import (
+    EmailChangeConfirm,
+    ResetPassword,
+    User,
+    UserCreate,
+    UserPasswordChange,
+)
 from app.services.audit_logger import log_event
 from app.utils.ip import get_client_ip
 
@@ -281,6 +289,215 @@ def logout(
         db.commit()
 
     return {"msg": "Successfully logged out"}
+
+
+@router.post("/password-recovery/{email}", response_model=Msg)
+def recover_password(
+    email: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Request a password reset email (Server Mode only).
+    Always returns 200 OK to prevent user enumeration.
+    """
+    if settings.DEPLOYMENT_MODE == "desktop":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password recovery is not supported in Desktop mode.",
+        )
+
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_reset_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password reset attempts. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
+    if settings.ENVIRONMENT.lower() == "production" and not resolve_smtp_config(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured. Please configure SMTP in Admin -> System Maintenance.",
+        )
+
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_recovery_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password recovery requests. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
+    user = crud.user.get_by_email(db, email=email)
+    if user and user.is_active:
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+        expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
+        )
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=token_hash,
+                expires_at=expires_at,
+            )
+        )
+        db.commit()
+        send_password_reset_email(email_to=user.email, token=raw_token, db=db)
+        log_event(
+            db,
+            user_id=user.id,
+            event_type="PASSWORD_RESET_REQUESTED",
+            ip_address=get_client_ip(request),
+        )
+        db.commit()
+
+    return {"msg": "If that email is registered, a password recovery link has been sent."}
+
+
+@router.post("/reset-password/", response_model=Msg)
+def reset_password(
+    payload: ResetPassword,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Reset password using a valid single-use reset token (Server Mode only).
+    """
+    if settings.DEPLOYMENT_MODE == "desktop":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password recovery is not supported in Desktop mode.",
+        )
+
+    ip_address = get_client_ip(request)
+    cache = get_cache_client()
+    if cache:
+        rl_key = f"pwd_reset_attempts:{ip_address}"
+        attempts = int(cache.get(rl_key) or 0)
+        if attempts >= MAX_LOGIN_ATTEMPTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many password reset attempts. Please try again later.",
+            )
+        cache.incr(rl_key, expire=LOGIN_RATE_LIMIT_SECONDS)
+
+    if settings.ENVIRONMENT.lower() == "production" and not resolve_smtp_config(db):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email service is not configured. Please configure SMTP in Admin -> System Maintenance.",
+        )
+
+    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    reset_rec = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if not reset_rec or reset_rec.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used password reset token.",
+        )
+    exp = (
+        reset_rec.expires_at
+        if reset_rec.expires_at.tzinfo
+        else reset_rec.expires_at.replace(tzinfo=timezone.utc)
+    )
+    if exp < now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has expired.",
+        )
+
+    user = crud.user.get(db, id=reset_rec.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found.",
+        )
+
+    user.hashed_password = security.get_password_hash(payload.new_password)
+    reset_rec.is_used = True
+    db.add(user)
+    db.add(reset_rec)
+    log_event(
+        db,
+        user_id=user.id,
+        event_type="PASSWORD_RESET_COMPLETED",
+        ip_address=get_client_ip(request),
+    )
+    db.commit()
+    return {"msg": "Password updated successfully"}
+
+
+@router.post("/verify-email-change", response_model=Msg)
+def verify_email_change(
+    payload: EmailChangeConfirm,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    """
+    Verify a pending login email change token and activate the new email.
+    """
+    token_hash = hashlib.sha256(payload.token.encode("utf-8")).hexdigest()
+    token_rec = (
+        db.query(EmailChangeToken)
+        .filter(EmailChangeToken.token_hash == token_hash)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if not token_rec or token_rec.is_used:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used email verification token.",
+        )
+    exp = (
+        token_rec.expires_at
+        if token_rec.expires_at.tzinfo
+        else token_rec.expires_at.replace(tzinfo=timezone.utc)
+    )
+    if exp < now:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email verification token has expired.",
+        )
+
+    existing = crud.user.get_by_email(db, email=token_rec.new_email)
+    if existing and existing.id != token_rec.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This email address is already in use.",
+        )
+
+    user = crud.user.get(db, id=token_rec.user_id)
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+
+    old_email = user.email
+    user.email = token_rec.new_email
+    token_rec.is_used = True
+    db.add(user)
+    db.add(token_rec)
+    log_event(
+        db,
+        user_id=user.id,
+        event_type="EMAIL_CHANGE_COMPLETED",
+        ip_address=get_client_ip(request),
+        details={"old_email": old_email, "new_email": token_rec.new_email},
+    )
+    db.commit()
+    return {"msg": "Login email updated successfully"}
 
 
 @router.get("/sync-tokens", response_model=List[SyncTokenResponse])
