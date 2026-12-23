@@ -111,6 +111,7 @@ This document outlines the functional and non-functional requirements for the Ar
     -   **FR7.1.3:** eNPS statements from Karvy or NSDL. `📝 Planned`
     -   **FR7.1.4:** PMS & AIF statements. `📝 Planned`
     -   **FR7.1.10:** Direct Broker API Sync for Zerodha Kite & ICICI Breeze holdings and trade statements. `📝 Planned` (See FR7.1.10_broker_direct_import.md)
+    -   **FR7.1.12:** Inbound Email Watcher for Bank/CC statements, Contract Notes, FD statements, Coin allotments & Transaction Alerts via encrypted IMAP/OAuth2. `✅ Done` (See [FR7.1.12](FR7.1.12_inbound_email_watcher.md))
 -   **FR7.2: File Format Support.** The import engine must handle various file formats, including PDF, Excel, HTML, CSV, TXT, and DBF. `⚠️ Partially Implemented` (CSV, Excel, PDF)
 
 ### FR8: Market Insights & Research

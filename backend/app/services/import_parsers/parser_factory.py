@@ -63,6 +63,22 @@ def get_parser(source_type: str) -> BaseParser:
         from .sbi_fd_parser import SbiFdParser
 
         return SbiFdParser()
+    elif source_type == "Zerodha Contract Note PDF":
+        from .contract_note_pdf_parser import ZerodhaContractNoteParser
+
+        return ZerodhaContractNoteParser()
+    elif source_type == "ICICI Contract Note PDF":
+        from .contract_note_pdf_parser import IciciContractNoteParser
+
+        return IciciContractNoteParser()
+    elif source_type == "NSE Trade Details PDF":
+        from .contract_note_pdf_parser import NseTradeDetailsParser
+
+        return NseTradeDetailsParser()
+    elif source_type == "NSE IPO Allotment PDF":
+        from .contract_note_pdf_parser import NseIpoAllotmentParser
+
+        return NseIpoAllotmentParser()
     # Add other parsers here in the future
     else:
         from .generic_parser import GenericCsvParser
