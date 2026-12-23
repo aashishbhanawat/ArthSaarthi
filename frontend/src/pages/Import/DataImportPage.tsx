@@ -281,12 +281,12 @@ const DataImportPage: React.FC = () => {
                         </h3>
                         <p className="text-sm text-gray-600 dark:text-gray-400">
                             Connect Gmail, Yahoo, Outlook (OAuth2), iCloud, Zoho, or an auto-forwarding
-                            mailbox to automatically stage CAS/FD statements and parse Bank/CC alerts.
+                            mailbox to stage statements for review and track Bank/CC alerts.
                         </p>
                     </div>
                 </div>
                 <Link to="/import/email" className="btn btn-primary whitespace-nowrap">
-                    Configure Email Sync
+                    Manage Email Import
                 </Link>
             </div>
 
