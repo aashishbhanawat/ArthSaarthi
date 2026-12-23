@@ -104,7 +104,7 @@ class OAuthAuthorizeUrlResponse(BaseModel):
 class OAuthCallbackRequest(BaseModel):
     code: str
     redirect_uri: str
-    client_id: str
+    client_id: Optional[str] = None
     client_secret: Optional[str] = None
     connection_id: Optional[uuid.UUID] = None
 

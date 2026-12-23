@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy.orm import Session
 
 from app.core import dependencies as deps
-from app.core.security import encrypt_credential
+from app.core.security import decrypt_credential, encrypt_credential
 from app.models.email_connection import EmailConnection, InboundEmailEvent
 from app.models.portfolio import Portfolio
 from app.models.user import User
@@ -319,13 +319,31 @@ def exchange_oauth_callback(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ) -> OAuthTokenResult:
+    conn: Optional[EmailConnection] = None
+    if payload.connection_id:
+        conn = _get_user_connection(db, payload.connection_id, current_user.id)
+
+    client_id = payload.client_id or (conn.oauth_client_id if conn else None)
+    if not client_id:
+        raise HTTPException(
+            status_code=400, detail="OAuth2 client_id is required."
+        )
+
+    client_secret = payload.client_secret
+    if (
+        not client_secret
+        and conn is not None
+        and conn.encrypted_oauth_client_secret
+    ):
+        client_secret = decrypt_credential(conn.encrypted_oauth_client_secret)
+
     try:
         tokens = exchange_oauth_code(
             provider=provider,
             code=payload.code,
             redirect_uri=payload.redirect_uri,
-            client_id=payload.client_id,
-            client_secret=payload.client_secret,
+            client_id=client_id,
+            client_secret=client_secret,
         )
     except Exception as exc:
         raise HTTPException(
@@ -334,10 +352,9 @@ def exchange_oauth_callback(
         ) from exc
 
     refresh_token = tokens.get("refresh_token")
-    if payload.connection_id and refresh_token:
-        conn = _get_user_connection(db, payload.connection_id, current_user.id)
+    if conn is not None and refresh_token:
         conn.auth_type = "oauth2"
-        conn.oauth_client_id = payload.client_id
+        conn.oauth_client_id = client_id
         if payload.client_secret:
             conn.encrypted_oauth_client_secret = encrypt_credential(
                 payload.client_secret

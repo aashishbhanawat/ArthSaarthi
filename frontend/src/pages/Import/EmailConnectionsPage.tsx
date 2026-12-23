@@ -165,40 +165,14 @@ const EmailConnectionsPage: React.FC = () => {
       try {
         const pending = JSON.parse(rawPending) as {
           provider: string;
-          imap_host: string;
-          imap_port: number;
-          use_ssl: boolean;
-          folder: string;
-          email_address: string;
-          portfolio_id?: string | null;
-          sender_filter?: string | null;
-          oauth_client_id: string;
-          oauth_client_secret?: string | null;
-          pdf_passwords: string[];
+          connection_id: string;
         };
         const redirectUri = `${window.location.origin}/import/email`;
-
-        const createRes = await apiClient.post<EmailConnectionItem>('/api/v1/email-connections/', {
-          provider: pending.provider,
-          auth_type: 'oauth2',
-          imap_host: pending.imap_host,
-          imap_port: pending.imap_port,
-          use_ssl: pending.use_ssl,
-          folder: pending.folder,
-          email_address: pending.email_address,
-          portfolio_id: pending.portfolio_id || null,
-          sender_filter: pending.sender_filter || null,
-          oauth_client_id: pending.oauth_client_id,
-          oauth_client_secret: pending.oauth_client_secret || null,
-          pdf_passwords: pending.pdf_passwords,
-        });
 
         await apiClient.post(`/api/v1/email-connections/oauth/${pending.provider}/callback`, {
           code,
           redirect_uri: redirectUri,
-          client_id: pending.oauth_client_id,
-          client_secret: pending.oauth_client_secret || null,
-          connection_id: createRes.data.id,
+          connection_id: pending.connection_id,
         });
 
         addToast('OAuth2 email connection authorized and saved!', 'success');
@@ -220,29 +194,38 @@ const EmailConnectionsPage: React.FC = () => {
     }
     try {
       const redirectUri = `${window.location.origin}/import/email`;
-      const res = await apiClient.get<{ authorize_url: string }>(
-        `/api/v1/email-connections/oauth/${provider}/authorize-url`,
-        { params: { client_id: oauthClientId.trim(), redirect_uri: redirectUri } }
-      );
       const pdfPasswords = pdfPasswordsInput
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+
+      // Persist connection on the backend first so secrets are encrypted at rest
+      // and never stored in browser sessionStorage.
+      const createRes = await apiClient.post<EmailConnectionItem>('/api/v1/email-connections/', {
+        provider,
+        auth_type: 'oauth2',
+        imap_host: imapHost,
+        imap_port: imapPort,
+        use_ssl: useSsl,
+        folder,
+        email_address: emailAddress.trim(),
+        portfolio_id: portfolioId || null,
+        sender_filter: senderFilter || null,
+        lookback_days: lookbackDays,
+        oauth_client_id: oauthClientId.trim(),
+        oauth_client_secret: oauthClientSecret || null,
+        pdf_passwords: pdfPasswords,
+      });
+
+      const res = await apiClient.get<{ authorize_url: string }>(
+        `/api/v1/email-connections/oauth/${provider}/authorize-url`,
+        { params: { client_id: oauthClientId.trim(), redirect_uri: redirectUri } }
+      );
       sessionStorage.setItem(
         'oauth_pending_email_conn',
         JSON.stringify({
           provider,
-          imap_host: imapHost,
-          imap_port: imapPort,
-          use_ssl: useSsl,
-          folder,
-          email_address: emailAddress.trim(),
-          portfolio_id: portfolioId || null,
-          sender_filter: senderFilter || null,
-          lookback_days: lookbackDays,
-          oauth_client_id: oauthClientId.trim(),
-          oauth_client_secret: oauthClientSecret || null,
-          pdf_passwords: pdfPasswords,
+          connection_id: createRes.data.id,
         })
       );
       window.location.href = res.data.authorize_url;
