@@ -77,6 +77,10 @@ const EmailConnectionsPage: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [actionBanner, setActionBanner] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // New connection form state
   const [provider, setProvider] = useState('gmail');
@@ -278,20 +282,24 @@ const EmailConnectionsPage: React.FC = () => {
 
   const handleTest = async (id: string) => {
     setTestingId(id);
+    setActionBanner(null);
     try {
       const res = await apiClient.post<{ ok: boolean; message: string; mailbox_messages?: number }>(
         `/api/v1/email-connections/${id}/test`
       );
       if (res.data.ok) {
-        addToast(
-          `${res.data.message} (${res.data.mailbox_messages ?? 0} messages)`,
-          'success'
-        );
+        const msg = `${res.data.message} (${res.data.mailbox_messages ?? 0} messages)`;
+        setActionBanner({ type: 'success', text: msg });
+        addToast(msg, 'success');
       } else {
-        addToast(res.data.message || 'Connection test failed.', 'error');
+        const msg = res.data.message || 'Connection test failed.';
+        setActionBanner({ type: 'error', text: msg });
+        addToast(msg, 'error');
       }
     } catch {
-      addToast('Connection test failed.', 'error');
+      const msg = 'Connection test failed.';
+      setActionBanner({ type: 'error', text: msg });
+      addToast(msg, 'error');
     } finally {
       setTestingId(null);
     }
@@ -299,6 +307,7 @@ const EmailConnectionsPage: React.FC = () => {
 
   const handleSync = async (id: string) => {
     setSyncingId(id);
+    setActionBanner(null);
     try {
       const res = await apiClient.post<{
         fetched_count: number;
@@ -306,13 +315,14 @@ const EmailConnectionsPage: React.FC = () => {
         alert_count: number;
         needs_password_count: number;
       }>(`/api/v1/email-connections/${id}/sync`);
-      addToast(
-        `Synced ${res.data.fetched_count} email(s): ${res.data.staged_count} staged, ${res.data.alert_count} alert(s), ${res.data.needs_password_count} locked PDF(s).`,
-        'success'
-      );
+      const msg = `Synced ${res.data.fetched_count} email(s): ${res.data.staged_count} staged, ${res.data.alert_count} alert(s), ${res.data.needs_password_count} locked PDF(s).`;
+      setActionBanner({ type: 'success', text: msg });
+      addToast(msg, 'success');
       await loadData();
     } catch {
-      addToast('Email sync failed. Check connection settings.', 'error');
+      const msg = 'Email sync failed. Check connection settings.';
+      setActionBanner({ type: 'error', text: msg });
+      addToast(msg, 'error');
     } finally {
       setSyncingId(null);
     }
@@ -647,6 +657,17 @@ const EmailConnectionsPage: React.FC = () => {
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           Connected Mailboxes
         </h2>
+        {actionBanner && (
+          <div
+            className={`rounded-lg border p-3 text-xs sm:text-sm ${
+              actionBanner.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200'
+                : 'border-red-200 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-200'
+            }`}
+          >
+            {actionBanner.text}
+          </div>
+        )}
         {loading ? (
           <p className="text-sm text-gray-500">Loading connections...</p>
         ) : connections.length === 0 ? (
