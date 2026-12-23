@@ -1,6 +1,9 @@
+from datetime import datetime
 import html
 import re
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
+
+from app.schemas.import_session import ParsedTransaction
 
 _SCRIPT_STYLE_RE = re.compile(
     r"<(script|style|noscript)[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL
@@ -57,6 +60,65 @@ def _detect_bank(haystack: str) -> Optional[str]:
     return None
 
 
+_COIN_ALLOTMENT_RE = re.compile(
+    r"(?:Allotment\s+success\s+(?:Fund\s+Amount\s+)?)?"
+    r"(?P<fund>[A-Z0-9][A-Za-z0-9 &()\-/]+?)\s+"
+    r"Folio\s+no\.:\s*[^,]+,\s*"
+    r"NAV:\s*(?:₹|Rs\.?|INR)?\s*(?P<nav>[0-9,]+(?:\.[0-9]+)?)\s+"
+    r"Stamp\s+Duty:\s*(?:₹|Rs\.?|INR)?\s*(?P<stamp>[0-9,]+(?:\.[0-9]+)?)\s+"
+    r"(?:₹|Rs\.?|INR)?\s*(?P<amount>[0-9,]+(?:\.[0-9]+)?)\s+"
+    r"(?P<units>[0-9,]+(?:\.[0-9]+)?)\s+units",
+    re.IGNORECASE,
+)
+
+
+def parse_coin_allotment_email(
+    subject: str, body_text: str, fallback_date: Optional[datetime] = None
+) -> List[ParsedTransaction]:
+    """Extract mutual fund allotment transactions from a Zerodha Coin allotment email."""
+    if not body_text or "folio no" not in body_text.lower():
+        return []
+
+    dt = fallback_date
+    if dt is None and subject:
+        m_dt = re.search(r"(\d{2}-\d{2}-\d{4})", subject)
+        if m_dt:
+            try:
+                dt = datetime.strptime(m_dt.group(1), "%d-%m-%Y")
+            except ValueError:
+                dt = None
+    txn_dt = dt or datetime.utcnow()
+
+    results: List[ParsedTransaction] = []
+    # Strip header prefix if it got captured on the first match
+    cleaned_body = re.sub(
+        r"Here are your latest mutual fund updates\.\s*Allotment success\s*(?:Fund\s*Amount\s*)?",
+        "",
+        body_text,
+        flags=re.IGNORECASE,
+    )
+    for m in _COIN_ALLOTMENT_RE.finditer(cleaned_body):
+        fund = re.sub(r"\s+", " ", m.group("fund")).strip()
+        # Trim leading 'units ' if previous match boundary left anything
+        fund = re.sub(r"^units\s+", "", fund, flags=re.IGNORECASE).strip()
+        nav = float(m.group("nav").replace(",", ""))
+        stamp = float(m.group("stamp").replace(",", ""))
+        units = float(m.group("units").replace(",", ""))
+        if fund and units > 0 and nav > 0:
+            results.append(
+                ParsedTransaction(
+                    transaction_date=txn_dt,
+                    ticker_symbol=fund,
+                    name=fund,
+                    transaction_type="BUY",
+                    quantity=units,
+                    price_per_unit=nav,
+                    fees=stamp,
+                )
+            )
+    return results
+
+
 def parse_transaction_alert(
     subject: str, body_text: str, sender: str = ""
 ) -> Optional[Dict[str, Any]]:
@@ -67,18 +129,30 @@ def parse_transaction_alert(
     combined = f"{subject or ''}\n{body_text or ''}"
     lower = combined.lower()
 
-    # Broker trade / MF SIP alerts (without PDF attachment)
+    # Broker trade / MF SIP / Coin Allotment alerts (without PDF attachment)
     if "trades executed at nse" in lower or (
-        "coin by zerodha" in lower and ("sip" in lower or "order" in lower or "updates" in lower)
+        "coin by zerodha" in lower
+        and any(k in lower for k in ("sip", "order", "updates", "allotment"))
     ):
         amt_match = _AMOUNT_RE.search(combined)
         date_match = _DATE_RE.search(combined)
+        units_match = re.search(
+            r"units?\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?)", combined, re.IGNORECASE
+        )
+        nav_match = re.search(
+            r"\bnav\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([0-9,]+(?:\.[0-9]+)?)",
+            combined,
+            re.IGNORECASE,
+        )
         is_coin = "coin by zerodha" in lower
+        txn_type = "MF_ALLOTMENT" if (is_coin and "allotment" in lower) else ("SIP" if is_coin else "TRADE")
         return {
             "bank_name": "Zerodha Coin" if is_coin else "NSE / Broker",
             "instrument": "MF_SIP" if is_coin else "BROKER_TRADE",
-            "txn_type": "SIP" if is_coin else "TRADE",
+            "txn_type": txn_type,
             "amount": float(amt_match.group(1).replace(",", "")) if amt_match else None,
+            "units": float(units_match.group(1)) if units_match else None,
+            "nav": float(nav_match.group(1).replace(",", "")) if nav_match else None,
             "currency": "INR",
             "account_last4": None,
             "merchant": subject.strip()[:80] if subject else None,

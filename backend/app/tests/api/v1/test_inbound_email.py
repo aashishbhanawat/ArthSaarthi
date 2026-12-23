@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models.email_connection import EmailConnection
 from app.services.inbound_email.alert_parser import (
+    parse_coin_allotment_email,
     parse_transaction_alert,
     sanitize_html_to_text,
 )
@@ -76,23 +77,30 @@ def test_real_world_statement_and_broker_classifications() -> None:
         "nsdl.pdf", subject="Your NSDL CAS - November 2026 (NSDL ID - 12345678)"
     ) == ("CAS_OR_CONTRACT_NOTE", None)
     assert classify_statement_attachment(
-        "cn.pdf",
-        sender="no-reply@reports.zerodha.net",
+        "zerodha_equity_contract.pdf",
+        sender="no-reply-contract-notes@reportsmailer.zerodha.net",
         subject="Combined Equity Contract Note for CT0601 - November 18, 2026",
-    ) == ("CAS_OR_CONTRACT_NOTE", None)
+    ) == ("CAS_OR_CONTRACT_NOTE", "Zerodha Contract Note PDF")
     assert classify_statement_attachment(
         "tradebook.csv",
         sender="no-reply@reports.zerodha.net",
         subject="Zerodha Tradebook",
     ) == ("CAS_OR_CONTRACT_NOTE", "Zerodha Tradebook")
     assert classify_statement_attachment(
-        "nse_cn.pdf", subject="NSE Equity Digital Contract Note : 17-Nov-2026"
-    ) == ("CAS_OR_CONTRACT_NOTE", None)
-    assert classify_statement_attachment(
-        "icici_cn.pdf",
+        "20261103_OrderTrades_61643.pdf",
         sender="service@icicisecurities.com",
-        subject="Order and Trade Confirmations for 17-Nov-2026",
-    ) == ("CAS_OR_CONTRACT_NOTE", None)
+        subject="Order and Trade Confirmations for 03-Nov-2026",
+    ) == ("CAS_OR_CONTRACT_NOTE", "ICICI Contract Note PDF")
+    assert classify_statement_attachment(
+        "trade_details_123.pdf",
+        sender="nse_alerts@nse.co.in",
+        subject="Trades executed at NSE",
+    ) == ("CAS_OR_CONTRACT_NOTE", "NSE Trade Details PDF")
+    assert classify_statement_attachment(
+        "JPL_IPO_ALLOTMENT_1518776.pdf",
+        sender="nse-direct@nse.co.in",
+        subject="NSE - Public issue - allotment information",
+    ) == ("CAS_OR_CONTRACT_NOTE", "NSE IPO Allotment PDF")
 
     # Broker Fund Statement -> Explicitly Ignored
     assert classify_statement_attachment(
@@ -115,6 +123,32 @@ def test_real_world_statement_and_broker_classifications() -> None:
     assert coin_alert["instrument"] == "MF_SIP"
     assert coin_alert["amount"] == 5000.0
     assert decode_mime_header_value("=?unknown-8bit?Q?HDFC_Alert?=") == "HDFC Alert"
+
+    coin_allotment_body = """Here are your latest mutual fund updates.
+Allotment success
+Fund Amount
+NIPPON INDIA SMALL CAP FUND DIRECT PLAN GROWTH PLAN GROWTH
+Folio no.: 488502938016, NAV: ₹206.78 Stamp Duty: ₹0.5 ₹9,999.50
+48.358 units
+BANK OF INDIA MANUFACTURING AND INFRASTRUCTURE FUNDDIRECT GROWTH
+Folio no.: 91014682913, NAV: ₹81.86 Stamp Duty: ₹0.5 ₹9,999.50
+122.154 units
+ICICI PRUDENTIAL LARGE AND MID CAP FUND - DIRECT PLAN - GROWTH
+Folio no.: 22055450/66, NAV: ₹1149.31 Stamp Duty: ₹1 ₹19,999.00
+17.401 units
+HDFC MID CAP FUND - DIRECT PLAN - GROWTH OPTION
+Folio no.: 19361210/67, NAV: ₹233.62 Stamp Duty: ₹1.25 ₹24,998.75
+107.007 units"""
+    coin_txns = parse_coin_allotment_email(
+        "Coin by Zerodha - Allotment report - 02-12-2026", coin_allotment_body
+    )
+    assert len(coin_txns) == 4
+    assert coin_txns[0].ticker_symbol == "NIPPON INDIA SMALL CAP FUND DIRECT PLAN GROWTH PLAN GROWTH"
+    assert coin_txns[0].quantity == 48.358
+    assert coin_txns[0].price_per_unit == 206.78
+    assert coin_txns[0].fees == 0.5
+    assert coin_txns[3].quantity == 107.007
+    assert coin_txns[3].transaction_date.strftime("%Y-%m-%d") == "2026-12-02"
 
 
 def test_email_connection_crud_encryption_and_imap_sync(

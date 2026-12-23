@@ -89,23 +89,47 @@ def classify_statement_attachment(
             return "CAS_OR_CONTRACT_NOTE", "KFintech XLS"
         return "CAS_OR_CONTRACT_NOTE", "KFintech Statement"
 
-    # Broker tradebooks / contract notes (CSV/Excel tradebooks stage into ImportSession; PDF contract notes log as PARSED)
+    # NSE IPO Allotment & NSE Trade Details PDFs
+    if "ipo_allotment" in lower_name or (
+        "public issue" in haystack and "allotment" in haystack
+    ):
+        return "CAS_OR_CONTRACT_NOTE", "NSE IPO Allotment PDF"
+    if "trade_details_" in lower_name or "trades executed at nse" in haystack:
+        return "CAS_OR_CONTRACT_NOTE", "NSE Trade Details PDF"
+
+    # Zerodha Coin MF CSV/Excel attachments
+    if "coin by zerodha" in haystack or ("coin" in haystack and "allotment" in haystack):
+        return (
+            "CAS_OR_CONTRACT_NOTE",
+            None if lower_name.endswith(".pdf") else "Zerodha Coin",
+        )
+
+    # Broker tradebooks / contract notes
     if "zerodha" in haystack and (
-        "contract note" in haystack or "tradebook" in haystack
-    ):
-        return (
-            "CAS_OR_CONTRACT_NOTE",
-            None if lower_name.endswith(".pdf") else "Zerodha Tradebook",
-        )
-    if "icici" in haystack and (
         "contract note" in haystack
-        or "icicidirect" in haystack
-        or "order and trade confirmations" in haystack
+        or "tradebook" in haystack
+        or "equity_contract" in lower_name
     ):
         return (
             "CAS_OR_CONTRACT_NOTE",
-            None if lower_name.endswith(".pdf") else "ICICI Direct Tradebook",
+            "Zerodha Contract Note PDF"
+            if lower_name.endswith(".pdf")
+            else "Zerodha Tradebook",
         )
+    if "icici" in haystack or "isec" in haystack:
+        if (
+            "contract note" in haystack
+            or "icicidirect" in haystack
+            or "icicisecurities" in haystack
+            or "order and trade confirmations" in haystack
+            or "ordertrades" in lower_name
+        ):
+            return (
+                "CAS_OR_CONTRACT_NOTE",
+                "ICICI Contract Note PDF"
+                if lower_name.endswith(".pdf")
+                else "ICICI Direct Tradebook",
+            )
     if any(
         k in haystack
         for k in (

@@ -22,6 +22,7 @@ from app.models.portfolio import Portfolio
 from app.schemas.email_connection import EmailConnectionTestResult, EmailSyncResult
 from app.services.import_parsers import parser_factory
 from app.services.inbound_email.alert_parser import (
+    parse_coin_allotment_email,
     parse_transaction_alert,
     sanitize_html_to_text,
 )
@@ -35,6 +36,7 @@ from app.services.inbound_email.providers import (
     refresh_oauth_access_token,
 )
 from app.utils.filename import secure_filename
+from app.utils.pydantic_compat import model_dump
 
 logger = logging.getLogger(__name__)
 
@@ -264,13 +266,9 @@ def _stage_import_session(
             df = pd.read_csv(temp_path)
             parsed = parser.parse(df)
 
-        parsed_json_path = temp_path.with_suffix(".json")
-        if hasattr(parsed, "model_dump_json"):
-            parsed_json_path.write_text(parsed.model_dump_json(), encoding="utf-8")
-        else:
-            parsed_json_path.write_text(
-                json.dumps(parsed, default=str), encoding="utf-8"
-            )
+        parsed_json_path = upload_dir / f"{import_session.id}.json"
+        parsed_df = pd.DataFrame([model_dump(t) for t in parsed])
+        parsed_df.to_json(parsed_json_path, orient="records", date_format="iso")
         crud.import_session.update(
             db=db,
             db_obj=import_session,
@@ -433,7 +431,51 @@ def sync_email_connection(
                     }
                     break
 
-            # 2. If no statement attachment matched, check for Bank/CC transaction alert
+            # 2. If no statement attachment matched, check for Coin MF Allotment email body
+            if event_category == "IGNORED":
+                coin_txns = parse_coin_allotment_email(
+                    subject, body_text, received_at
+                )
+                if coin_txns:
+                    portfolio_id = _resolve_target_portfolio_id(db, conn)
+                    event_category = "CAS_OR_CONTRACT_NOTE"
+                    if portfolio_id:
+                        upload_dir = Path(settings.IMPORT_UPLOAD_DIR)
+                        upload_dir.mkdir(parents=True, exist_ok=True)
+                        imp = crud.import_session.create_with_owner(
+                            db=db,
+                            obj_in=schemas.ImportSessionCreate(
+                                file_name=f"coin_allotment_{uid}.json",
+                                file_path="",
+                                portfolio_id=portfolio_id,
+                                source="Zerodha Coin Email",
+                                status="PARSED",
+                            ),
+                            owner_id=conn.user_id,
+                        )
+                        parsed_json_path = upload_dir / f"{imp.id}.json"
+                        pd.DataFrame([model_dump(t) for t in coin_txns]).to_json(
+                            parsed_json_path, orient="records", date_format="iso"
+                        )
+                        crud.import_session.update(
+                            db=db,
+                            db_obj=imp,
+                            obj_in=schemas.ImportSessionUpdate(
+                                parsed_file_path=str(parsed_json_path),
+                                status="PARSED",
+                            ),
+                        )
+                        import_session_id = imp.id
+                        event_status = "STAGED"
+                        result.staged_count += 1
+                    else:
+                        event_status = "PARSED"
+                    parsed_summary = {
+                        "filename": f"{len(coin_txns)} MF allotment(s) from Zerodha Coin",
+                        "source_type": "Zerodha Coin Email",
+                    }
+
+            # 3. Otherwise check for Bank/CC transaction alert
             if event_category == "IGNORED":
                 alert = parse_transaction_alert(subject, body_text, sender)
                 if alert:
