@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowPathIcon,
   CheckCircleIcon,
@@ -67,6 +67,8 @@ interface InboundEmailEventItem {
 const EmailConnectionsPage: React.FC = () => {
   const { addToast } = useToast();
   const { data: portfolios } = usePortfolios();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [presets, setPresets] = useState<EmailProviderPreset[]>([]);
   const [connections, setConnections] = useState<EmailConnectionItem[]>([]);
@@ -124,6 +126,104 @@ const EmailConnectionsPage: React.FC = () => {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Handle OAuth2 redirect callback (?code=...)
+  useEffect(() => {
+    const code = searchParams.get('code');
+    if (!code) return;
+
+    const rawPending = sessionStorage.getItem('oauth_pending_email_conn');
+    if (!rawPending) return;
+    sessionStorage.removeItem('oauth_pending_email_conn');
+
+    const finishOAuth = async () => {
+      try {
+        const pending = JSON.parse(rawPending) as {
+          provider: string;
+          imap_host: string;
+          imap_port: number;
+          use_ssl: boolean;
+          folder: string;
+          email_address: string;
+          portfolio_id?: string | null;
+          sender_filter?: string | null;
+          oauth_client_id: string;
+          oauth_client_secret?: string | null;
+          pdf_passwords: string[];
+        };
+        const redirectUri = `${window.location.origin}/import/email`;
+
+        const createRes = await apiClient.post<EmailConnectionItem>('/api/v1/email-connections/', {
+          provider: pending.provider,
+          auth_type: 'oauth2',
+          imap_host: pending.imap_host,
+          imap_port: pending.imap_port,
+          use_ssl: pending.use_ssl,
+          folder: pending.folder,
+          email_address: pending.email_address,
+          portfolio_id: pending.portfolio_id || null,
+          sender_filter: pending.sender_filter || null,
+          oauth_client_id: pending.oauth_client_id,
+          oauth_client_secret: pending.oauth_client_secret || null,
+          pdf_passwords: pending.pdf_passwords,
+        });
+
+        await apiClient.post(`/api/v1/email-connections/oauth/${pending.provider}/callback`, {
+          code,
+          redirect_uri: redirectUri,
+          client_id: pending.oauth_client_id,
+          client_secret: pending.oauth_client_secret || null,
+          connection_id: createRes.data.id,
+        });
+
+        addToast('OAuth2 email connection authorized and saved!', 'success');
+        await loadData();
+      } catch {
+        addToast('OAuth2 authorization failed. Please check Client ID/Secret and Redirect URI.', 'error');
+      } finally {
+        navigate('/import/email', { replace: true });
+      }
+    };
+
+    void finishOAuth();
+  }, [searchParams, addToast, loadData, navigate]);
+
+  const handleStartOAuth2 = async () => {
+    if (!emailAddress.trim() || !oauthClientId.trim()) {
+      addToast('Enter your Email Address and OAuth2 Client ID first.', 'error');
+      return;
+    }
+    try {
+      const redirectUri = `${window.location.origin}/import/email`;
+      const res = await apiClient.get<{ authorize_url: string }>(
+        `/api/v1/email-connections/oauth/${provider}/authorize-url`,
+        { params: { client_id: oauthClientId.trim(), redirect_uri: redirectUri } }
+      );
+      const pdfPasswords = pdfPasswordsInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      sessionStorage.setItem(
+        'oauth_pending_email_conn',
+        JSON.stringify({
+          provider,
+          imap_host: imapHost,
+          imap_port: imapPort,
+          use_ssl: useSsl,
+          folder,
+          email_address: emailAddress.trim(),
+          portfolio_id: portfolioId || null,
+          sender_filter: senderFilter || null,
+          oauth_client_id: oauthClientId.trim(),
+          oauth_client_secret: oauthClientSecret || null,
+          pdf_passwords: pdfPasswords,
+        })
+      );
+      window.location.href = res.data.authorize_url;
+    } catch {
+      addToast('Could not start OAuth2 flow for this provider.', 'error');
+    }
+  };
 
   const handleProviderChange = (nextProvider: string) => {
     setProvider(nextProvider);
@@ -458,41 +558,57 @@ const EmailConnectionsPage: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                OAuth2 Client ID
-              </label>
-              <input
-                type="text"
-                required
-                value={oauthClientId}
-                onChange={(e) => setOauthClientId(e.target.value)}
-                className="input w-full"
-              />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  OAuth2 Client ID
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={oauthClientId}
+                  onChange={(e) => setOauthClientId(e.target.value)}
+                  className="input w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  OAuth2 Client Secret (if applicable)
+                </label>
+                <input
+                  type="password"
+                  value={oauthClientSecret}
+                  onChange={(e) => setOauthClientSecret(e.target.value)}
+                  className="input w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  Refresh Token (auto-filled by OAuth2 button)
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={oauthRefreshToken}
+                  onChange={(e) => setOauthRefreshToken(e.target.value)}
+                  placeholder="Optional if using Connect with OAuth2"
+                  className="input w-full"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                OAuth2 Client Secret (if applicable)
-              </label>
-              <input
-                type="password"
-                value={oauthClientSecret}
-                onChange={(e) => setOauthClientSecret(e.target.value)}
-                className="input w-full"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                OAuth2 Refresh Token
-              </label>
-              <input
-                type="password"
-                required
-                value={oauthRefreshToken}
-                onChange={(e) => setOauthRefreshToken(e.target.value)}
-                className="input w-full"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 p-3">
+              <span className="text-xs text-indigo-900 dark:text-indigo-200">
+                Redirect URI to register in your OAuth app:{' '}
+                <code className="font-mono">{`${window.location.origin}/import/email`}</code>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleStartOAuth2()}
+                className="btn btn-primary text-xs"
+              >
+                Connect with OAuth2
+              </button>
             </div>
           </div>
         )}
