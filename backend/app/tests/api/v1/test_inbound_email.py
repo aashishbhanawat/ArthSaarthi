@@ -11,6 +11,7 @@ from app.services.inbound_email.alert_parser import (
     parse_transaction_alert,
     sanitize_html_to_text,
 )
+from app.services.inbound_email.pdf_unlock import classify_statement_attachment
 from app.tests.utils.user import create_random_user
 
 pytestmark = pytest.mark.usefixtures("pre_unlocked_key_manager")
@@ -39,6 +40,74 @@ def test_html_sanitization_and_alert_parser() -> None:
     assert parsed["account_last4"] == "1234"
     assert parsed["merchant"] == "SWIGGY"
     assert parsed["available_balance"] == 45100.00
+
+
+def test_real_world_statement_and_broker_classifications() -> None:
+    # Bank Statements
+    assert classify_statement_attachment(
+        "statement.pdf", subject="HDFC Bank Combined Email Statement for November-2026"
+    ) == ("BANK_STATEMENT", None)
+    assert classify_statement_attachment(
+        "sbm.pdf", subject="Your SBM e-Statement for the period 01 Nov 2026 to 30 Nov 2026"
+    ) == ("BANK_STATEMENT", None)
+    assert classify_statement_attachment(
+        "sbi.pdf", subject="E-account statement for your SBI account(s)"
+    ) == ("BANK_STATEMENT", None)
+    assert classify_statement_attachment(
+        "icici.pdf",
+        subject="ICICI Bank Statement from November 01, 2026 to November 30, 2026 for XXXXXXXX3942",
+    ) == ("BANK_STATEMENT", None)
+
+    # Credit Card Statements
+    assert classify_statement_attachment(
+        "cc.pdf", subject="Your HDFC Bank - Millennia Credit Card Statement - December-2026"
+    ) == ("CC_STATEMENT", None)
+    assert classify_statement_attachment(
+        "icici_cc.pdf",
+        subject="ICICI Bank Credit Card Statement for the period November 12 2026 to December 11 2026",
+    ) == ("CC_STATEMENT", None)
+    assert classify_statement_attachment(
+        "pixel.pdf", subject="Your HDFC Bank Pixel Play Credit Card Statement for Nov 2026"
+    ) == ("CC_STATEMENT", None)
+
+    # NSDL CAS & Broker Contract Notes
+    assert classify_statement_attachment(
+        "nsdl.pdf", subject="Your NSDL CAS - November 2026 (NSDL ID - 12345678)"
+    ) == ("CAS_OR_CONTRACT_NOTE", None)
+    assert classify_statement_attachment(
+        "cn.pdf",
+        sender="no-reply@reports.zerodha.net",
+        subject="Combined Equity Contract Note for CT0601 - November 18, 2026",
+    ) == ("CAS_OR_CONTRACT_NOTE", "Zerodha Tradebook")
+    assert classify_statement_attachment(
+        "nse_cn.pdf", subject="NSE Equity Digital Contract Note : 17-Nov-2026"
+    ) == ("CAS_OR_CONTRACT_NOTE", None)
+    assert classify_statement_attachment(
+        "icici_cn.pdf",
+        sender="service@icicisecurities.com",
+        subject="Order and Trade Confirmations for 17-Nov-2026",
+    ) == ("CAS_OR_CONTRACT_NOTE", "ICICI Direct Tradebook")
+
+    # Broker Fund Statement -> Explicitly Ignored
+    assert classify_statement_attachment(
+        "funds.pdf",
+        subject="Statement of accounts for funds from 14-Dec-2026 to 20-Dec-2026",
+    ) == ("IGNORED", None)
+
+    # Broker / MF SIP Email Alerts
+    nse_alert = parse_transaction_alert(
+        subject="Trades executed at NSE", body_text="NSE trade executed on 17-11-2026"
+    )
+    assert nse_alert is not None
+    assert nse_alert["instrument"] == "BROKER_TRADE"
+
+    coin_alert = parse_transaction_alert(
+        subject="Coin by Zerodha — Updates — 16-11-2026",
+        body_text="Your SIP order for Rs. 5,000.00 was executed.",
+    )
+    assert coin_alert is not None
+    assert coin_alert["instrument"] == "MF_SIP"
+    assert coin_alert["amount"] == 5000.0
 
 
 def test_email_connection_crud_encryption_and_imap_sync(

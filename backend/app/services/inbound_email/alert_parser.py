@@ -67,6 +67,25 @@ def parse_transaction_alert(
     combined = f"{subject or ''}\n{body_text or ''}"
     lower = combined.lower()
 
+    # Broker trade / MF SIP alerts (without PDF attachment)
+    if "trades executed at nse" in lower or (
+        "coin by zerodha" in lower and ("sip" in lower or "order" in lower or "updates" in lower)
+    ):
+        amt_match = _AMOUNT_RE.search(combined)
+        date_match = _DATE_RE.search(combined)
+        is_coin = "coin by zerodha" in lower
+        return {
+            "bank_name": "Zerodha Coin" if is_coin else "NSE / Broker",
+            "instrument": "MF_SIP" if is_coin else "BROKER_TRADE",
+            "txn_type": "SIP" if is_coin else "TRADE",
+            "amount": float(amt_match.group(1).replace(",", "")) if amt_match else None,
+            "currency": "INR",
+            "account_last4": None,
+            "merchant": subject.strip()[:80] if subject else None,
+            "txn_date": date_match.group(1) if date_match else None,
+            "available_balance": None,
+        }
+
     is_debit = any(
         kw in lower
         for kw in (

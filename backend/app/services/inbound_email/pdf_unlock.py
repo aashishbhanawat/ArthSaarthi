@@ -73,21 +73,42 @@ def classify_statement_attachment(
     if not any(lower_name.endswith(ext) for ext in (".pdf", ".csv", ".xls", ".xlsx")):
         return "IGNORED", None
 
+    # Explicitly ignore broker fund statements
+    if "statement of accounts for funds" in haystack:
+        return "IGNORED", None
+
     # Mutual Fund / CAS statements
     if "cams" in haystack and ("cas" in haystack or "statement" in haystack):
         return "CAS_OR_CONTRACT_NOTE", "CAMS Statement"
     if "mfcentral" in haystack or "consolidated account statement" in haystack:
         return "CAS_OR_CONTRACT_NOTE", "MFCentral CAS"
+    if "nsdl cas" in haystack or ("nsdl" in haystack and "cas" in haystack):
+        return "CAS_OR_CONTRACT_NOTE", None
     if "kfintech" in haystack or "karvy" in haystack:
         if lower_name.endswith((".xls", ".xlsx")):
             return "CAS_OR_CONTRACT_NOTE", "KFintech XLS"
         return "CAS_OR_CONTRACT_NOTE", "KFintech Statement"
 
     # Broker tradebooks / contract notes
-    if "zerodha" in haystack and ("contract note" in haystack or "tradebook" in haystack):
+    if "zerodha" in haystack and (
+        "contract note" in haystack or "tradebook" in haystack
+    ):
         return "CAS_OR_CONTRACT_NOTE", "Zerodha Tradebook"
-    if "icici" in haystack and ("contract note" in haystack or "icicidirect" in haystack):
+    if "icici" in haystack and (
+        "contract note" in haystack
+        or "icicidirect" in haystack
+        or "order and trade confirmations" in haystack
+    ):
         return "CAS_OR_CONTRACT_NOTE", "ICICI Direct Tradebook"
+    if any(
+        k in haystack
+        for k in (
+            "combined equity contract note",
+            "digital contract note",
+            "order and trade confirmations",
+        )
+    ):
+        return "CAS_OR_CONTRACT_NOTE", None
 
     # Fixed Deposit statements
     if "fixed deposit" in haystack or "fd advice" in haystack or "term deposit" in haystack:
@@ -101,7 +122,16 @@ def classify_statement_attachment(
     # Credit Card / Bank Statements (stored as parsed summary events)
     if "credit card" in haystack and ("statement" in haystack or "bill" in haystack):
         return "CC_STATEMENT", None
-    if any(k in haystack for k in ("bank statement", "account statement", "e-statement")):
+    if any(
+        k in haystack
+        for k in (
+            "bank statement",
+            "account statement",
+            "e-account statement",
+            "e-statement",
+            "combined email statement",
+        )
+    ):
         return "BANK_STATEMENT", None
 
     return "IGNORED", None
