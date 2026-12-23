@@ -185,6 +185,11 @@ def update_email_connection(
         _validate_portfolio_ownership(db, payload.portfolio_id, current_user.id)
         conn.portfolio_id = payload.portfolio_id
 
+    if payload.lookback_days is not None and payload.lookback_days != conn.lookback_days:
+        conn.last_seen_uid = 0
+    if payload.reset_watermark:
+        conn.last_seen_uid = 0
+
     for field in (
         "provider",
         "auth_type",

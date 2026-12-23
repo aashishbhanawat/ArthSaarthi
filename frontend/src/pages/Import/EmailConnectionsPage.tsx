@@ -109,6 +109,7 @@ const EmailConnectionsPage: React.FC = () => {
   const [editLookbackDays, setEditLookbackDays] = useState(30);
   const [editSenderFilter, setEditSenderFilter] = useState('');
   const [editPdfPasswords, setEditPdfPasswords] = useState('');
+  const [editResetWatermark, setEditResetWatermark] = useState(false);
 
   const activePreset = useMemo(
     () => presets.find((p) => p.provider === provider) || null,
@@ -353,6 +354,7 @@ const EmailConnectionsPage: React.FC = () => {
     setEditLookbackDays(conn.lookback_days || 30);
     setEditSenderFilter(conn.sender_filter || '');
     setEditPdfPasswords('');
+    setEditResetWatermark(false);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -362,6 +364,7 @@ const EmailConnectionsPage: React.FC = () => {
       const payload: Record<string, unknown> = {
         lookback_days: editLookbackDays,
         sender_filter: editSenderFilter || null,
+        reset_watermark: editResetWatermark,
       };
       const pwds = editPdfPasswords
         .split(',')
@@ -940,6 +943,15 @@ const EmailConnectionsPage: React.FC = () => {
                 className="input w-full"
               />
             </div>
+            <label className="inline-flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+              <input
+                type="checkbox"
+                checked={editResetWatermark}
+                onChange={(e) => setEditResetWatermark(e.target.checked)}
+                className="rounded border-gray-300"
+              />
+              Re-scan full {editLookbackDays}-day lookback window on next Sync Now
+            </label>
             <div className="flex justify-end gap-2">
               <button
                 type="button"

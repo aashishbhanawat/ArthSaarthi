@@ -52,6 +52,7 @@ class EmailConnectionUpdate(BaseModel):
     portfolio_id: Optional[uuid.UUID] = None
     sender_filter: Optional[str] = None
     lookback_days: Optional[int] = Field(default=None, ge=1, le=365)
+    reset_watermark: bool = False
     is_active: Optional[bool] = None
     password: Optional[str] = None
     oauth_client_id: Optional[str] = None
