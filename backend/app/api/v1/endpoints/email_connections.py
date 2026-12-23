@@ -275,7 +275,7 @@ def _run_background_sync(connection_id: uuid.UUID, max_messages: int) -> None:
 def sync_connection_endpoint(
     connection_id: uuid.UUID,
     background_tasks: BackgroundTasks,
-    max_messages: int = Query(50, ge=1, le=500),
+    max_messages: int = Query(50, ge=1, le=2000),
     background: bool = Query(False),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),

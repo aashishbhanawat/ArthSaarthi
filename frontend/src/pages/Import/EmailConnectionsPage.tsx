@@ -110,6 +110,10 @@ const EmailConnectionsPage: React.FC = () => {
   const [editSenderFilter, setEditSenderFilter] = useState('');
   const [editPdfPasswords, setEditPdfPasswords] = useState('');
   const [editResetWatermark, setEditResetWatermark] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [eventsTotal, setEventsTotal] = useState(0);
+  const [eventsSkip, setEventsSkip] = useState(0);
+  const EVENTS_PAGE_SIZE = 50;
 
   const activePreset = useMemo(
     () => presets.find((p) => p.provider === provider) || null,
@@ -119,22 +123,30 @@ const EmailConnectionsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
+      const eventParams = new URLSearchParams({
+        limit: String(EVENTS_PAGE_SIZE),
+        skip: String(eventsSkip),
+      });
+      if (categoryFilter) {
+        eventParams.set('category', categoryFilter);
+      }
       const [presetsRes, connRes, eventsRes] = await Promise.all([
         apiClient.get<EmailProviderPreset[]>('/api/v1/email-connections/presets'),
         apiClient.get<EmailConnectionItem[]>('/api/v1/email-connections/'),
         apiClient.get<{ items: InboundEmailEventItem[]; total: number }>(
-          '/api/v1/email-connections/events?limit=25'
+          `/api/v1/email-connections/events?${eventParams.toString()}`
         ),
       ]);
       setPresets(presetsRes.data);
       setConnections(connRes.data);
       setEvents(eventsRes.data.items);
+      setEventsTotal(eventsRes.data.total);
     } catch {
       addToast('Failed to load email watcher configuration.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, categoryFilter, eventsSkip]);
 
   useEffect(() => {
     void loadData();
@@ -321,10 +333,10 @@ const EmailConnectionsPage: React.FC = () => {
     setActionBanner(null);
     try {
       await apiClient.post(
-        `/api/v1/email-connections/${id}/sync?background=true&max_messages=200`
+        `/api/v1/email-connections/${id}/sync?background=true&max_messages=500`
       );
       const msg =
-        'Sync started in background (up to 200 emails). Activity will refresh automatically.';
+        'Sync started in background (up to 500 emails). Activity will refresh automatically.';
       setActionBanner({ type: 'success', text: msg });
       addToast(msg, 'success');
       setTimeout(() => {
@@ -807,9 +819,36 @@ const EmailConnectionsPage: React.FC = () => {
 
       {/* Inbound Email Activity */}
       <div className="card p-6 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 space-y-4">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-          Inbound Email Activity
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            Inbound Email Activity ({eventsTotal})
+          </h2>
+          <div className="flex items-center gap-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setEventsSkip(0);
+              }}
+              className="input text-xs py-1.5"
+            >
+              <option value="">All Categories</option>
+              <option value="CAS_OR_CONTRACT_NOTE">CAS / Contract Notes</option>
+              <option value="FD_STATEMENT">FD Statements</option>
+              <option value="BANK_STATEMENT">Bank Statements</option>
+              <option value="CC_STATEMENT">Credit Card Statements</option>
+              <option value="TXN_ALERT">Transaction Alerts</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="btn btn-secondary text-xs inline-flex items-center gap-1"
+            >
+              <ArrowPathIcon className="h-3.5 w-3.5" />
+              Refresh
+            </button>
+          </div>
+        </div>
         {events.length === 0 ? (
           <p className="text-sm text-gray-500">No financial emails processed yet.</p>
         ) : (
@@ -888,6 +927,32 @@ const EmailConnectionsPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {eventsTotal > EVENTS_PAGE_SIZE && (
+          <div className="flex items-center justify-between pt-2 text-xs text-gray-600 dark:text-gray-400">
+            <span>
+              Showing {eventsSkip + 1}–{Math.min(eventsSkip + events.length, eventsTotal)} of{' '}
+              {eventsTotal}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={eventsSkip === 0}
+                onClick={() => setEventsSkip((s) => Math.max(0, s - EVENTS_PAGE_SIZE))}
+                className="btn btn-secondary text-xs disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={eventsSkip + EVENTS_PAGE_SIZE >= eventsTotal}
+                onClick={() => setEventsSkip((s) => s + EVENTS_PAGE_SIZE)}
+                className="btn btn-secondary text-xs disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
