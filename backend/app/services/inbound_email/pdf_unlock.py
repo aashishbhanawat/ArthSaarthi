@@ -68,7 +68,8 @@ def classify_statement_attachment(
     Returns ('IGNORED', None) if not a recognized financial statement.
     """
     lower_name = (filename or "").lower()
-    haystack = f"{lower_name} {sender.lower()} {subject.lower()} {text_preview[:1500].lower()}"
+    norm_name = lower_name.replace("_", " ").replace("-", " ")
+    haystack = f"{norm_name} {sender.lower()} {subject.lower()} {text_preview[:1500].lower()}"
 
     if not any(lower_name.endswith(ext) for ext in (".pdf", ".csv", ".xls", ".xlsx")):
         return "IGNORED", None
@@ -140,6 +141,31 @@ def classify_statement_attachment(
     ):
         return "CAS_OR_CONTRACT_NOTE", None
 
+    # Credit Card / Bank Statements (checked before FD_STATEMENT since combined bank statements list linked FDs)
+    if (
+        ("credit card" in norm_name or "credit card" in subject.lower())
+        or ("credit card" in haystack and ("statement" in haystack or "bill" in haystack) and "bank statement" not in norm_name)
+        or ("total amount due" in haystack and "minimum amount due" in haystack)
+        or "pixel card" in haystack
+    ):
+        return "CC_STATEMENT", None
+    if any(
+        k in haystack
+        for k in (
+            "bank statement",
+            "account statement",
+            "e-account statement",
+            "e account statement",
+            "e-statement",
+            "e statement",
+            "combined email statement",
+            "account relationship summary",
+            "statement summary for customer id",
+            "savings account balance",
+        )
+    ):
+        return "BANK_STATEMENT", None
+
     # Fixed Deposit statements
     if "fixed deposit" in haystack or "fd advice" in haystack or "term deposit" in haystack:
         if "hdfc" in haystack:
@@ -148,20 +174,5 @@ def classify_statement_attachment(
             return "FD_STATEMENT", "ICICI Bank FD Statement"
         if "sbi" in haystack or "state bank" in haystack:
             return "FD_STATEMENT", "SBI FD Statement"
-
-    # Credit Card / Bank Statements (stored as parsed summary events)
-    if "credit card" in haystack and ("statement" in haystack or "bill" in haystack):
-        return "CC_STATEMENT", None
-    if any(
-        k in haystack
-        for k in (
-            "bank statement",
-            "account statement",
-            "e-account statement",
-            "e-statement",
-            "combined email statement",
-        )
-    ):
-        return "BANK_STATEMENT", None
 
     return "IGNORED", None

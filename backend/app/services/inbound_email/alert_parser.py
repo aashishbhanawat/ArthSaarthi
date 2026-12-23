@@ -119,6 +119,73 @@ def parse_coin_allotment_email(
     return results
 
 
+def parse_bank_or_cc_statement_summary(
+    category: str, text: str, filename: str = "", sender: str = ""
+) -> Dict[str, Any]:
+    """Extract key summary metrics (balance, total due, due date, card/acct) from Bank/CC PDFs."""
+    summary: Dict[str, Any] = {
+        "filename": filename,
+        "bank_name": _detect_bank(f"{sender} {filename} {text[:1500]}") or "Unknown Bank",
+    }
+    if not text:
+        return summary
+
+    # Statement date
+    m_stmt_dt = re.search(
+        r"(?:Statement\s+(?:Date|as\s+on)|STATEMENT\s+DATE|As\s+on)\s*[:\-]?\s*"
+        r"([0-9]{1,2}[-/\s][A-Za-z0-9]{2,9}[-/,\s]{1,2}[0-9]{2,4}|[A-Za-z]{3,9}\s+\d{1,2},\s*\d{4})",
+        text[:2000],
+        re.IGNORECASE,
+    )
+    if m_stmt_dt:
+        summary["statement_date"] = m_stmt_dt.group(1).strip()
+
+    if category == "CC_STATEMENT":
+        m_card = re.search(r"xxxxxx(\d{4})\b", text[:1500], re.IGNORECASE)
+        if m_card:
+            summary["card_last4"] = m_card.group(1)
+
+        m_due_dt = re.search(
+            r"(?:PAYMENT\s+DUE\s+DATE|DUE\s+DATE)\s*[:\-]?\s*\n?\s*(?:[₹`C]?\s*[0-9,]+\.\d{2}\s+)?"
+            r"(\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4}|[A-Za-z]{3,9}\s+\d{1,2},\s*\d{4})",
+            text[:2500],
+            re.IGNORECASE,
+        )
+        if m_due_dt:
+            summary["due_date"] = m_due_dt.group(1).strip()
+
+        m_total_due = re.search(
+            r"Total\s+Amount\s+[dD]ue[\s\S]{0,120}?[₹`C]\s*([0-9,]+\.\d{2})",
+            text[:2500],
+        )
+        if not m_total_due:
+            m_total_due = re.search(
+                r"TOTAL\s+AMOUNT\s+DUE[\s\S]{0,120}?[₹`C]\s*([0-9,]+\.\d{2})",
+                text[:2500],
+            )
+        if m_total_due:
+            summary["total_amount_due"] = float(m_total_due.group(1).replace(",", ""))
+
+    elif category == "BANK_STATEMENT":
+        m_sav = re.search(
+            r"(?:SAVINGS\s+ACCOUNTS?|Savings\s+Account\s+Balance)\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([0-9,]+\.\d{2})",
+            text[:2500],
+            re.IGNORECASE,
+        )
+        if m_sav:
+            summary["savings_balance"] = float(m_sav.group(1).replace(",", ""))
+
+        m_fd = re.search(
+            r"(?:TERM\s+DEPOSITS|Linked\s+Fixed\s+Deposits\*?)\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([0-9,]+\.\d{2})",
+            text[:2500],
+            re.IGNORECASE,
+        )
+        if m_fd:
+            summary["fd_balance"] = float(m_fd.group(1).replace(",", ""))
+
+    return summary
+
+
 def parse_transaction_alert(
     subject: str, body_text: str, sender: str = ""
 ) -> Optional[Dict[str, Any]]:

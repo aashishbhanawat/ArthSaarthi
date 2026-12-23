@@ -22,6 +22,7 @@ from app.models.portfolio import Portfolio
 from app.schemas.email_connection import EmailConnectionTestResult, EmailSyncResult
 from app.services.import_parsers import parser_factory
 from app.services.inbound_email.alert_parser import (
+    parse_bank_or_cc_statement_summary,
     parse_coin_allotment_email,
     parse_transaction_alert,
     sanitize_html_to_text,
@@ -422,13 +423,23 @@ def sync_email_connection(
                         )
                         event_status = "STAGED" if import_session_id else "PARSED"
                         result.staged_count += 1
+                        parsed_summary = {
+                            "filename": filename,
+                            "source_type": source_type,
+                            "preview_excerpt": text_preview[:240] if text_preview else None,
+                        }
+                    elif cat in ("BANK_STATEMENT", "CC_STATEMENT"):
+                        event_status = "PARSED"
+                        parsed_summary = parse_bank_or_cc_statement_summary(
+                            cat, text_preview, filename, sender
+                        )
                     else:
                         event_status = "PARSED"
-                    parsed_summary = {
-                        "filename": filename,
-                        "source_type": source_type,
-                        "preview_excerpt": text_preview[:240] if text_preview else None,
-                    }
+                        parsed_summary = {
+                            "filename": filename,
+                            "source_type": source_type,
+                            "preview_excerpt": text_preview[:240] if text_preview else None,
+                        }
                     break
 
             # 2. If no statement attachment matched, check for Coin MF Allotment email body

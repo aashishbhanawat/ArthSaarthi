@@ -895,6 +895,29 @@ const EmailConnectionsPage: React.FC = () => {
                             ? ` @ ${String(ev.parsed_summary.merchant)}`
                             : ''}
                         </span>
+                      ) : ev.category === 'CC_STATEMENT' && ev.parsed_summary ? (
+                        <span>
+                          {String(ev.parsed_summary.bank_name || '')}
+                          {ev.parsed_summary.card_last4
+                            ? ` (xx${String(ev.parsed_summary.card_last4)})`
+                            : ''}
+                          {ev.parsed_summary.total_amount_due != null
+                            ? ` • Due INR ${String(ev.parsed_summary.total_amount_due)}`
+                            : ''}
+                          {ev.parsed_summary.due_date
+                            ? ` by ${String(ev.parsed_summary.due_date)}`
+                            : ''}
+                        </span>
+                      ) : ev.category === 'BANK_STATEMENT' && ev.parsed_summary ? (
+                        <span>
+                          {String(ev.parsed_summary.bank_name || '')}
+                          {ev.parsed_summary.savings_balance != null
+                            ? ` • Bal INR ${String(ev.parsed_summary.savings_balance)}`
+                            : ''}
+                          {ev.parsed_summary.statement_date
+                            ? ` (${String(ev.parsed_summary.statement_date)})`
+                            : ''}
+                        </span>
                       ) : ev.parsed_summary?.filename ? (
                         <span>{String(ev.parsed_summary.filename)}</span>
                       ) : (
