@@ -1,7 +1,7 @@
 import logging
 
-from app.core.key_manager import key_manager
 from app.core.config import settings
+from app.core.key_manager import key_manager
 from app.db.session import SessionLocal
 from app.models.email_connection import EmailConnection
 from app.services.inbound_email.imap_poller import sync_email_connection
