@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, Navigate, Outlet, useNavigate } from 'react-router-dom';
 import AuthPage from './pages/AuthPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
@@ -55,6 +56,17 @@ const AppLayout = () => (
 );
 
 function AppRoutes() {
+  const navigate = useNavigate();
+
+  // Bridge OAuth2 ?code= redirect from window.location.search into HashRouter (#/import/email)
+  useEffect(() => {
+    const search = window.location.search;
+    if (search && search.includes('code=') && sessionStorage.getItem('oauth_pending_email_conn')) {
+      window.history.replaceState(null, '', '/');
+      navigate(`/import/email${search}`, { replace: true });
+    }
+  }, [navigate]);
+
   return (
     <Routes>
       {/* Public routes for auth, which will not have the sidebar */}
