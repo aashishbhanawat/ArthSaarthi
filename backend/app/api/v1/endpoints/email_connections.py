@@ -1,7 +1,7 @@
 import uuid
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core import dependencies as deps
@@ -253,14 +253,40 @@ def test_connection_endpoint(
     return test_email_connection(conn, db=db)
 
 
+def _run_background_sync(connection_id: uuid.UUID, max_messages: int) -> None:
+    from app.db.session import SessionLocal
+
+    bg_db = SessionLocal()
+    try:
+        conn = (
+            bg_db.query(EmailConnection)
+            .filter(EmailConnection.id == connection_id)
+            .first()
+        )
+        if conn:
+            sync_email_connection(bg_db, conn, max_messages=max_messages)
+    except Exception:
+        pass
+    finally:
+        bg_db.close()
+
+
 @router.post("/{connection_id}/sync", response_model=EmailSyncResult)
 def sync_connection_endpoint(
     connection_id: uuid.UUID,
-    max_messages: int = Query(50, ge=1, le=200),
+    background_tasks: BackgroundTasks,
+    max_messages: int = Query(50, ge=1, le=500),
+    background: bool = Query(False),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ) -> EmailSyncResult:
     conn = _get_user_connection(db, connection_id, current_user.id)
+    if background:
+        background_tasks.add_task(_run_background_sync, conn.id, max_messages)
+        return EmailSyncResult(
+            connection_id=conn.id,
+            last_seen_uid=int(conn.last_seen_uid or 0),
+        )
     try:
         return sync_email_connection(db, conn, max_messages=max_messages)
     except Exception as exc:

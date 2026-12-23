@@ -89,17 +89,23 @@ def classify_statement_attachment(
             return "CAS_OR_CONTRACT_NOTE", "KFintech XLS"
         return "CAS_OR_CONTRACT_NOTE", "KFintech Statement"
 
-    # Broker tradebooks / contract notes
+    # Broker tradebooks / contract notes (CSV/Excel tradebooks stage into ImportSession; PDF contract notes log as PARSED)
     if "zerodha" in haystack and (
         "contract note" in haystack or "tradebook" in haystack
     ):
-        return "CAS_OR_CONTRACT_NOTE", "Zerodha Tradebook"
+        return (
+            "CAS_OR_CONTRACT_NOTE",
+            None if lower_name.endswith(".pdf") else "Zerodha Tradebook",
+        )
     if "icici" in haystack and (
         "contract note" in haystack
         or "icicidirect" in haystack
         or "order and trade confirmations" in haystack
     ):
-        return "CAS_OR_CONTRACT_NOTE", "ICICI Direct Tradebook"
+        return (
+            "CAS_OR_CONTRACT_NOTE",
+            None if lower_name.endswith(".pdf") else "ICICI Direct Tradebook",
+        )
     if any(
         k in haystack
         for k in (

@@ -461,9 +461,11 @@ def sync_email_connection(
                         error_message=error_message,
                     )
                 )
-                db.commit()
-
             highest_uid = max(highest_uid, uid)
+            conn.last_seen_uid = highest_uid
+            if event_category != "IGNORED" or result.fetched_count % 10 == 0:
+                db.add(conn)
+                db.commit()
 
         conn.last_seen_uid = highest_uid
         conn.last_synced_at = datetime.now(timezone.utc)

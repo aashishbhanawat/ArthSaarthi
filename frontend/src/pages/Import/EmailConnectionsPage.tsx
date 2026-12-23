@@ -320,18 +320,18 @@ const EmailConnectionsPage: React.FC = () => {
     setSyncingId(id);
     setActionBanner(null);
     try {
-      const res = await apiClient.post<{
-        fetched_count: number;
-        staged_count: number;
-        alert_count: number;
-        needs_password_count: number;
-      }>(`/api/v1/email-connections/${id}/sync`);
-      const msg = `Synced ${res.data.fetched_count} email(s): ${res.data.staged_count} staged, ${res.data.alert_count} alert(s), ${res.data.needs_password_count} locked PDF(s).`;
+      await apiClient.post(
+        `/api/v1/email-connections/${id}/sync?background=true&max_messages=200`
+      );
+      const msg =
+        'Sync started in background (up to 200 emails). Activity will refresh automatically.';
       setActionBanner({ type: 'success', text: msg });
       addToast(msg, 'success');
-      await loadData();
+      setTimeout(() => {
+        void loadData();
+      }, 4000);
     } catch {
-      const msg = 'Email sync failed. Check connection settings.';
+      const msg = 'Email sync failed to start. Check connection settings.';
       setActionBanner({ type: 'error', text: msg });
       addToast(msg, 'error');
     } finally {

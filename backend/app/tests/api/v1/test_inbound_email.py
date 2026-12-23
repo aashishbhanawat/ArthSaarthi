@@ -79,6 +79,11 @@ def test_real_world_statement_and_broker_classifications() -> None:
         "cn.pdf",
         sender="no-reply@reports.zerodha.net",
         subject="Combined Equity Contract Note for CT0601 - November 18, 2026",
+    ) == ("CAS_OR_CONTRACT_NOTE", None)
+    assert classify_statement_attachment(
+        "tradebook.csv",
+        sender="no-reply@reports.zerodha.net",
+        subject="Zerodha Tradebook",
     ) == ("CAS_OR_CONTRACT_NOTE", "Zerodha Tradebook")
     assert classify_statement_attachment(
         "nse_cn.pdf", subject="NSE Equity Digital Contract Note : 17-Nov-2026"
@@ -87,7 +92,7 @@ def test_real_world_statement_and_broker_classifications() -> None:
         "icici_cn.pdf",
         sender="service@icicisecurities.com",
         subject="Order and Trade Confirmations for 17-Nov-2026",
-    ) == ("CAS_OR_CONTRACT_NOTE", "ICICI Direct Tradebook")
+    ) == ("CAS_OR_CONTRACT_NOTE", None)
 
     # Broker Fund Statement -> Explicitly Ignored
     assert classify_statement_attachment(
