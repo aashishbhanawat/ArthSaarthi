@@ -29,6 +29,7 @@ class EmailConnectionBase(BaseModel):
     email_address: str = Field(..., max_length=255)
     portfolio_id: Optional[uuid.UUID] = None
     sender_filter: Optional[str] = None
+    lookback_days: int = Field(default=30, ge=1, le=365)
     is_active: bool = True
 
 
@@ -50,6 +51,7 @@ class EmailConnectionUpdate(BaseModel):
     email_address: Optional[str] = Field(default=None, max_length=255)
     portfolio_id: Optional[uuid.UUID] = None
     sender_filter: Optional[str] = None
+    lookback_days: Optional[int] = Field(default=None, ge=1, le=365)
     is_active: Optional[bool] = None
     password: Optional[str] = None
     oauth_client_id: Optional[str] = None

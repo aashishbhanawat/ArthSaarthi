@@ -48,6 +48,7 @@ class EmailConnection(Base):
     encrypted_pdf_passwords = Column(Text, nullable=True)
 
     sender_filter = Column(Text, nullable=True)
+    lookback_days = Column(Integer, nullable=False, default=30)
     last_seen_uid = Column(BigInteger, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
     last_synced_at = Column(DateTime(timezone=True), nullable=True)

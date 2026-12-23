@@ -4,7 +4,7 @@ import json
 import logging
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.header import decode_header
 from email.message import Message
 from email.utils import parsedate_to_datetime
@@ -283,9 +283,9 @@ def _stage_import_session(
 
 
 def sync_email_connection(
-    db: Session, conn: EmailConnection, max_messages: int = 50
+    db: Session, conn: EmailConnection, max_messages: int = 200
 ) -> EmailSyncResult:
-    """Poll an EmailConnection incrementally by IMAP UID and process statements/alerts."""
+    """Poll an EmailConnection incrementally by IMAP UID (or SINCE lookback_days on initial sync)."""
     result = EmailSyncResult(
         connection_id=conn.id, last_seen_uid=int(conn.last_seen_uid or 0)
     )
@@ -298,8 +298,17 @@ def sync_email_connection(
         if sel_status != "OK":
             raise RuntimeError(f"Failed to select folder '{conn.folder}'.")
 
-        start_uid = int(conn.last_seen_uid or 0) + 1
-        search_status, uid_data = client.uid("SEARCH", None, f"UID {start_uid}:*")
+        last_uid = int(conn.last_seen_uid or 0)
+        if last_uid == 0:
+            lookback = max(1, int(conn.lookback_days or 30))
+            since_str = (
+                datetime.now(timezone.utc) - timedelta(days=lookback)
+            ).strftime("%d-%b-%Y")
+            search_status, uid_data = client.uid("SEARCH", None, "SINCE", since_str)
+        else:
+            start_uid = last_uid + 1
+            search_status, uid_data = client.uid("SEARCH", None, f"UID {start_uid}:*")
+
         if search_status != "OK" or not uid_data or not uid_data[0]:
             conn.last_synced_at = datetime.now(timezone.utc)
             conn.last_error = None
@@ -308,10 +317,11 @@ def sync_email_connection(
             return result
 
         uids = [int(u) for u in uid_data[0].split() if u.isdigit()]
-        uids = [u for u in uids if u > int(conn.last_seen_uid or 0)]
+        uids = [u for u in uids if u > last_uid]
         uids.sort()
+        # Process oldest-first so weekly/monthly logins advance last_seen_uid without gaps
         if max_messages > 0 and len(uids) > max_messages:
-            uids = uids[-max_messages:]
+            uids = uids[:max_messages]
 
         highest_uid = int(conn.last_seen_uid or 0)
 

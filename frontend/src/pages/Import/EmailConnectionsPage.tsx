@@ -40,6 +40,7 @@ interface EmailConnectionItem {
   email_address: string;
   portfolio_id?: string | null;
   sender_filter?: string | null;
+  lookback_days: number;
   is_active: boolean;
   has_password: boolean;
   has_oauth_credentials: boolean;
@@ -96,11 +97,18 @@ const EmailConnectionsPage: React.FC = () => {
   const [oauthRefreshToken, setOauthRefreshToken] = useState('');
   const [portfolioId, setPortfolioId] = useState('');
   const [senderFilter, setSenderFilter] = useState('');
+  const [lookbackDays, setLookbackDays] = useState(30);
   const [pdfPasswordsInput, setPdfPasswordsInput] = useState('');
 
   // Retry locked PDF modal state
   const [retryEventId, setRetryEventId] = useState<string | null>(null);
   const [retryPassword, setRetryPassword] = useState('');
+
+  // Edit existing connection modal state
+  const [editingConn, setEditingConn] = useState<EmailConnectionItem | null>(null);
+  const [editLookbackDays, setEditLookbackDays] = useState(30);
+  const [editSenderFilter, setEditSenderFilter] = useState('');
+  const [editPdfPasswords, setEditPdfPasswords] = useState('');
 
   const activePreset = useMemo(
     () => presets.find((p) => p.provider === provider) || null,
@@ -218,6 +226,7 @@ const EmailConnectionsPage: React.FC = () => {
           email_address: emailAddress.trim(),
           portfolio_id: portfolioId || null,
           sender_filter: senderFilter || null,
+          lookback_days: lookbackDays,
           oauth_client_id: oauthClientId.trim(),
           oauth_client_secret: oauthClientSecret || null,
           pdf_passwords: pdfPasswords,
@@ -259,6 +268,7 @@ const EmailConnectionsPage: React.FC = () => {
         email_address: emailAddress,
         portfolio_id: portfolioId || null,
         sender_filter: senderFilter || null,
+        lookback_days: lookbackDays,
         password: authType === 'app_password' ? password || null : null,
         oauth_client_id: authType === 'oauth2' ? oauthClientId || null : null,
         oauth_client_secret: authType === 'oauth2' ? oauthClientSecret || null : null,
@@ -335,6 +345,38 @@ const EmailConnectionsPage: React.FC = () => {
       await loadData();
     } catch {
       addToast('Failed to remove email connection.', 'error');
+    }
+  };
+
+  const openEditModal = (conn: EmailConnectionItem) => {
+    setEditingConn(conn);
+    setEditLookbackDays(conn.lookback_days || 30);
+    setEditSenderFilter(conn.sender_filter || '');
+    setEditPdfPasswords('');
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingConn) return;
+    try {
+      const payload: Record<string, unknown> = {
+        lookback_days: editLookbackDays,
+        sender_filter: editSenderFilter || null,
+      };
+      const pwds = editPdfPasswords
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (pwds.length > 0) {
+        payload.pdf_passwords = pwds;
+      }
+      await apiClient.put(`/api/v1/email-connections/${editingConn.id}`, payload);
+      addToast('Connection settings updated.', 'success');
+      setActionBanner({ type: 'success', text: 'Connection settings & PDF passwords updated.' });
+      setEditingConn(null);
+      await loadData();
+    } catch {
+      addToast('Failed to update connection settings.', 'error');
     }
   };
 
@@ -623,17 +665,32 @@ const EmailConnectionsPage: React.FC = () => {
           </div>
         )}
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Encrypted PDF Unlock Passwords (Optional, comma-separated PAN / DOB / statement passwords)
-          </label>
-          <input
-            type="password"
-            value={pdfPasswordsInput}
-            onChange={(e) => setPdfPasswordsInput(e.target.value)}
-            placeholder="e.g. ABCDE1234F, 15081992"
-            className="input w-full"
-          />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Encrypted PDF Unlock Passwords (Optional, comma-separated PAN / DOB / statement passwords)
+            </label>
+            <input
+              type="password"
+              value={pdfPasswordsInput}
+              onChange={(e) => setPdfPasswordsInput(e.target.value)}
+              placeholder="e.g. ABCDE1234F, 15081992"
+              className="input w-full"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Initial Lookback (Days)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={lookbackDays}
+              onChange={(e) => setLookbackDays(Math.max(1, Math.min(365, Number(e.target.value) || 30)))}
+              className="input w-full"
+            />
+          </div>
         </div>
 
         <div className="flex items-center justify-between pt-2">
@@ -692,8 +749,8 @@ const EmailConnectionsPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {conn.imap_host}:{conn.imap_port} ({conn.folder}) &bull; Last UID:{' '}
-                    {conn.last_seen_uid} &bull; Last Synced:{' '}
+                    {conn.imap_host}:{conn.imap_port} ({conn.folder}) &bull; Lookback:{' '}
+                    {conn.lookback_days}d &bull; Last UID: {conn.last_seen_uid} &bull; Last Synced:{' '}
                     {conn.last_synced_at
                       ? new Date(conn.last_synced_at).toLocaleString()
                       : 'Never'}
@@ -704,6 +761,15 @@ const EmailConnectionsPage: React.FC = () => {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(conn)}
+                    className="btn btn-secondary text-xs inline-flex items-center gap-1"
+                    title="Update PDF passwords or lookback days"
+                  >
+                    <KeyIcon className="h-4 w-4" />
+                    PDF / Settings
+                  </button>
                   <button
                     type="button"
                     onClick={() => void handleTest(conn.id)}
@@ -822,6 +888,73 @@ const EmailConnectionsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Connection Modal */}
+      {editingConn && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-md w-full space-y-4 shadow-xl"
+          >
+            <h3 className="text-lg font-semibold flex items-center gap-2 text-gray-900 dark:text-gray-100">
+              <KeyIcon className="h-5 w-5 text-indigo-500" />
+              Update Settings ({editingConn.email_address})
+            </h3>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Initial Lookback (Days)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={editLookbackDays}
+                onChange={(e) =>
+                  setEditLookbackDays(Math.max(1, Math.min(365, Number(e.target.value) || 30)))
+                }
+                className="input w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Sender Filter (Optional, comma-separated)
+              </label>
+              <input
+                type="text"
+                value={editSenderFilter}
+                onChange={(e) => setEditSenderFilter(e.target.value)}
+                placeholder="hdfcbank.net, icicibank.com"
+                className="input w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Replace PDF Unlock Passwords (comma-separated, leave blank to keep existing{' '}
+                {editingConn.pdf_password_count})
+              </label>
+              <input
+                type="password"
+                value={editPdfPasswords}
+                onChange={(e) => setEditPdfPasswords(e.target.value)}
+                placeholder="e.g. ABCDE1234F, 15081992"
+                className="input w-full"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingConn(null)}
+                className="btn btn-secondary"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary">
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Retry Locked PDF Modal */}
       {retryEventId && (

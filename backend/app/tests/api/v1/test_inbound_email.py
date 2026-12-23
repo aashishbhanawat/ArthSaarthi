@@ -152,6 +152,7 @@ def test_email_connection_crud_encryption_and_imap_sync(
             "folder": "INBOX",
             "email_address": "watcher@gmail.com",
             "password": "super-secret-app-password",
+            "lookback_days": 45,
             "pdf_passwords": ["ABCDE1234F"],
         },
     )
@@ -159,6 +160,7 @@ def test_email_connection_crud_encryption_and_imap_sync(
     conn_data = create_resp.json()
     conn_id = conn_data["id"]
     assert conn_data["has_password"] is True
+    assert conn_data["lookback_days"] == 45
     assert conn_data["pdf_password_count"] == 1
     assert "super-secret-app-password" not in str(conn_data)
 
@@ -192,6 +194,8 @@ def test_email_connection_crud_encryption_and_imap_sync(
     assert sync_body["fetched_count"] == 1
     assert sync_body["alert_count"] == 1
     assert sync_body["last_seen_uid"] == 101
+    # Initial sync (last_seen_uid == 0) should use SINCE <DD-Mon-YYYY>
+    assert mock_imap.uid.call_args_list[0][0][:3] == ("SEARCH", None, "SINCE")
 
     # 4. Verify InboundEmailEvent recorded
     events_resp = client.get("/api/v1/email-connections/events", headers=headers)

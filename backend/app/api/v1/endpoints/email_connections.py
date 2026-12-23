@@ -53,6 +53,7 @@ def _to_response(conn: EmailConnection) -> EmailConnectionResponse:
         folder=conn.folder,
         email_address=conn.email_address,
         sender_filter=conn.sender_filter,
+        lookback_days=int(conn.lookback_days or 30),
         is_active=conn.is_active,
         has_password=bool(conn.encrypted_password),
         has_oauth_credentials=bool(
@@ -163,6 +164,7 @@ def create_email_connection(
         ),
         encrypted_pdf_passwords=encrypt_pdf_passwords(payload.pdf_passwords),
         sender_filter=payload.sender_filter,
+        lookback_days=payload.lookback_days,
         is_active=payload.is_active,
     )
     db.add(conn)
@@ -192,6 +194,7 @@ def update_email_connection(
         "folder",
         "email_address",
         "sender_filter",
+        "lookback_days",
         "is_active",
         "oauth_client_id",
     ):
