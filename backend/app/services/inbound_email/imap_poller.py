@@ -50,13 +50,23 @@ def scrub_log_text(text: str) -> str:
     return _SECRET_LOG_RE.sub(r"\1=***", str(text))[:500]
 
 
+def _safe_decode_bytes(data: bytes, encoding: Optional[str]) -> str:
+    """Decode MIME bytes safely, falling back to utf-8 when charset is unknown (e.g. unknown-8bit)."""
+    if encoding and encoding.lower() not in ("unknown-8bit", "x-unknown"):
+        try:
+            return data.decode(encoding, errors="replace")
+        except LookupError:
+            pass
+    return data.decode("utf-8", errors="replace")
+
+
 def decode_mime_header_value(raw: Optional[str]) -> str:
     if not raw:
         return ""
     parts: List[str] = []
     for chunk, encoding in decode_header(raw):
         if isinstance(chunk, bytes):
-            parts.append(chunk.decode(encoding or "utf-8", errors="replace"))
+            parts.append(_safe_decode_bytes(chunk, encoding))
         else:
             parts.append(str(chunk))
     return "".join(parts).strip()
@@ -170,16 +180,13 @@ def _extract_body_and_attachments(
             if filename or "attachment" in disposition:
                 attachments.append((filename or "attachment.bin", payload))
             elif content_type == "text/plain":
-                charset = part.get_content_charset() or "utf-8"
-                plain_parts.append(payload.decode(charset, errors="replace"))
+                plain_parts.append(_safe_decode_bytes(payload, part.get_content_charset()))
             elif content_type == "text/html":
-                charset = part.get_content_charset() or "utf-8"
-                html_parts.append(payload.decode(charset, errors="replace"))
+                html_parts.append(_safe_decode_bytes(payload, part.get_content_charset()))
     else:
         payload = msg.get_payload(decode=True)
         if payload:
-            charset = msg.get_content_charset() or "utf-8"
-            text = payload.decode(charset, errors="replace")
+            text = _safe_decode_bytes(payload, msg.get_content_charset())
             if (msg.get_content_type() or "").lower() == "text/html":
                 html_parts.append(text)
             else:

@@ -11,6 +11,7 @@ from app.services.inbound_email.alert_parser import (
     parse_transaction_alert,
     sanitize_html_to_text,
 )
+from app.services.inbound_email.imap_poller import decode_mime_header_value
 from app.services.inbound_email.pdf_unlock import classify_statement_attachment
 from app.tests.utils.user import create_random_user
 
@@ -108,6 +109,7 @@ def test_real_world_statement_and_broker_classifications() -> None:
     assert coin_alert is not None
     assert coin_alert["instrument"] == "MF_SIP"
     assert coin_alert["amount"] == 5000.0
+    assert decode_mime_header_value("=?unknown-8bit?Q?HDFC_Alert?=") == "HDFC Alert"
 
 
 def test_email_connection_crud_encryption_and_imap_sync(
