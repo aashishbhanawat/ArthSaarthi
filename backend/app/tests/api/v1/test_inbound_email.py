@@ -45,20 +45,20 @@ def test_html_sanitization_and_alert_parser() -> None:
 
 
 def test_real_world_statement_and_broker_classifications() -> None:
-    # Bank Statements
+    # Bank Statements (HDFC/SBI/ICICI route to FD_STATEMENT parsers when FD-enabled; SBM stays BANK_STATEMENT)
     assert classify_statement_attachment(
         "statement.pdf", subject="HDFC Bank Combined Email Statement for November-2026"
-    ) == ("BANK_STATEMENT", None)
+    ) == ("FD_STATEMENT", "HDFC Bank FD Statement")
     assert classify_statement_attachment(
         "sbm.pdf", subject="Your SBM e-Statement for the period 01 Nov 2026 to 30 Nov 2026"
     ) == ("BANK_STATEMENT", None)
     assert classify_statement_attachment(
         "sbi.pdf", subject="E-account statement for your SBI account(s)"
-    ) == ("BANK_STATEMENT", None)
+    ) == ("FD_STATEMENT", "SBI FD Statement")
     assert classify_statement_attachment(
         "icici.pdf",
         subject="ICICI Bank Statement from November 01, 2026 to November 30, 2026 for XXXXXXXX3942",
-    ) == ("BANK_STATEMENT", None)
+    ) == ("FD_STATEMENT", "ICICI Bank FD Statement")
 
     # Credit Card Statements
     assert classify_statement_attachment(

@@ -927,7 +927,11 @@ const EmailConnectionsPage: React.FC = () => {
                     <td className="py-3 whitespace-nowrap">
                       {ev.status === 'STAGED' && ev.import_session_id ? (
                         <Link
-                          to={`/import/${ev.import_session_id}/preview`}
+                          to={
+                            ev.category === 'FD_STATEMENT'
+                              ? `/import/fd/${ev.import_session_id}/preview`
+                              : `/import/${ev.import_session_id}/preview`
+                          }
                           className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                         >
                           <CheckCircleIcon className="h-4 w-4 text-emerald-500" />

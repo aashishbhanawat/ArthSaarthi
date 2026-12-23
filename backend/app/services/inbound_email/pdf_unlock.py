@@ -164,6 +164,14 @@ def classify_statement_attachment(
             "savings account balance",
         )
     ):
+        # HDFC, ICICI, and SBI combined bank statements also contain FD tables and
+        # are supported by our dedicated FD Statement parsers for ImportSession staging.
+        if "hdfc" in haystack:
+            return "FD_STATEMENT", "HDFC Bank FD Statement"
+        if "icici" in haystack:
+            return "FD_STATEMENT", "ICICI Bank FD Statement"
+        if "sbi" in haystack or "state bank" in haystack:
+            return "FD_STATEMENT", "SBI FD Statement"
         return "BANK_STATEMENT", None
 
     # Fixed Deposit statements
