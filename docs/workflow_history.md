@@ -1,3 +1,15 @@
+## 2026-12-28: Implement Portfolio Analysis, Risk-Return & Convex Optimization (`FR6.8` / `#658`)
+
+**Task:** Implemented `FR6.8` (Portfolio Analysis, Risk-Return Attribution & Convex Optimization Models) on branch `feat/658-portfolio-optimization` supporting both single-portfolio and consolidated/multi-portfolio (`"all"` / `portfolio_ids` subset) analysis:
+1. **Functional Requirement (`docs/FR6.8_portfolio_analysis_and_optimization.md`):** Documented 11-point FR covering phased breakdown, backend/frontend scope, test plan & corner cases, mobile UX, DB/SQLite notes (no new PII tables), data sources, and Android-compatible pure-`numpy`/`pandas` math stack (zero `scipy`/`cvxpy`/`scikit-learn` dependencies).
+2. **Quantitative Math & Optimization Engine (`backend/app/services/portfolio_optimization_math.py`):** Implemented Ledoit-Wolf covariance shrinkage, projected-gradient box-simplex solver, MPT (Min Variance, Max Sharpe, Target Return, 20-point Efficient Frontier), Black-Litterman equilibrium + investor views, Risk Parity (ERC), Hierarchical Risk Parity (HRP), Min-CVaR (Rockafellar-Uryasev), risk contributions, and tail/structural diagnostics.
+3. **Portfolio Analytics Service & API (`portfolio_optimization_service.py`, `portfolio_analytics.py`, `portfolio_optimization.py`):** Added `/api/v1/portfolios/{portfolio_id}/analytics/{diagnostics,optimize,simulate,rebalance}` supporting UUID, `"all"`, and `portfolio_ids` filtering with asset deduplication, `yfinance` history caching, Monte Carlo + macro scenario shocks, and FIFO tax-drag rebalancing (`UnrealizedTaxService`).
+4. **Frontend UI (`PortfolioAnalysisPage.tsx`, `PortfolioPage.tsx`, `PortfolioDetailPage.tsx`, `App.tsx`):** Added responsive `/portfolios/:id/analysis` page with 4 tabs (**Risk & Diagnostics** + Correlation Heatmap, **Optimizer & Frontier** with Chart.js `Scatter` & `Bar`, **Stress & Monte Carlo** with Chart.js `Line` fan chart & Scenario Shocks, **Rebalance Plan**) and Portfolio Scope Selector.
+
+**Verification:** `pytest app/tests/services/test_portfolio_optimization.py app/tests/api/v1/test_portfolio_analytics.py` verified on PostgreSQL and Desktop SQLite+Encryption; `ruff check .` clean; frontend `npx tsc --noEmit` and `npx eslint` passed with 0 errors.
+
+---
+
 ## 2026-12-22: Implement Inbound Email Watcher (`FR7.1.12` / `#659`)
 
 **Task:** Implemented `FR7.1.12` (Inbound Email Watcher for Bank/CC Statements & Transaction Alerts) on branch `feat/659-inbound-email-watcher`:

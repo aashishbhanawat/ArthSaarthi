@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePortfolios } from '../../hooks/usePortfolios';
 import PortfolioList from '../../components/Portfolio/PortfolioList';
 import CreatePortfolioModal from '../../components/Portfolio/CreatePortfolioModal';
@@ -12,11 +13,16 @@ const PortfolioPage: React.FC = () => {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
         <h1 className="text-3xl font-bold">Portfolios</h1>
-        <button onClick={() => setModalOpen(true)} className="btn btn-primary">
-          Create New Portfolio
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/portfolios/all/analysis" className="btn btn-secondary">
+            Analysis &amp; Optimizer
+          </Link>
+          <button onClick={() => setModalOpen(true)} className="btn btn-primary">
+            Create New Portfolio
+          </button>
+        </div>
       </div>
 
       <PortfolioList portfolios={portfolios || []} />
