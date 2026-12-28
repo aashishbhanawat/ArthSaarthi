@@ -255,3 +255,7 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         assert "60113051501" in body["excluded_assets"]
         assert "60113051501" not in seen_yf_tickers
         assert "125354" not in seen_yf_tickers
+        assert set(body["correlation_matrix"]["labels"]) == {
+            "INFY",
+            "Axis Small Cap Fund",
+        }

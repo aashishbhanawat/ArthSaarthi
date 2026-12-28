@@ -346,6 +346,42 @@ def _compute_portfolio_context(
     }
 
 
+def _resolve_display_labels(holdings: List[Dict[str, Any]]) -> List[str]:
+    """Return human-readable labels: ticker for stocks, scheme/asset name for non-stocks."""
+    raw_labels: List[str] = []
+    for h in holdings:
+        tkr = str(h.get("ticker") or "")
+        name = str(h.get("name") or "").strip()
+        atype = str(h.get("asset_type") or "STOCK").upper()
+
+        if atype == "STOCK" and not tkr.isdigit():
+            raw_labels.append(tkr)
+            continue
+
+        if not name or name == tkr or name.isdigit():
+            try:
+                details = financial_data_service.get_asset_details(
+                    tkr, asset_type=h.get("asset_type")
+                )
+                if details and details.get("name"):
+                    name = str(details["name"]).strip()
+            except Exception:
+                pass
+        raw_labels.append(name if name and not name.isdigit() else tkr)
+
+    counts: Dict[str, int] = {}
+    for lbl in raw_labels:
+        counts[lbl] = counts.get(lbl, 0) + 1
+
+    final_labels: List[str] = []
+    for h, lbl in zip(holdings, raw_labels):
+        if counts[lbl] > 1 and lbl != h["ticker"]:
+            final_labels.append(f"{lbl} ({h['ticker']})")
+        else:
+            final_labels.append(lbl)
+    return final_labels
+
+
 def get_diagnostics(
     db: Session,
     user_id: uuid.UUID,
@@ -504,7 +540,7 @@ def get_diagnostics(
         normal_avg_correlation=round(normal_corr, 3),
         stress_avg_correlation=round(stress_corr, 3),
         correlation_matrix=CorrelationMatrixData(
-            labels=[h["ticker"] for h in holdings],
+            labels=_resolve_display_labels(holdings),
             matrix=[[round(float(v), 3) for v in row] for row in corr_mat],
         ),
         factor_attribution=FactorExposureSummary(beta=round(beta, 3) if beta is not None else None, alpha=round(alpha, 4) if alpha is not None else None),

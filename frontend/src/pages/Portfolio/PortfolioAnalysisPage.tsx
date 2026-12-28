@@ -294,6 +294,12 @@ const PortfolioAnalysisPage: React.FC = () => {
     return 'bg-sky-200 dark:bg-sky-900/50 text-gray-900 dark:text-gray-100';
   };
 
+  const shortAssetLabel = (ticker: string, name?: string) => {
+    const isNumeric = /^\d+$/.test(ticker);
+    const raw = isNumeric && name && name !== ticker ? name : ticker;
+    return raw.length > 26 ? `${raw.slice(0, 24)}…` : raw;
+  };
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header + Portfolio Scope Selector */}
@@ -409,15 +415,39 @@ const PortfolioAnalysisPage: React.FC = () => {
           {/* Correlation Heatmap */}
           {diagnostics.correlation_matrix.labels.length > 1 && (
             <div className="p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 overflow-x-auto">
-              <h2 className="text-base font-semibold mb-3 text-gray-900 dark:text-gray-100">
-                Asset Return Correlation Matrix (Ledoit-Wolf)
-              </h2>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                  Asset Return Correlation Matrix (Ledoit-Wolf)
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600 dark:text-gray-300">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-3 h-3 rounded bg-red-500/80 inline-block" />
+                    ≥ 0.75 High (+ve)
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-3 h-3 rounded bg-amber-400/70 inline-block" />
+                    0.40–0.74 Moderate
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-3 h-3 rounded bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-300 dark:border-emerald-700 inline-block" />
+                    0.00–0.39 Low (Diversified)
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="w-3 h-3 rounded bg-sky-200 dark:bg-sky-900/50 border border-sky-300 dark:border-sky-700 inline-block" />
+                    &lt; 0.00 Negative (Hedge)
+                  </span>
+                </div>
+              </div>
               <table className="text-xs border-collapse">
                 <thead>
                   <tr>
                     <th className="p-2 text-left">Asset</th>
                     {diagnostics.correlation_matrix.labels.map((lbl) => (
-                      <th key={lbl} className="p-2 text-center font-medium">
+                      <th
+                        key={lbl}
+                        title={lbl}
+                        className="p-2 text-center font-medium max-w-[140px] truncate"
+                      >
                         {lbl}
                       </th>
                     ))}
@@ -426,7 +456,12 @@ const PortfolioAnalysisPage: React.FC = () => {
                 <tbody>
                   {diagnostics.correlation_matrix.labels.map((rowLbl, ri) => (
                     <tr key={rowLbl}>
-                      <td className="p-2 font-medium whitespace-nowrap">{rowLbl}</td>
+                      <td
+                        title={rowLbl}
+                        className="p-2 font-medium max-w-[220px] truncate whitespace-nowrap"
+                      >
+                        {rowLbl}
+                      </td>
                       {diagnostics.correlation_matrix.matrix[ri].map((val, ci) => (
                         <td
                           key={`${ri}-${ci}`}
@@ -587,7 +622,7 @@ const PortfolioAnalysisPage: React.FC = () => {
                 <div className="h-72">
                   <Bar
                     data={{
-                      labels: optimization.weights.map((w) => w.ticker),
+                      labels: optimization.weights.map((w) => shortAssetLabel(w.ticker, w.name)),
                       datasets: [
                         {
                           label: 'Current (%)',
