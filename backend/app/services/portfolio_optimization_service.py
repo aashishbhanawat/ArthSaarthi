@@ -279,12 +279,15 @@ def _fetch_price_history(
     if benchmark_ticker in close_df.columns:
         bench_series = close_df[benchmark_ticker].dropna()
 
+    target_trading_days = max(20, int(round(lookback_days * TRADING_DAYS / 365.0)))
+    min_obs = min(60, max(20, int(target_trading_days * 0.4)))
+
     for h in yf_holdings:
         tkr = h["ticker"]
         sym = yf_symbols[tkr]
         if sym in close_df.columns:
             s = close_df[sym].dropna()
-            if len(s) >= 20:
+            if len(s) >= min_obs:
                 valid_cols[tkr] = s
                 continue
         excluded.append(tkr)
@@ -292,10 +295,21 @@ def _fetch_price_history(
     if not valid_cols:
         return pd.DataFrame(), bench_series, excluded
 
+    # Prevent a single newly-listed IPO/NFO from truncating the entire portfolio window
+    if len(valid_cols) >= 3:
+        lengths = [len(s) for s in valid_cols.values()]
+        med_len = float(np.median(lengths))
+        if med_len >= 100:
+            cutoff_len = int(med_len * 0.5)
+            for tkr in list(valid_cols.keys()):
+                if len(valid_cols[tkr]) < cutoff_len:
+                    valid_cols.pop(tkr)
+                    excluded.append(tkr)
+
     aligned = pd.DataFrame(valid_cols).sort_index().ffill().dropna()
-    if len(aligned) > lookback_days:
-        aligned = aligned.iloc[-lookback_days:]
-    return aligned, bench_series, excluded
+    if len(aligned) > target_trading_days:
+        aligned = aligned.iloc[-target_trading_days:]
+    return aligned, bench_series, sorted(set(excluded))
 
 
 def _compute_portfolio_context(
