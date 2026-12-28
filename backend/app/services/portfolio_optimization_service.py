@@ -32,6 +32,7 @@ from app.schemas.portfolio_optimization import (
     ScenarioShockResult,
     SimulationResponse,
 )
+from app.services.financial_data_service import financial_data_service
 from app.services.portfolio_optimization_math import (
     compute_efficient_frontier,
     compute_ledoit_wolf_cov,
@@ -48,7 +49,22 @@ from app.services.unrealized_tax_service import UnrealizedTaxService
 logger = logging.getLogger(__name__)
 
 TRADING_DAYS = 252
-_EXCLUDED_FIXED_INCOME = {"FD", "RD", "PPF", "BOND", "CASH"}
+_EXCLUDED_FIXED_INCOME = {
+    "FD",
+    "FIXED_DEPOSIT",
+    "FIXED DEPOSIT",
+    "RD",
+    "RECURRING_DEPOSIT",
+    "RECURRING DEPOSIT",
+    "PPF",
+    "EPF",
+    "NPS",
+    "BOND",
+    "CORPORATE_BOND",
+    "GOVERNMENT_BOND",
+    "SOVEREIGN_GOLD_BOND",
+    "CASH",
+}
 
 
 def _resolve_portfolios(
@@ -120,8 +136,8 @@ def _aggregate_market_holdings(
             if mv <= 0:
                 continue
             total_mv += mv
-            atype = (h.asset_type or "STOCK").upper()
-            if atype in _EXCLUDED_FIXED_INCOME:
+            atype = (h.asset_type or "STOCK").upper().strip()
+            if atype in _EXCLUDED_FIXED_INCOME or atype.replace("_", " ") in _EXCLUDED_FIXED_INCOME:
                 excluded.append(h.ticker_symbol)
                 continue
 
@@ -157,24 +173,69 @@ def _fetch_price_history(
     assets = db.query(Asset).filter(Asset.id.in_(asset_ids)).all()
     asset_map = {a.id: a for a in assets}
 
+    mf_holdings: List[Dict[str, Any]] = []
+    yf_holdings: List[Dict[str, Any]] = []
     yf_symbols: Dict[str, str] = {}
+    excluded: List[str] = []
+
     for h in holdings:
         asset_obj = asset_map.get(h["asset_id"])
-        sym = h["ticker"]
-        if asset_obj and getattr(asset_obj, "yfinance_ticker", None):
-            sym = asset_obj.yfinance_ticker
-        elif (
-            asset_obj
+        has_yf_override = bool(asset_obj and getattr(asset_obj, "yfinance_ticker", None))
+        atype_norm = h["asset_type"].upper().replace("_", " ").strip()
+
+        if atype_norm == "MUTUAL FUND" and not has_yf_override:
+            mf_holdings.append(h)
+            continue
+
+        sym = asset_obj.yfinance_ticker if has_yf_override else h["ticker"]
+        # Guard against unmapped bank/FD/account numbers reaching yfinance
+        if not has_yf_override and sym.isdigit() and len(sym) >= 8:
+            excluded.append(h["ticker"])
+            continue
+
+        if (
+            not has_yf_override
+            and asset_obj
             and (asset_obj.currency or "INR").upper() == "INR"
             and not sym.endswith((".NS", ".BO"))
             and "." not in sym
             and h["asset_type"] in ("STOCK", "ETF")
         ):
             sym = f"{sym}.NS"
+
+        yf_holdings.append(h)
         yf_symbols[h["ticker"]] = sym
 
     end_dt = datetime.now(timezone.utc).date()
     start_dt = end_dt - timedelta(days=int(lookback_days * 1.4) + 30)
+    valid_cols: Dict[str, pd.Series] = {}
+
+    # 1. Fetch Mutual Fund historical NAVs via AMFI (mfapi.in) instead of yfinance
+    if mf_holdings:
+        try:
+            amfi_payload = [
+                {"ticker_symbol": h["ticker"], "asset_type": "MUTUAL_FUND"}
+                for h in mf_holdings
+            ]
+            mf_hist = financial_data_service.get_historical_prices(
+                amfi_payload, start_dt, end_dt
+            )
+            for h in mf_holdings:
+                tkr = h["ticker"]
+                date_map = mf_hist.get(tkr, {})
+                if date_map:
+                    s = pd.Series(
+                        {pd.Timestamp(d): float(v) for d, v in date_map.items()}
+                    ).sort_index().dropna()
+                    if len(s) >= 20:
+                        valid_cols[tkr] = s
+                        continue
+                excluded.append(tkr)
+        except Exception as exc:
+            logger.warning("AMFI historical NAV fetch failed in optimization: %s", exc)
+            excluded.extend(h["ticker"] for h in mf_holdings)
+
+    # 2. Fetch Stock/ETF/Benchmark prices via yfinance (cached)
     all_tickers = list(dict.fromkeys(list(yf_symbols.values()) + [benchmark_ticker]))
 
     cache = get_cache_client()
@@ -200,26 +261,25 @@ def _fetch_price_history(
             auto_adjust=True,
             threads=True,
         )
-        if raw is None or raw.empty:
-            return pd.DataFrame(), None, [h["ticker"] for h in holdings]
-        if isinstance(raw.columns, pd.MultiIndex):
-            close_df = raw["Close"].copy() if "Close" in raw.columns.get_level_values(0) else pd.DataFrame()
-        else:
-            close_df = raw[["Close"]].rename(columns={"Close": all_tickers[0]})
+        if raw is not None and not raw.empty:
+            if isinstance(raw.columns, pd.MultiIndex):
+                close_df = raw["Close"].copy() if "Close" in raw.columns.get_level_values(0) else pd.DataFrame()
+            else:
+                close_df = raw[["Close"]].rename(columns={"Close": all_tickers[0]})
 
-        if not close_df.empty and cache is not None:
-            try:
-                cache.set(cache_key, close_df.to_json(orient="split", date_format="iso"), expire=1800)
-            except Exception:
-                pass
+            if not close_df.empty and cache is not None:
+                try:
+                    cache.set(cache_key, close_df.to_json(orient="split", date_format="iso"), expire=1800)
+                except Exception:
+                    pass
+        else:
+            close_df = pd.DataFrame()
 
     bench_series: Optional[pd.Series] = None
     if benchmark_ticker in close_df.columns:
         bench_series = close_df[benchmark_ticker].dropna()
 
-    valid_cols: Dict[str, pd.Series] = {}
-    excluded: List[str] = []
-    for h in holdings:
+    for h in yf_holdings:
         tkr = h["ticker"]
         sym = yf_symbols[tkr]
         if sym in close_df.columns:

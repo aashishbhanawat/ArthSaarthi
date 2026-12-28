@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Callable, Dict
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.asset import Asset
+from app.models.fixed_deposit import FixedDeposit
 from app.models.portfolio import Portfolio
 from app.models.transaction import Transaction
 from app.tests.utils.user import create_random_user
@@ -143,3 +145,113 @@ def test_portfolio_analytics_single_and_consolidated(
         )
         assert reb.status_code == 200
         assert len(reb.json()["trades"]) == 2
+
+
+def test_fd_excluded_and_mf_routed_to_amfi(
+    client: TestClient,
+    db: Session,
+    get_auth_headers: Callable[[str, str], Dict[str, str]],
+) -> None:
+    user, pw = create_random_user(db, is_admin=False)
+    headers = get_auth_headers(user.email, pw)
+
+    p = Portfolio(name="Mixed Portfolio", user_id=user.id)
+    db.add(p)
+    db.flush()
+
+    stock = Asset(
+        ticker_symbol="INFY",
+        name="Infosys Ltd",
+        asset_type="STOCK",
+        currency="INR",
+    )
+    mf = Asset(
+        ticker_symbol="125354",
+        name="Axis Small Cap Fund",
+        asset_type="MUTUAL_FUND",
+        currency="INR",
+    )
+    db.add_all([stock, mf])
+    db.flush()
+
+    fd_row = FixedDeposit(
+        name="ICICI Fixed Deposit",
+        account_number="60113051501",
+        principal_amount=50000,
+        interest_rate=7.0,
+        start_date=date(2026, 1, 1),
+        maturity_date=date(2027, 1, 1),
+        portfolio_id=p.id,
+        user_id=user.id,
+    )
+    db.add(fd_row)
+
+    dt = datetime(2026, 1, 15, tzinfo=timezone.utc)
+    db.add_all(
+        [
+            Transaction(
+                user_id=user.id,
+                portfolio_id=p.id,
+                asset_id=stock.id,
+                transaction_type="BUY",
+                quantity=10,
+                price_per_unit=1500.0,
+                transaction_date=dt,
+            ),
+            Transaction(
+                user_id=user.id,
+                portfolio_id=p.id,
+                asset_id=mf.id,
+                transaction_type="BUY",
+                quantity=100,
+                price_per_unit=95.0,
+                transaction_date=dt,
+            ),
+        ]
+    )
+    db.commit()
+
+    seen_yf_tickers = []
+
+    def _spy_yf_download(tickers, **kwargs) -> pd.DataFrame:
+        seen_yf_tickers.extend(tickers)
+        return _mock_yf_download(tickers, **kwargs)
+
+    def _mock_amfi_history(assets, start_date, end_date):
+        dates = pd.date_range(end=datetime(2026, 12, 1), periods=120, freq="B")
+        rng = np.random.default_rng(11)
+        out = {}
+        for a in assets:
+            tkr = a["ticker_symbol"]
+            rets = rng.normal(0.0005, 0.009, size=len(dates))
+            vals = 100.0 * np.exp(np.cumsum(rets))
+            out[tkr] = {
+                d.date() if isinstance(d, pd.Timestamp) else date.fromisoformat(str(d)): Decimal(f"{v:.4f}")
+                for d, v in zip(dates, vals)
+            }
+        return out
+
+    with (
+        patch("app.services.portfolio_optimization_service.yf.download", side_effect=_spy_yf_download),
+        patch(
+            "app.services.portfolio_optimization_service.financial_data_service.get_historical_prices",
+            side_effect=_mock_amfi_history,
+        ),
+        patch(
+            "app.crud.crud_holding.financial_data_service.get_current_prices",
+            return_value={
+                "INFY": {"current_price": Decimal("1600.0")},
+                "125354": {"current_price": Decimal("110.0")},
+            },
+        ),
+    ):
+        resp = client.get(
+            f"/api/v1/portfolios/{p.id}/analytics/diagnostics", headers=headers
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert "INFY" in body["included_assets"]
+        assert "125354" in body["included_assets"]
+        assert "60113051501" in body["excluded_assets"]
+        assert "60113051501" not in seen_yf_tickers
+        assert "125354" not in seen_yf_tickers
