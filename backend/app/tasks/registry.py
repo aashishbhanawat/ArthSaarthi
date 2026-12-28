@@ -6,6 +6,7 @@ from apscheduler.triggers.interval import IntervalTrigger
 
 from app.core.config import settings
 from app.tasks.corporate_actions_task import run_bond_corporate_actions_job
+from app.tasks.inbound_email_task import run_inbound_email_sync_job
 from app.tasks.news_task import run_market_news_job
 from app.tasks.snapshot_task import run_daily_snapshot_job
 from app.tasks.stock_corporate_actions_task import run_stock_corporate_actions_job
@@ -76,6 +77,16 @@ def get_task_registry() -> Dict[str, TaskDefinition]:
             ),
             func=run_market_news_job,
             trigger=news_trigger,
+        ),
+        "inbound_email_sync": TaskDefinition(
+            job_id="inbound_email_sync",
+            name="Inbound Email Statement & Alert Sync",
+            description=(
+                "Polls connected IMAP/OAuth2 mailboxes incrementally for bank/credit card "
+                "statements, transaction alerts, CAS, and broker contract notes."
+            ),
+            func=run_inbound_email_sync_job,
+            trigger=IntervalTrigger(minutes=30),
         ),
     }
 

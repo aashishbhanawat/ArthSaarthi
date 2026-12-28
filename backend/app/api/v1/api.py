@@ -15,6 +15,7 @@ from app.api.v1.endpoints import (
     corporate_actions,
     dashboard,
     dividends,
+    email_connections,
     fixed_deposits,
     fx,
     goals,
@@ -149,3 +150,8 @@ api_router.include_router(news.router, prefix="/news", tags=["news"])
 
 # Edge Machine Learning & NLP Models
 api_router.include_router(ml.router, prefix="/ml", tags=["ml"])
+
+# Inbound Email Watcher (#659 / FR7.1.12)
+api_router.include_router(
+    email_connections.router, prefix="/email-connections", tags=["email-connections"]
+)

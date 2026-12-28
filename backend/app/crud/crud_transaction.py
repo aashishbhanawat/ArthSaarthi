@@ -162,6 +162,7 @@ class CRUDTransaction(CRUDBase[Transaction, TransactionCreate, TransactionUpdate
                 user_id=portfolio.user_id,
                 asset_id=obj_in.asset_id,
                 on_date=obj_in.transaction_date,
+                portfolio_id=portfolio_id,
             )
             logger.debug(
                 f"Checking holdings for SELL. Current: {current_holdings}, "
