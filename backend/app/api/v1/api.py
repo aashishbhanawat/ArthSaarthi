@@ -24,6 +24,7 @@ from app.api.v1.endpoints import (
     me,
     ml,
     news,
+    portfolio_analytics,
     portfolios,
     ppf_accounts,
     recurring_deposits,
@@ -48,6 +49,9 @@ api_router.include_router(me.router, prefix="/users", tags=["users"])
 if settings.DEPLOYMENT_MODE != "desktop":
     api_router.include_router(users.router, prefix="/users", tags=["users"])
 api_router.include_router(portfolios.router, prefix="/portfolios", tags=["portfolios"])
+api_router.include_router(
+    portfolio_analytics.router, prefix="/portfolios", tags=["portfolio-analytics"]
+)
 api_router.include_router(goals.router, prefix="/goals", tags=["goals"])
 api_router.include_router(watchlists.router, prefix="/watchlists", tags=["watchlists"])
 api_router.include_router(

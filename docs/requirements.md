@@ -103,6 +103,7 @@ This document outlines the functional and non-functional requirements for the Ar
     -   **FR6.6.2:** Available reports include: Income, Due Dates, Transactions, Holding Period, and Asset Allocation. `📝 Planned`
 -   **FR6.7: Historical Data.** The system must maintain and display historical end-of-month valuations for Stock and MF portfolios. `📝 Planned`
     -   **FR6.7.1:** For Android/Desktop platforms, a daily background task (e.g. WorkManager) ensures snapshot accuracy even if the user does not open the app. `✅ Done`
+-   **FR6.8: Portfolio Analysis, Risk-Return Attribution & Convex Optimization.** Provide single-portfolio and consolidated/multi-portfolio quantitative diagnostics (Sharpe, Sortino, Omega, Calmar, Max Drawdown, VaR/CVaR, Beta/Alpha, Effective Bets, HHI, Correlation Matrix), convex optimization models (MPT Efficient Frontier, Black-Litterman, Risk Parity/ERC, HRP, Min-CVaR) with Ledoit-Wolf shrinkage, Monte Carlo & macro stress-testing, and tax/fee-aware drift-band rebalancing using an Android-compatible pure-`numpy`/`pandas` engine. `✅ Done` (See [FR6.8](FR6.8_portfolio_analysis_and_optimization.md))
 
 ### FR7: Data Import
 -   **FR7.1: Automated Import.** The system must support direct import of statements to automate transaction logging. `⚠️ Partially Implemented`
