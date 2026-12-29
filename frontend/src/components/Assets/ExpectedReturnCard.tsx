@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { getExpectedReturn, saveExpectedReturn } from '../../services/assetApi';
 import { ExpectedReturnResponse } from '../../types/asset';
-import { useToast } from '../../context/ToastContext';
 
 interface Props {
   assetId: string;
@@ -15,17 +14,18 @@ const SIGNAL_BADGE: Record<string, string> = {
 };
 
 export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
-  const { addToast } = useToast();
   const [data, setData] = useState<ExpectedReturnResponse | null>(null);
   const [horizon, setHorizon] = useState(5);
   const [epsCagr, setEpsCagr] = useState(12);
   const [divYield, setDivYield] = useState(0);
   const [exitPe, setExitPe] = useState(20);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await getExpectedReturn(assetId);
+      if (!res || typeof res.horizon_years !== 'number') return;
       setData(res);
       setHorizon(res.horizon_years);
       setEpsCagr(res.eps_cagr_pct);
@@ -42,6 +42,7 @@ export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
 
   const handleRecalculate = async () => {
     setSaving(true);
+    setFeedback(null);
     try {
       const res = await getExpectedReturn(assetId, {
         horizon_years: horizon,
@@ -51,7 +52,7 @@ export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
       });
       setData(res);
     } catch {
-      addToast('Failed to recalculate expected return.', 'error');
+      setFeedback({ type: 'error', text: 'Failed to recalculate expected return.' });
     } finally {
       setSaving(false);
     }
@@ -59,6 +60,7 @@ export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
 
   const handleSave = async () => {
     setSaving(true);
+    setFeedback(null);
     try {
       const res = await saveExpectedReturn(assetId, {
         horizon_years: horizon,
@@ -67,9 +69,9 @@ export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
         target_exit_pe: exitPe,
       });
       setData(res);
-      addToast('Expected return assumptions saved.', 'success');
+      setFeedback({ type: 'success', text: 'Expected return assumptions saved.' });
     } catch {
-      addToast('Could not save expected return assumptions.', 'error');
+      setFeedback({ type: 'error', text: 'Could not save expected return assumptions.' });
     } finally {
       setSaving(false);
     }
@@ -195,6 +197,17 @@ export const ExpectedReturnCard: React.FC<Props> = ({ assetId }) => {
           {saving ? 'Saving...' : 'Save Expected Return'}
         </button>
       </div>
+      {feedback && (
+        <p
+          className={`text-xs ${
+            feedback.type === 'success'
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-red-600 dark:text-red-400'
+          }`}
+        >
+          {feedback.text}
+        </p>
+      )}
     </div>
   );
 };

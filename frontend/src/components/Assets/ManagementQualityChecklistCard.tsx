@@ -7,7 +7,6 @@ import {
   ManagementQualityChecklistInput,
   ManagementQualityChecklistResponse,
 } from '../../types/asset';
-import { useToast } from '../../context/ToastContext';
 
 interface Props {
   assetId: string;
@@ -21,15 +20,16 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export const ManagementQualityChecklistCard: React.FC<Props> = ({ assetId }) => {
-  const { addToast } = useToast();
   const [data, setData] = useState<ManagementQualityChecklistResponse | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [form, setForm] = useState<ManagementQualityChecklistInput>({});
 
   const load = useCallback(async () => {
     try {
       const res = await getManagementQuality(assetId);
+      if (!res || !Array.isArray(res.items)) return;
       setData(res);
       setForm(res.inputs || {});
     } catch {
@@ -44,14 +44,15 @@ export const ManagementQualityChecklistCard: React.FC<Props> = ({ assetId }) => 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFeedback(null);
     try {
       const res = await saveManagementQuality(assetId, form);
       setData(res);
       setForm(res.inputs || {});
       setEditing(false);
-      addToast('Management quality checklist saved.', 'success');
+      setFeedback({ type: 'success', text: 'Management quality checklist saved.' });
     } catch {
-      addToast('Could not save management quality inputs.', 'error');
+      setFeedback({ type: 'error', text: 'Could not save management quality inputs.' });
     } finally {
       setSaving(false);
     }
@@ -272,6 +273,17 @@ export const ManagementQualityChecklistCard: React.FC<Props> = ({ assetId }) => 
             {saving ? 'Saving...' : 'Save Checklist'}
           </button>
         </form>
+      )}
+      {feedback && (
+        <p
+          className={`text-xs ${
+            feedback.type === 'success'
+              ? 'text-emerald-600 dark:text-emerald-400'
+              : 'text-red-600 dark:text-red-400'
+          }`}
+        >
+          {feedback.text}
+        </p>
       )}
     </div>
   );
