@@ -683,6 +683,9 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
         </form>
       </div>
 
+      {/* Expected Return Model [ANNUAL] Card */}
+      <ExpectedReturnCard assetId={assetId} />
+
       {/* Investment Thesis & Target Buy Price Card */}
       <form
         onSubmit={handleSaveThesis}
@@ -745,8 +748,6 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
           <p className="text-xs text-emerald-600 dark:text-emerald-400">{thesisStatus}</p>
         )}
       </form>
-
-      <ExpectedReturnCard assetId={assetId} />
     </div>
   );
 };
