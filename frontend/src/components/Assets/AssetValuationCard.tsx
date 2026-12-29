@@ -4,6 +4,7 @@ import {
   getAssetValuation,
   saveAssetThesis,
 } from '../../services/assetApi';
+import { ExpectedReturnCard } from './ExpectedReturnCard';
 import {
   AssetValuationQueryParams,
   AssetValuationResponse,
@@ -681,6 +682,9 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
           </div>
         </form>
       </div>
+
+      {/* Expected Return Model [ANNUAL] Card */}
+      <ExpectedReturnCard assetId={assetId} />
 
       {/* Investment Thesis & Target Buy Price Card */}
       <form

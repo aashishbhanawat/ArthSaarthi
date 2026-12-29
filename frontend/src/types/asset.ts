@@ -376,3 +376,71 @@ export interface AssetSearchResult {
     currency?: string;
     source?: 'local' | 'yahoo';
 }
+
+export interface ManagementQualityChecklistInput {
+    md_remuneration?: number | null;
+    md_remuneration_pct_pat?: number | null;
+    independent_directors_pct?: number | null;
+    audit_firm_tier?: string | null;
+    audit_firm_name?: string | null;
+    rpt_amount?: number | null;
+    rpt_pct_sales?: number | null;
+    contingent_liabilities?: number | null;
+    contingent_liab_pct_nw?: number | null;
+    subsidiaries_count?: number | null;
+    agm_quality?: string | null;
+    governance_notes?: string | null;
+}
+
+export interface ManagementQualityItem {
+    key: string;
+    label: string;
+    value_display: string;
+    threshold: string;
+    status: 'PASS' | 'WARN' | 'FAIL' | 'MISSING';
+    description: string;
+}
+
+export interface ManagementQualityChecklistResponse {
+    asset_id: string;
+    ticker_symbol: string;
+    governance_score?: number | null;
+    evaluated_count: number;
+    total_checks: number;
+    pat_used?: number | null;
+    revenue_used?: number | null;
+    net_worth_used?: number | null;
+    inputs: ManagementQualityChecklistInput;
+    items: ManagementQualityItem[];
+    updated_at?: string | null;
+}
+
+export interface ExpectedReturnInput {
+    horizon_years: number;
+    eps_cagr_pct?: number | null;
+    dividend_yield_pct?: number | null;
+    target_exit_pe?: number | null;
+}
+
+export interface ExpectedReturnResponse {
+    asset_id: string;
+    ticker_symbol: string;
+    currency: string;
+    current_price?: number | null;
+    ttm_eps?: number | null;
+    current_pe?: number | null;
+    horizon_years: number;
+    eps_cagr_pct: number;
+    dividend_yield_pct: number;
+    target_exit_pe?: number | null;
+    projected_eps_terminal?: number | null;
+    projected_exit_price?: number | null;
+    price_cagr_pct?: number | null;
+    total_expected_return_pct?: number | null;
+    eps_growth_contribution_pct?: number | null;
+    multiple_rerating_contribution_pct?: number | null;
+    dividend_contribution_pct?: number | null;
+    signal: 'ATTRACTIVE' | 'REASONABLE' | 'UNATTRACTIVE' | 'N/A';
+    rationale: string;
+    updated_at?: string | null;
+}

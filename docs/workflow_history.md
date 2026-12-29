@@ -1,3 +1,17 @@
+## 2026-12-29: Implement Management Quality Checklist & Expected Return Model (`FR8.3 Phase 3` / `#650`)
+
+**Task:** Implemented `FR8.3 Phase 3` on branch `feat/650-mgmt-quality-expected-return`:
+1. **Functional Requirement (`docs/FR8.3.3_management_quality_and_expected_return.md`):** Documented 11-point FR covering Management Quality & Governance Checklist, Expected Return Model `[ANNUAL]`, test plan, corner cases, and Android compatibility.
+2. **Database & Alembic (`asset_valuation.py`, `v22c3d4e5f6a`):** Added `management_quality_json` and `expected_return_json` nullable JSON columns to `asset_valuations`.
+3. **Backend Services, Schemas & API (`asset_detail.py`, `forensics_service.py`, `valuation_service.py`, `assets.py`):**
+   - Added `evaluate_management_quality` evaluating MD/CEO Remuneration ÷ PAT, Board Independence %, Audit Firm Quality, RPT % of Sales, Contingent Liabilities ÷ Net Worth, and Subsidiaries/AGM Quality with Governance Score (`0–100`) and `GET/PUT /api/v1/assets/{asset_id}/management-quality`.
+   - Added `compute_expected_return` projecting N-year terminal EPS, exit price, annualized return CAGR + dividend yield, 3-driver attribution, and `ATTRACTIVE` (`≥ 15%`) / `REASONABLE` (`≥ 10%`) / `UNATTRACTIVE` (`< 10%`) signals with `GET/PUT /api/v1/assets/{asset_id}/expected-return`.
+4. **Frontend UI (`ManagementQualityChecklistCard.tsx`, `ExpectedReturnCard.tsx`, `AssetForensicsTab.tsx`, `AssetValuationCard.tsx`):** Added responsive checklist & expected-return cards inside the Forensics & Valuation tabs.
+
+**Verification:** `test_asset_phase3.py`, `test_asset_valuation.py`, `test_valuation_phase2.py`, Alembic `upgrade`/`downgrade`/`upgrade`, `ruff check`, and frontend `tsc --noEmit` + `eslint`.
+
+---
+
 ## 2026-12-28: Implement Portfolio Analysis, Risk-Return & Convex Optimization (`FR6.8` / `#658`)
 
 **Task:** Implemented `FR6.8` (Portfolio Analysis, Risk-Return Attribution & Convex Optimization Models) on branch `feat/658-portfolio-optimization` supporting both single-portfolio and consolidated/multi-portfolio (`"all"` / `portfolio_ids` subset) analysis:

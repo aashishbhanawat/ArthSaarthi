@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .asset import Asset as AssetSchema
 from .market_news import MarketNewsArticleOut
@@ -340,4 +340,72 @@ class AssetThesisPayload(BaseModel):
 
 class AssetThesisResponse(AssetThesisPayload):
     asset_id: uuid.UUID
+    updated_at: Optional[str] = None
+
+
+class ManagementQualityChecklistInput(BaseModel):
+    md_remuneration: Optional[float] = Field(default=None, ge=0.0)
+    md_remuneration_pct_pat: Optional[float] = Field(default=None, ge=0.0, le=500.0)
+    independent_directors_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    audit_firm_tier: Optional[str] = None  # BIG4_REPUTED | MID_TIER | QUALIFIED_OR_TURNOVER
+    audit_firm_name: Optional[str] = None
+    rpt_amount: Optional[float] = Field(default=None, ge=0.0)
+    rpt_pct_sales: Optional[float] = Field(default=None, ge=0.0, le=500.0)
+    contingent_liabilities: Optional[float] = Field(default=None, ge=0.0)
+    contingent_liab_pct_nw: Optional[float] = Field(default=None, ge=0.0, le=1000.0)
+    subsidiaries_count: Optional[int] = Field(default=None, ge=0, le=2000)
+    agm_quality: Optional[str] = None  # STRONG | AVERAGE | WEAK
+    governance_notes: Optional[str] = None
+
+
+class ManagementQualityItem(BaseModel):
+    key: str
+    label: str
+    value_display: str
+    threshold: str
+    status: str  # PASS | WARN | FAIL | MISSING
+    description: str
+
+
+class ManagementQualityChecklistResponse(BaseModel):
+    asset_id: uuid.UUID
+    ticker_symbol: str
+    governance_score: Optional[int] = None  # 0-100 across evaluated checks
+    evaluated_count: int = 0
+    total_checks: int = 6
+    pat_used: Optional[float] = None
+    revenue_used: Optional[float] = None
+    net_worth_used: Optional[float] = None
+    inputs: ManagementQualityChecklistInput
+    items: List[ManagementQualityItem] = []
+    updated_at: Optional[str] = None
+
+
+class ExpectedReturnInput(BaseModel):
+    horizon_years: int = Field(default=5, ge=1, le=15)
+    eps_cagr_pct: Optional[float] = Field(default=None, ge=-50.0, le=100.0)
+    dividend_yield_pct: Optional[float] = Field(default=None, ge=0.0, le=30.0)
+    target_exit_pe: Optional[float] = Field(default=None, ge=1.0, le=150.0)
+
+
+class ExpectedReturnResponse(BaseModel):
+    asset_id: uuid.UUID
+    ticker_symbol: str
+    currency: str = "INR"
+    current_price: Optional[float] = None
+    ttm_eps: Optional[float] = None
+    current_pe: Optional[float] = None
+    horizon_years: int = 5
+    eps_cagr_pct: float = 0.0
+    dividend_yield_pct: float = 0.0
+    target_exit_pe: Optional[float] = None
+    projected_eps_terminal: Optional[float] = None
+    projected_exit_price: Optional[float] = None
+    price_cagr_pct: Optional[float] = None
+    total_expected_return_pct: Optional[float] = None
+    eps_growth_contribution_pct: Optional[float] = None
+    multiple_rerating_contribution_pct: Optional[float] = None
+    dividend_contribution_pct: Optional[float] = None
+    signal: str = "N/A"  # ATTRACTIVE | REASONABLE | UNATTRACTIVE | N/A
+    rationale: str = ""
     updated_at: Optional[str] = None

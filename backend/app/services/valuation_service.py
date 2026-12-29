@@ -10,6 +10,8 @@ from app.schemas.asset_detail import (
     AssetFinancialStatements,
     AssetFundamentals,
     AssetValuationResponse,
+    ExpectedReturnInput,
+    ExpectedReturnResponse,
     MonteCarloResult,
     ReverseDcfResult,
     SensitivityCell,
@@ -821,4 +823,131 @@ def calculate_asset_valuation(
         composite_fair_value=composite,
         composite_upside_pct=comp_upside,
         verdict=verdict,
+    )
+
+
+def compute_expected_return(
+    asset_id: uuid.UUID,
+    ticker_symbol: str,
+    currency: str,
+    current_price: Optional[float],
+    fundamentals: Optional[AssetFundamentals],
+    financials: Optional[AssetFinancialStatements],
+    inputs: Optional[ExpectedReturnInput] = None,
+    updated_at: Optional[str] = None,
+) -> ExpectedReturnResponse:
+    """Compute N-year annualized expected return from EPS growth, exit P/E, and dividend yield."""
+    inp = inputs or ExpectedReturnInput()
+    horizon = inp.horizon_years
+
+    ttm_eps: Optional[float] = None
+    if current_price and fundamentals and fundamentals.pe_ratio and fundamentals.pe_ratio > 0:
+        ttm_eps = current_price / float(fundamentals.pe_ratio)
+    elif financials and financials.annual_pnl:
+        latest_eps = financials.annual_pnl[-1].metrics.get("eps")
+        if latest_eps is not None:
+            ttm_eps = float(latest_eps)
+
+    current_pe: Optional[float] = None
+    if current_price and current_price > 0 and ttm_eps and ttm_eps > 0:
+        current_pe = round(current_price / ttm_eps, 2)
+    elif fundamentals and fundamentals.pe_ratio and fundamentals.pe_ratio > 0:
+        current_pe = round(float(fundamentals.pe_ratio), 2)
+
+    eps_cagr = inp.eps_cagr_pct
+    if eps_cagr is None:
+        est = _estimate_eps_cagr(financials)
+        eps_cagr = round(min(40.0, max(-20.0, est)), 1) if est is not None else 12.0
+
+    div_yield = inp.dividend_yield_pct
+    if div_yield is None:
+        div_yield = round(float(fundamentals.dividend_yield or 0.0), 2) if fundamentals else 0.0
+
+    latest_bs = (
+        financials.annual_balance_sheet[-1].metrics
+        if financials and financials.annual_balance_sheet
+        else {}
+    )
+    playbook = detect_sector_playbook(None, None, latest_bs)
+    default_pe, _ = _default_multiples(playbook, financials)
+    target_pe = inp.target_exit_pe
+    if target_pe is None:
+        target_pe = round(min(60.0, current_pe), 1) if current_pe else default_pe
+
+    if not current_price or current_price <= 0 or not ttm_eps or ttm_eps <= 0:
+        return ExpectedReturnResponse(
+            asset_id=asset_id,
+            ticker_symbol=ticker_symbol,
+            currency=currency,
+            current_price=current_price,
+            ttm_eps=round(ttm_eps, 2) if ttm_eps is not None else None,
+            current_pe=current_pe,
+            horizon_years=horizon,
+            eps_cagr_pct=eps_cagr,
+            dividend_yield_pct=div_yield,
+            target_exit_pe=target_pe,
+            signal="N/A",
+            rationale="Positive TTM EPS and current market price are required to project exit P/E return.",
+            updated_at=updated_at,
+        )
+
+    terminal_eps = ttm_eps * ((1.0 + eps_cagr / 100.0) ** horizon)
+    if terminal_eps <= 0:
+        return ExpectedReturnResponse(
+            asset_id=asset_id,
+            ticker_symbol=ticker_symbol,
+            currency=currency,
+            current_price=current_price,
+            ttm_eps=round(ttm_eps, 2),
+            current_pe=current_pe,
+            horizon_years=horizon,
+            eps_cagr_pct=eps_cagr,
+            dividend_yield_pct=div_yield,
+            target_exit_pe=target_pe,
+            projected_eps_terminal=round(terminal_eps, 2),
+            signal="UNATTRACTIVE",
+            rationale="Projected terminal EPS is non-positive under the assumed EPS growth rate.",
+            updated_at=updated_at,
+        )
+
+    exit_price = terminal_eps * target_pe
+    price_cagr_pct = (((exit_price / current_price) ** (1.0 / horizon)) - 1.0) * 100.0
+    total_ret = price_cagr_pct + div_yield
+    rerating_pct = (
+        ((((target_pe / current_pe) ** (1.0 / horizon)) - 1.0) * 100.0)
+        if current_pe and current_pe > 0
+        else 0.0
+    )
+
+    if total_ret >= 15.0:
+        signal = "ATTRACTIVE"
+        rationale = f"Projected {total_ret:.1f}% p.a. meets >=15% hurdle rate over {horizon}Y."
+    elif total_ret >= 10.0:
+        signal = "REASONABLE"
+        rationale = f"Projected {total_ret:.1f}% p.a. offers reasonable 10–15% annualized compounding."
+    else:
+        signal = "UNATTRACTIVE"
+        rationale = f"Projected {total_ret:.1f}% p.a. falls below 10% hurdle rate at {target_pe:.1f}x exit P/E."
+
+    return ExpectedReturnResponse(
+        asset_id=asset_id,
+        ticker_symbol=ticker_symbol,
+        currency=currency,
+        current_price=round(current_price, 2),
+        ttm_eps=round(ttm_eps, 2),
+        current_pe=current_pe,
+        horizon_years=horizon,
+        eps_cagr_pct=round(eps_cagr, 2),
+        dividend_yield_pct=round(div_yield, 2),
+        target_exit_pe=round(target_pe, 2),
+        projected_eps_terminal=round(terminal_eps, 2),
+        projected_exit_price=round(exit_price, 2),
+        price_cagr_pct=round(price_cagr_pct, 2),
+        total_expected_return_pct=round(total_ret, 2),
+        eps_growth_contribution_pct=round(eps_cagr, 2),
+        multiple_rerating_contribution_pct=round(rerating_pct, 2),
+        dividend_contribution_pct=round(div_yield, 2),
+        signal=signal,
+        rationale=rationale,
+        updated_at=updated_at,
     )
