@@ -86,7 +86,7 @@ This document outlines the functional and non-functional requirements for the Ar
     -   Sharpe Ratio for any portfolio. `✅ Done`
     -   Time-weighted Return (TWR) and Money-weighted Return (MWR). `📝 Planned`
 -   **FR6.2: Advanced Risk Analytics.** The system must calculate and display advanced risk metrics including:
-    -   Volatility (Standard Deviation), Beta, Alpha, Tracking Error, and Maximum Drawdown. `📝 Planned`
+    -   Volatility (Standard Deviation), Beta, Alpha, Tracking Error, and Maximum Drawdown. `✅ Done`
 -   **FR6.3: Benchmarking.** Users must be able to compare their portfolio's performance against standard market benchmarks (e.g., Nifty 50, S&P 500) over a rolling 12-month period. `✅ Done`
     -   **FR6.3.1: Hybrid Benchmarks.** Support mixed indices (e.g., CRISIL Hybrid 35+65) for balanced portfolios. `✅ Done`
     -   **FR6.3.2: Risk-Free Rate.** Overlay "Risk-Free" growth line (e.g., 6-7% p.a.) on comparison charts. `✅ Done`

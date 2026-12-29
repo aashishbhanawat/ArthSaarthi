@@ -93,16 +93,19 @@ def test_portfolio_analytics_single_and_consolidated(
     assert client.get(f"/api/v1/portfolios/{p1.id}/analytics/diagnostics").status_code == 401
 
     with patch("app.services.portfolio_optimization_service.yf.download", side_effect=_mock_yf_download):
-        # Single portfolio diagnostics
+        # Single portfolio diagnostics with custom benchmark
         diag = client.get(
-            f"/api/v1/portfolios/{p1.id}/analytics/diagnostics", headers=headers
+            f"/api/v1/portfolios/{p1.id}/analytics/diagnostics?benchmark_ticker=^BSESN",
+            headers=headers,
         )
         assert diag.status_code == 200
         d_body = diag.json()
         assert d_body["portfolio_scope"] == "Core Equity"
+        assert d_body["benchmark_ticker"] == "^BSESN"
         assert set(d_body["included_assets"]) == {"RELIANCE", "TCS"}
         assert d_body["omega_ratio"] is not None
         assert d_body["downside_deviation"] is not None
+        assert d_body["tracking_error"] is not None
 
         # Consolidated "all" portfolios merges RELIANCE across p1 + p2
         diag_all = client.get(

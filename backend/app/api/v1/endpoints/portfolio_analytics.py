@@ -28,6 +28,7 @@ def get_portfolio_diagnostics(
     portfolio_id: str,
     lookback_days: int = Query(365, ge=60, le=1825),
     portfolio_ids: Optional[List[uuid.UUID]] = Query(None),
+    benchmark_ticker: str = Query("^NSEI", max_length=24),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_active_user),
 ) -> PortfolioDiagnosticsResponse:
@@ -38,6 +39,7 @@ def get_portfolio_diagnostics(
         portfolio_id_or_all=portfolio_id,
         lookback_days=lookback_days,
         portfolio_ids=portfolio_ids,
+        benchmark_ticker=benchmark_ticker,
     )
 
 
