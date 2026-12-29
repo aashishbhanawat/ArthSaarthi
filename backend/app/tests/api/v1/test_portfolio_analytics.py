@@ -101,6 +101,8 @@ def test_portfolio_analytics_single_and_consolidated(
         d_body = diag.json()
         assert d_body["portfolio_scope"] == "Core Equity"
         assert set(d_body["included_assets"]) == {"RELIANCE", "TCS"}
+        assert d_body["omega_ratio"] is not None
+        assert d_body["downside_deviation"] is not None
 
         # Consolidated "all" portfolios merges RELIANCE across p1 + p2
         diag_all = client.get(
@@ -272,3 +274,15 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         assert abs(opt_body["effective_risk_free_rate"] - 0.07) < 1e-4
         assert len(opt_body["capital_allocation_line"]) == 6
         assert 0.0 < opt_body["blended_risk_free_weight"] < 1.0
+
+        # PMPT Max Sortino
+        pmpt = client.post(
+            f"/api/v1/portfolios/{p.id}/analytics/optimize",
+            headers=headers,
+            json={"model": "max_sortino", "mar": 0.07, "min_weight": 0.1, "max_weight": 0.9},
+        )
+        assert pmpt.status_code == 200
+        pmpt_body = pmpt.json()
+        assert pmpt_body["sortino_ratio"] is not None
+        assert pmpt_body["omega_ratio"] is not None
+        assert pmpt_body["downside_deviation"] is not None

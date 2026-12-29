@@ -13,6 +13,9 @@ class OptimizationModelType(str, Enum):
     RISK_PARITY = "risk_parity"
     HRP = "hrp"
     MIN_CVAR = "min_cvar"
+    MAX_SORTINO = "max_sortino"
+    MIN_DOWNSIDE_DEV = "min_downside_dev"
+    MAX_OMEGA = "max_omega"
 
 
 class AssetWeightItem(BaseModel):
@@ -71,6 +74,8 @@ class PortfolioDiagnosticsResponse(BaseModel):
     annualized_volatility: float
     sharpe_ratio: float
     sortino_ratio: float
+    downside_deviation: Optional[float] = None
+    omega_ratio: Optional[float] = None
     information_ratio: Optional[float] = None
     active_return: Optional[float] = None
     beta: Optional[float] = None
@@ -109,6 +114,7 @@ class OptimizationRequest(BaseModel):
     target_return: Optional[float] = Field(default=None, ge=-0.5, le=2.0)
     cvar_alpha: float = Field(default=0.95, ge=0.80, le=0.995)
     risk_free_rate: Optional[float] = Field(default=None, ge=0.0, le=0.25)
+    mar: Optional[float] = Field(default=None, ge=-0.5, le=1.0)
     risk_free_allocation_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     use_shrinkage: bool = True
     views: List[BlackLittermanView] = Field(default_factory=list)
@@ -120,6 +126,9 @@ class OptimizationResponse(BaseModel):
     expected_return: float
     expected_volatility: float
     sharpe_ratio: float
+    downside_deviation: Optional[float] = None
+    sortino_ratio: Optional[float] = None
+    omega_ratio: Optional[float] = None
     cvar_95_daily: float
     effective_num_bets: float
     weights: List[AssetWeightItem]
@@ -179,6 +188,7 @@ class RebalanceRequest(BaseModel):
     transaction_fee_bps: float = Field(default=15.0, ge=0.0, le=200.0)
     stcg_tax_rate: float = Field(default=0.20, ge=0.0, le=0.50)
     ltcg_tax_rate: float = Field(default=0.125, ge=0.0, le=0.50)
+    mar: Optional[float] = Field(default=None, ge=-0.5, le=1.0)
     views: List[BlackLittermanView] = Field(default_factory=list)
     portfolio_ids: Optional[List[uuid.UUID]] = None
 

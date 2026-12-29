@@ -411,3 +411,177 @@ def compute_risk_contributions(
     mrc = cov_annual @ weights
     rc = weights * mrc / port_var
     return rc * 100.0
+
+
+def compute_downside_deviation(
+    port_daily: np.ndarray, mar_annual: float = 0.065, trading_days: int = 252
+) -> float:
+    """Annualized PMPT downside deviation relative to Minimum Acceptable Return (MAR)."""
+    mar_daily = mar_annual / float(trading_days)
+    shortfall = np.minimum(port_daily - mar_daily, 0.0)
+    return float(np.sqrt(np.mean(shortfall ** 2)) * np.sqrt(trading_days))
+
+
+def compute_omega_ratio(
+    port_daily: np.ndarray, mar_annual: float = 0.065, trading_days: int = 252
+) -> float:
+    """PMPT Omega Ratio: probability-weighted gains above MAR divided by losses below MAR."""
+    mar_daily = mar_annual / float(trading_days)
+    diff = port_daily - mar_daily
+    gains = float(np.sum(np.maximum(diff, 0.0)))
+    losses = float(np.sum(np.maximum(-diff, 0.0)))
+    if losses <= 1e-12:
+        return 10.0 if gains > 0 else 1.0
+    return gains / losses
+
+
+def solve_min_downside_dev(
+    returns: np.ndarray,
+    mar_annual: float = 0.065,
+    lb: float = 0.0,
+    ub: float = 1.0,
+    trading_days: int = 252,
+    max_iter: int = 350,
+) -> np.ndarray:
+    """PMPT Minimum Downside Semivariance via Adam + Euclidean box-simplex projection."""
+    t_obs, n = returns.shape
+    if n == 1:
+        return np.array([1.0], dtype=float)
+
+    mar_daily = mar_annual / float(trading_days)
+    w = project_box_simplex(np.full(n, 1.0 / n), lb, ub)
+    m_w = np.zeros(n, dtype=float)
+    v_w = np.zeros(n, dtype=float)
+    lr = 0.05
+
+    for step_idx in range(1, max_iter + 1):
+        diff = (returns @ w) - mar_daily
+        shortfall = np.minimum(diff, 0.0)
+        # Gradient of (1/T) * sum(min(r_p - mar_d, 0)^2)
+        grad = (2.0 / float(t_obs)) * (returns.T @ shortfall)
+        m_w = 0.9 * m_w + 0.1 * grad
+        v_w = 0.999 * v_w + 0.001 * (grad ** 2)
+        m_hat = m_w / (1.0 - 0.9 ** step_idx)
+        v_hat = v_w / (1.0 - 0.999 ** step_idx)
+        w_next = project_box_simplex(w - lr * m_hat / (np.sqrt(v_hat) + 1e-8), lb, ub)
+        if float(np.linalg.norm(w_next - w, ord=1)) < 1e-7:
+            w = w_next
+            break
+        w = w_next
+    return w
+
+
+def solve_max_sortino(
+    returns: np.ndarray,
+    mar_annual: float = 0.065,
+    lb: float = 0.0,
+    ub: float = 1.0,
+    trading_days: int = 252,
+    max_iter: int = 350,
+) -> np.ndarray:
+    """PMPT Max Sortino Ratio via projected gradient ascent from Min-Downside-Dev start."""
+    t_obs, n = returns.shape
+    if n == 1:
+        return np.array([1.0], dtype=float)
+
+    mar_daily = mar_annual / float(trading_days)
+    mu_annual = np.mean(returns, axis=0) * float(trading_days)
+
+    w_best = solve_min_downside_dev(returns, mar_annual, lb, ub, trading_days)
+    best_sortino = (
+        float(mu_annual @ w_best) - mar_annual
+    ) / max(compute_downside_deviation(returns @ w_best, mar_annual, trading_days), 1e-6)
+
+    w = w_best.copy()
+    m_w = np.zeros(n, dtype=float)
+    v_w = np.zeros(n, dtype=float)
+    lr = 0.04
+
+    for step_idx in range(1, max_iter + 1):
+        port_d = returns @ w
+        diff = port_d - mar_daily
+        shortfall = np.minimum(diff, 0.0)
+        semi_var_d = float(np.mean(shortfall ** 2)) + 1e-10
+        down_dev = float(np.sqrt(semi_var_d) * np.sqrt(trading_days))
+        excess_ret = float(mu_annual @ w) - mar_annual
+
+        # Gradient of Sortino = (excess_ret / down_dev) w.r.t. w (ascent -> negate for Adam)
+        grad_down_dev = (float(trading_days) / (float(t_obs) * max(down_dev, 1e-8))) * (
+            returns.T @ shortfall
+        )
+        grad_sortino = (mu_annual * down_dev - excess_ret * grad_down_dev) / max(
+            down_dev ** 2, 1e-12
+        )
+        grad = -grad_sortino
+
+        m_w = 0.9 * m_w + 0.1 * grad
+        v_w = 0.999 * v_w + 0.001 * (grad ** 2)
+        m_hat = m_w / (1.0 - 0.9 ** step_idx)
+        v_hat = v_w / (1.0 - 0.999 ** step_idx)
+        w_next = project_box_simplex(w - lr * m_hat / (np.sqrt(v_hat) + 1e-8), lb, ub)
+
+        cand_sortino = (
+            float(mu_annual @ w_next) - mar_annual
+        ) / max(compute_downside_deviation(returns @ w_next, mar_annual, trading_days), 1e-6)
+        if cand_sortino > best_sortino:
+            best_sortino = cand_sortino
+            w_best = w_next.copy()
+
+        if float(np.linalg.norm(w_next - w, ord=1)) < 1e-7:
+            break
+        w = w_next
+
+    return w_best
+
+
+def solve_max_omega(
+    returns: np.ndarray,
+    mar_annual: float = 0.065,
+    lb: float = 0.0,
+    ub: float = 1.0,
+    trading_days: int = 252,
+    max_iter: int = 350,
+) -> np.ndarray:
+    """PMPT Max Omega Ratio via smoothed softplus projected gradient ascent."""
+    n = returns.shape[1]
+    if n == 1:
+        return np.array([1.0], dtype=float)
+
+    mar_daily = mar_annual / float(trading_days)
+    w_best = solve_max_sortino(returns, mar_annual, lb, ub, trading_days)
+    best_omega = compute_omega_ratio(returns @ w_best, mar_annual, trading_days)
+
+    w = w_best.copy()
+    m_w = np.zeros(n, dtype=float)
+    v_w = np.zeros(n, dtype=float)
+    lr = 0.04
+    tau = 1e-3
+
+    for step_idx in range(1, max_iter + 1):
+        diff = (returns @ w) - mar_daily
+        sig_pos = 1.0 / (1.0 + np.exp(-np.clip(diff / tau, -40.0, 40.0)))
+        sig_neg = 1.0 - sig_pos
+        gains = float(np.sum(np.maximum(diff, 0.0))) + 1e-8
+        losses = float(np.sum(np.maximum(-diff, 0.0))) + 1e-8
+
+        grad_gains = returns.T @ sig_pos
+        grad_losses = -(returns.T @ sig_neg)
+        grad_omega = (grad_gains * losses - gains * grad_losses) / (losses ** 2)
+        grad = -grad_omega
+
+        m_w = 0.9 * m_w + 0.1 * grad
+        v_w = 0.999 * v_w + 0.001 * (grad ** 2)
+        m_hat = m_w / (1.0 - 0.9 ** step_idx)
+        v_hat = v_w / (1.0 - 0.999 ** step_idx)
+        w_next = project_box_simplex(w - lr * m_hat / (np.sqrt(v_hat) + 1e-8), lb, ub)
+
+        cand_omega = compute_omega_ratio(returns @ w_next, mar_annual, trading_days)
+        if cand_omega > best_omega:
+            best_omega = cand_omega
+            w_best = w_next.copy()
+
+        if float(np.linalg.norm(w_next - w, ord=1)) < 1e-7:
+            break
+        w = w_next
+
+    return w_best

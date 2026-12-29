@@ -186,3 +186,14 @@ All risky-asset optimizers enforce box-simplex constraints $\sum_i w_i = 1,\; w_
 ### 12.5 Simulation & Tax-Aware Rebalancing
 - **Monte Carlo (GBM):** Simulates $N$ monthly paths ($S_{t+\Delta t} = S_t \exp((\mu_p - \frac{1}{2}\sigma_p^2)\Delta t + \sigma_p \sqrt{\Delta t} Z)$) for 10th/50th/90th percentile fan charts, plus deterministic **Macro Scenario Shocks** (`Nifty -20%`, `Rate Hike +150 bps`, `Stagflation -15%`).
 - **Drift-Band & FIFO Tax-Drag Rebalancing:** Trades are emitted only when $|w_{\text{target},i} - w_{\text{cur},i}| \ge \text{drift\_threshold}$. `SELL` trades estimate brokerage (`bps`) and FIFO capital gains tax using `UnrealizedTaxService` (`20%` STCG / `12.5%` LTCG defaults).
+
+### 12.6 Post-Modern Portfolio Theory (PMPT)
+Unlike MPT (which penalizes upside and downside volatility symmetrically via $\sigma_p$), PMPT (Rom & Ferguson 1993; Swisher & Kasten 2005) evaluates risk asymmetrically relative to a user-defined **Minimum Acceptable Return (MAR, $\tau$)** (default $\tau = R_f = 6.5\%$, $\tau_{\text{daily}} = \tau / 252$):
+- **Downside Deviation (Target Semideviation):**
+  $$\sigma_D(w, \tau) = \sqrt{\frac{1}{T} \sum_{t=1}^{T} \min(r_{p,t} - \tau_{\text{daily}},\, 0)^2} \times \sqrt{252}$$
+- **PMPT Minimum Downside Deviation:** $\min_w \sigma_D^2(w, \tau)$ subject to $\sum_i w_i = 1,\; w_{\min} \le w_i \le w_{\max}$.
+- **PMPT Maximum Sortino Ratio:**
+  $$\max_w \frac{\mu^\top w - \tau}{\sigma_D(w, \tau)}$$
+- **Omega Ratio & PMPT Maximum Omega (Shadwick & Keating 2002):**
+  $$\Omega(w, \tau) = \frac{\sum_{t=1}^T \max(r_{p,t} - \tau_{\text{daily}},\, 0)}{\sum_{t=1}^T \max(\tau_{\text{daily}} - r_{p,t},\, 0)}$$
+  Maximized via smoothed softplus projected-gradient ascent (`solve_max_omega`).

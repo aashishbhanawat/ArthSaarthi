@@ -60,6 +60,8 @@ interface DiagnosticsData {
   annualized_volatility: number;
   sharpe_ratio: number;
   sortino_ratio: number;
+  downside_deviation?: number | null;
+  omega_ratio?: number | null;
   information_ratio?: number | null;
   active_return?: number | null;
   beta?: number | null;
@@ -99,6 +101,9 @@ interface OptimizationData {
   expected_return: number;
   expected_volatility: number;
   sharpe_ratio: number;
+  downside_deviation?: number | null;
+  sortino_ratio?: number | null;
+  omega_ratio?: number | null;
   cvar_95_daily: number;
   effective_num_bets: number;
   weights: AssetWeightItem[];
@@ -161,6 +166,9 @@ type TabKey = 'diagnostics' | 'optimize' | 'simulate' | 'rebalance';
 const MODEL_OPTIONS = [
   { value: 'max_sharpe', label: 'Markowitz Max Sharpe (Tangency)' },
   { value: 'min_variance', label: 'Markowitz Minimum Variance' },
+  { value: 'max_sortino', label: 'PMPT: Max Sortino Ratio (Downside Risk)' },
+  { value: 'min_downside_dev', label: 'PMPT: Min Downside Deviation (Semivariance)' },
+  { value: 'max_omega', label: 'PMPT: Max Omega Ratio (Gain/Loss vs MAR)' },
   { value: 'black_litterman', label: 'Black-Litterman (Equilibrium + Views)' },
   { value: 'risk_parity', label: 'Risk Parity (Equal Risk Contribution)' },
   { value: 'hrp', label: 'Hierarchical Risk Parity (HRP)' },
@@ -192,6 +200,7 @@ const PortfolioAnalysisPage: React.FC = () => {
   const [model, setModel] = useState('max_sharpe');
   const [minWeight, setMinWeight] = useState(0.0);
   const [maxWeight, setMaxWeight] = useState(0.4);
+  const [marPct, setMarPct] = useState(6.5);
   const [riskFreeAllocPct, setRiskFreeAllocPct] = useState<number | null>(null);
   const [viewTicker, setViewTicker] = useState('');
   const [viewReturnPct, setViewReturnPct] = useState(15);
@@ -245,6 +254,7 @@ const PortfolioAnalysisPage: React.FC = () => {
           lookback_days: lookbackDays,
           min_weight: minWeight,
           max_weight: maxWeight,
+          mar: marPct / 100,
           risk_free_allocation_pct: riskFreeAllocPct,
           views,
         }
@@ -286,6 +296,7 @@ const PortfolioAnalysisPage: React.FC = () => {
           lookback_days: lookbackDays,
           min_weight: minWeight,
           max_weight: maxWeight,
+          mar: marPct / 100,
           drift_threshold_pct: driftThreshold,
           transaction_fee_bps: feeBps,
         }
@@ -411,7 +422,7 @@ const PortfolioAnalysisPage: React.FC = () => {
             {[
               { label: 'Annualized Return', val: pct(diagnostics.annualized_return) },
               { label: 'Annualized Volatility', val: pct(diagnostics.annualized_volatility) },
-              { label: 'Sharpe / Sortino', val: `${diagnostics.sharpe_ratio} / ${diagnostics.sortino_ratio}` },
+              { label: 'Sharpe / Sortino / Omega', val: `${diagnostics.sharpe_ratio} / ${diagnostics.sortino_ratio} / ${diagnostics.omega_ratio ?? '-'}` },
               { label: 'Max Drawdown (TUW)', val: `${pct(diagnostics.max_drawdown)} (${diagnostics.time_under_water_days}d)` },
               { label: 'Daily VaR / CVaR (95%)', val: `${pct(diagnostics.var_95_daily)} / ${pct(diagnostics.cvar_95_daily)}` },
               { label: 'Beta / Info Ratio', val: `${diagnostics.beta ?? '-'} / ${diagnostics.information_ratio ?? '-'}` },
@@ -548,6 +559,28 @@ const PortfolioAnalysisPage: React.FC = () => {
               </div>
             </div>
 
+            {(model === 'max_sortino' || model === 'min_downside_dev' || model === 'max_omega') && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    Minimum Acceptable Return (MAR % p.a.)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={-20}
+                    max={50}
+                    value={marPct}
+                    onChange={(e) => setMarPct(Number(e.target.value))}
+                    className="input w-full text-sm"
+                  />
+                </div>
+                <p className="text-xs text-gray-600 dark:text-gray-400 self-center">
+                  PMPT evaluates risk asymmetrically—only returns falling below your MAR target are penalized as downside deviation.
+                </p>
+              </div>
+            )}
+
             {model === 'black_litterman' && diagnostics && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-3 rounded-lg bg-gray-50 dark:bg-gray-900/50">
                 <div>
@@ -676,7 +709,7 @@ const PortfolioAnalysisPage: React.FC = () => {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <h3 className="text-base font-semibold mb-2">
-                  Efficient Frontier &amp; Capital Allocation Line (Sharpe {optimization.sharpe_ratio})
+                  Efficient Frontier &amp; CAL (Sharpe {optimization.sharpe_ratio} &bull; Sortino {optimization.sortino_ratio ?? '-'} &bull; Omega {optimization.omega_ratio ?? '-'})
                 </h3>
                 <div className="h-72">
                   <Scatter
@@ -1008,6 +1041,7 @@ const PortfolioAnalysisPage: React.FC = () => {
               <li><strong>Capital Allocation Line (CAL):</strong> Tobin&apos;s Two-Fund Separation blends Risk-Free / Fixed-Income (FD, PPF, Bonds) with the Tangency (Max Sharpe) risky portfolio: E(R) = w<sub>rf</sub>R<sub>f</sub> + (1&minus;w<sub>rf</sub>)R<sub>tan</sub>, &sigma; = (1&minus;w<sub>rf</sub>)&sigma;<sub>tan</sub>.</li>
               <li><strong>Black-Litterman:</strong> Blends CAPM equilibrium prior (&Pi; = &lambda;&Sigma;w<sub>mkt</sub>) with user return views weighted by confidence.</li>
               <li><strong>Risk Parity (ERC) &amp; HRP:</strong> Equalizes marginal risk contributions w<sub>i</sub>(&Sigma;w)<sub>i</sub> / &sigma;<sub>p</sub>, or allocates via correlation-distance hierarchical clustering without inverting &Sigma;.</li>
+              <li><strong>PMPT (Sortino / Downside Dev / Omega):</strong> Replaces symmetric variance with asymmetric downside semivariance below MAR (&tau;), optimizing Sortino or probability-weighted Omega Ratio &Sigma;max(r&minus;&tau;,0) / &Sigma;max(&tau;&minus;r,0).</li>
               <li><strong>Min-CVaR &amp; Rebalance:</strong> Minimizes expected tail loss; Rebalance applies drift-band threshold, bps brokerage, and FIFO STCG/LTCG tax drag.</li>
             </ul>
           </div>

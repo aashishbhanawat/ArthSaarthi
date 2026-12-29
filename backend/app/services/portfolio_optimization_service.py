@@ -35,12 +35,17 @@ from app.schemas.portfolio_optimization import (
 )
 from app.services.financial_data_service import financial_data_service
 from app.services.portfolio_optimization_math import (
+    compute_downside_deviation,
     compute_efficient_frontier,
     compute_ledoit_wolf_cov,
+    compute_omega_ratio,
     compute_risk_contributions,
     solve_black_litterman,
     solve_hrp,
+    solve_max_omega,
+    solve_max_sortino,
     solve_min_cvar,
+    solve_min_downside_dev,
     solve_min_variance,
     solve_risk_parity,
     solve_target_return,
@@ -550,6 +555,8 @@ def get_diagnostics(
         annualized_volatility=round(ann_vol, 4),
         sharpe_ratio=round(sharpe, 3),
         sortino_ratio=round(sortino, 3),
+        downside_deviation=round(compute_downside_deviation(port_daily, rf), 4),
+        omega_ratio=round(compute_omega_ratio(port_daily, rf), 3),
         information_ratio=round(info_ratio, 3) if info_ratio is not None else None,
         active_return=round(active_ret, 4) if active_ret is not None else None,
         beta=round(beta, 3) if beta is not None else None,
@@ -642,13 +649,26 @@ def optimize_portfolio(
         opt_w = solve_risk_parity(cov_annual, req.min_weight, req.max_weight)
     elif req.model == OptimizationModelType.HRP:
         opt_w = solve_hrp(ret_mat, req.min_weight, req.max_weight)
+    elif req.model == OptimizationModelType.MAX_SORTINO:
+        mar = req.mar if req.mar is not None else rf
+        opt_w = solve_max_sortino(ret_mat, mar, req.min_weight, req.max_weight)
+    elif req.model == OptimizationModelType.MIN_DOWNSIDE_DEV:
+        mar = req.mar if req.mar is not None else rf
+        opt_w = solve_min_downside_dev(ret_mat, mar, req.min_weight, req.max_weight)
+    elif req.model == OptimizationModelType.MAX_OMEGA:
+        mar = req.mar if req.mar is not None else rf
+        opt_w = solve_max_omega(ret_mat, mar, req.min_weight, req.max_weight)
     else:  # MIN_CVAR
         opt_w = solve_min_cvar(ret_mat, req.cvar_alpha, req.min_weight, req.max_weight)
 
+    mar_val = req.mar if req.mar is not None else rf
     exp_ret = float(mu_annual @ opt_w)
     exp_vol = float(np.sqrt(max(opt_w @ cov_annual @ opt_w, 1e-12)))
     sharpe = (exp_ret - rf) / exp_vol
     port_daily_opt = ret_mat @ opt_w
+    opt_down_dev = compute_downside_deviation(port_daily_opt, mar_val)
+    opt_sortino = (exp_ret - mar_val) / max(opt_down_dev, 1e-8)
+    opt_omega = compute_omega_ratio(port_daily_opt, mar_val)
     var_95 = float(np.percentile(port_daily_opt, 5))
     tail_95 = port_daily_opt[port_daily_opt <= var_95]
     cvar_95 = float(np.mean(tail_95)) if len(tail_95) > 0 else var_95
@@ -724,6 +744,9 @@ def optimize_portfolio(
         expected_return=round(exp_ret, 4),
         expected_volatility=round(exp_vol, 4),
         sharpe_ratio=round(sharpe, 3),
+        downside_deviation=round(opt_down_dev, 4),
+        sortino_ratio=round(opt_sortino, 3),
+        omega_ratio=round(opt_omega, 3),
         cvar_95_daily=round(cvar_95, 4),
         effective_num_bets=round(enb, 2),
         weights=weight_items,
@@ -826,6 +849,7 @@ def generate_rebalance_plan(
             lookback_days=req.lookback_days,
             min_weight=req.min_weight,
             max_weight=req.max_weight,
+            mar=req.mar,
             views=req.views,
             portfolio_ids=req.portfolio_ids,
         ),

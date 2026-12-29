@@ -2,13 +2,18 @@ import numpy as np
 import pytest
 
 from app.services.portfolio_optimization_math import (
+    compute_downside_deviation,
     compute_efficient_frontier,
     compute_ledoit_wolf_cov,
+    compute_omega_ratio,
     compute_risk_contributions,
     project_box_simplex,
     solve_black_litterman,
     solve_hrp,
+    solve_max_omega,
+    solve_max_sortino,
     solve_min_cvar,
+    solve_min_downside_dev,
     solve_min_variance,
     solve_risk_parity,
 )
@@ -72,3 +77,20 @@ def test_mpt_erc_hrp_cvar_and_black_litterman() -> None:
         cov_a, w_eq, [(1, 0.35, 0.9)], rf=0.06, lb=0.0, ub=0.6
     )
     assert w_bl_view[1] >= w_bl_prior[1]
+
+
+def test_pmpt_optimizers_and_metrics():
+    ret = _synthetic_returns(seed=99)
+    mar = 0.065
+
+    w_dd = solve_min_downside_dev(ret, mar_annual=mar, lb=0.0, ub=0.6)
+    w_sort = solve_max_sortino(ret, mar_annual=mar, lb=0.0, ub=0.6)
+    w_omega = solve_max_omega(ret, mar_annual=mar, lb=0.0, ub=0.6)
+
+    for w in (w_dd, w_sort, w_omega):
+        assert np.isclose(np.sum(w), 1.0, atol=1e-6)
+        assert np.all(w >= -1e-6) and np.all(w <= 0.6 + 1e-6)
+
+    w_eq = np.full(4, 0.25)
+    assert compute_downside_deviation(ret @ w_dd, mar) <= compute_downside_deviation(ret @ w_eq, mar) + 1e-6
+    assert compute_omega_ratio(ret @ w_omega, mar) >= compute_omega_ratio(ret @ w_eq, mar) - 1e-6
