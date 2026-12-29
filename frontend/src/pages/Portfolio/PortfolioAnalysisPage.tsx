@@ -86,6 +86,14 @@ interface FrontierPoint {
   sharpe_ratio: number;
 }
 
+interface CapitalAllocationPoint {
+  risk_free_weight: number;
+  risky_weight: number;
+  expected_return: number;
+  volatility: number;
+  sharpe_ratio: number;
+}
+
 interface OptimizationData {
   model: string;
   expected_return: number;
@@ -95,6 +103,14 @@ interface OptimizationData {
   effective_num_bets: number;
   weights: AssetWeightItem[];
   efficient_frontier: FrontierPoint[];
+  fixed_income_value: number;
+  actual_risk_free_weight: number;
+  effective_risk_free_rate: number;
+  blended_risk_free_weight: number;
+  blended_expected_return: number;
+  blended_volatility: number;
+  blended_sharpe_ratio: number;
+  capital_allocation_line: CapitalAllocationPoint[];
   excluded_assets: string[];
   notes: string[];
 }
@@ -176,6 +192,7 @@ const PortfolioAnalysisPage: React.FC = () => {
   const [model, setModel] = useState('max_sharpe');
   const [minWeight, setMinWeight] = useState(0.0);
   const [maxWeight, setMaxWeight] = useState(0.4);
+  const [riskFreeAllocPct, setRiskFreeAllocPct] = useState<number | null>(null);
   const [viewTicker, setViewTicker] = useState('');
   const [viewReturnPct, setViewReturnPct] = useState(15);
   const [viewConfidence, setViewConfidence] = useState(0.6);
@@ -228,6 +245,7 @@ const PortfolioAnalysisPage: React.FC = () => {
           lookback_days: lookbackDays,
           min_weight: minWeight,
           max_weight: maxWeight,
+          risk_free_allocation_pct: riskFreeAllocPct,
           views,
         }
       );
@@ -570,28 +588,102 @@ const PortfolioAnalysisPage: React.FC = () => {
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => void runOptimize()}
-              disabled={loading}
-              className="btn btn-primary text-sm"
-            >
-              {loading ? 'Optimizing...' : 'Run Optimization'}
-            </button>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+              <div className="flex-1">
+                <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 mb-1">
+                  <span>
+                    Risk-Free / Fixed-Income Sleeve (FD, PPF, Bonds):{' '}
+                    <strong>
+                      {riskFreeAllocPct !== null
+                        ? `${riskFreeAllocPct.toFixed(0)}%`
+                        : optimization
+                          ? `Auto (${(optimization.actual_risk_free_weight * 100).toFixed(1)}%)`
+                          : 'Auto (Portfolio FI %)'}
+                    </strong>
+                  </span>
+                  {riskFreeAllocPct !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setRiskFreeAllocPct(null)}
+                      className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      Reset to Auto
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={95}
+                  step={5}
+                  value={
+                    riskFreeAllocPct !== null
+                      ? riskFreeAllocPct
+                      : optimization
+                        ? Math.round(optimization.actual_risk_free_weight * 100)
+                        : 0
+                  }
+                  onChange={(e) => setRiskFreeAllocPct(Number(e.target.value))}
+                  className="w-full accent-indigo-600"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => void runOptimize()}
+                disabled={loading}
+                className="btn btn-primary text-sm shrink-0"
+              >
+                {loading ? 'Optimizing...' : 'Run Optimization'}
+              </button>
+            </div>
           </div>
 
           {optimization && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <>
+              <div className="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    Fixed-Income Sleeve (Rf {pct(optimization.effective_risk_free_rate)})
+                  </p>
+                  <p className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                    {(optimization.blended_risk_free_weight * 100).toFixed(1)}% Risk-Free /{' '}
+                    {((1 - optimization.blended_risk_free_weight) * 100).toFixed(1)}% Risky
+                  </p>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                    Current FI: {inr(optimization.fixed_income_value)} ({(optimization.actual_risk_free_weight * 100).toFixed(1)}%)
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">Blended Total Return</p>
+                  <p className="text-base font-semibold text-emerald-700 dark:text-emerald-300">
+                    {pct(optimization.blended_expected_return)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">Blended Volatility</p>
+                  <p className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                    {pct(optimization.blended_volatility)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">Blended Sharpe Ratio</p>
+                  <p className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                    {optimization.blended_sharpe_ratio}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="p-5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                 <h3 className="text-base font-semibold mb-2">
-                  Efficient Frontier (Sharpe {optimization.sharpe_ratio} &bull; Ret {pct(optimization.expected_return)} &bull; Vol {pct(optimization.expected_volatility)})
+                  Efficient Frontier &amp; Capital Allocation Line (Sharpe {optimization.sharpe_ratio})
                 </h3>
                 <div className="h-72">
                   <Scatter
                     data={{
                       datasets: [
                         {
-                          label: 'Efficient Frontier',
+                          label: 'Efficient Frontier (Risky)',
                           data: optimization.efficient_frontier.map((pt) => ({
                             x: Number((pt.volatility * 100).toFixed(2)),
                             y: Number((pt.expected_return * 100).toFixed(2)),
@@ -601,6 +693,34 @@ const PortfolioAnalysisPage: React.FC = () => {
                           showLine: true,
                           tension: 0.25,
                         },
+                        ...(optimization.capital_allocation_line.length > 0
+                          ? [
+                              {
+                                label: 'Capital Allocation Line (CAL)',
+                                data: optimization.capital_allocation_line.map((pt) => ({
+                                  x: Number((pt.volatility * 100).toFixed(2)),
+                                  y: Number((pt.expected_return * 100).toFixed(2)),
+                                })),
+                                backgroundColor: '#10b981',
+                                borderColor: '#10b981',
+                                borderDash: [6, 4],
+                                showLine: true,
+                                pointRadius: 3,
+                              },
+                              {
+                                label: 'Blended Total Portfolio',
+                                data: [
+                                  {
+                                    x: Number((optimization.blended_volatility * 100).toFixed(2)),
+                                    y: Number((optimization.blended_expected_return * 100).toFixed(2)),
+                                  },
+                                ],
+                                backgroundColor: '#f59e0b',
+                                borderColor: '#b45309',
+                                pointRadius: 7,
+                              },
+                            ]
+                          : []),
                       ],
                     }}
                     options={{
@@ -648,7 +768,8 @@ const PortfolioAnalysisPage: React.FC = () => {
                   />
                 </div>
               </div>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -865,6 +986,33 @@ const PortfolioAnalysisPage: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Formulas & Methodology Reference */}
+      <details className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300">
+        <summary className="cursor-pointer font-semibold text-sm text-gray-900 dark:text-gray-100">
+          Formulas &amp; Quantitative Methodology
+        </summary>
+        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-4 leading-relaxed">
+          <div>
+            <p className="font-semibold text-gray-800 dark:text-gray-200">1. Risk &amp; Return Diagnostics</p>
+            <ul className="list-disc pl-4 mt-1 space-y-1">
+              <li><strong>Annualized Return / Vol:</strong> Daily mean &times; 252; Daily std &times; &radic;252 (constant-weight trailing window; differs from all-time money-weighted XIRR).</li>
+              <li><strong>Sharpe / Sortino:</strong> (R<sub>p</sub> &minus; R<sub>f</sub>) / &sigma;<sub>p</sub> and (R<sub>p</sub> &minus; R<sub>f</sub>) / &sigma;<sub>downside</sub> (default R<sub>f</sub> = 6.5% or weighted FD yield).</li>
+              <li><strong>VaR / CVaR (95%):</strong> 5th-percentile historical daily loss and expected loss beyond that threshold.</li>
+              <li><strong>Effective Bets (HHI):</strong> 1 / &Sigma; w<sub>i</sub><sup>2</sup>; <strong>Ledoit-Wolf Shrinkage:</strong> regularizes sample covariance toward constant-correlation target.</li>
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold text-gray-800 dark:text-gray-200">2. Optimization &amp; Risk-Free Separation (MPT)</p>
+            <ul className="list-disc pl-4 mt-1 space-y-1">
+              <li><strong>Capital Allocation Line (CAL):</strong> Tobin&apos;s Two-Fund Separation blends Risk-Free / Fixed-Income (FD, PPF, Bonds) with the Tangency (Max Sharpe) risky portfolio: E(R) = w<sub>rf</sub>R<sub>f</sub> + (1&minus;w<sub>rf</sub>)R<sub>tan</sub>, &sigma; = (1&minus;w<sub>rf</sub>)&sigma;<sub>tan</sub>.</li>
+              <li><strong>Black-Litterman:</strong> Blends CAPM equilibrium prior (&Pi; = &lambda;&Sigma;w<sub>mkt</sub>) with user return views weighted by confidence.</li>
+              <li><strong>Risk Parity (ERC) &amp; HRP:</strong> Equalizes marginal risk contributions w<sub>i</sub>(&Sigma;w)<sub>i</sub> / &sigma;<sub>p</sub>, or allocates via correlation-distance hierarchical clustering without inverting &Sigma;.</li>
+              <li><strong>Min-CVaR &amp; Rebalance:</strong> Minimizes expected tail loss; Rebalance applies drift-band threshold, bps brokerage, and FIFO STCG/LTCG tax drag.</li>
+            </ul>
+          </div>
+        </div>
+      </details>
     </div>
   );
 };

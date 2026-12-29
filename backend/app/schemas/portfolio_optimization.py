@@ -35,6 +35,14 @@ class EfficientFrontierPoint(BaseModel):
     weights: Dict[str, float]
 
 
+class CapitalAllocationPoint(BaseModel):
+    risk_free_weight: float
+    risky_weight: float
+    expected_return: float
+    volatility: float
+    sharpe_ratio: float
+
+
 class CorrelationMatrixData(BaseModel):
     labels: List[str]
     matrix: List[List[float]]
@@ -101,6 +109,7 @@ class OptimizationRequest(BaseModel):
     target_return: Optional[float] = Field(default=None, ge=-0.5, le=2.0)
     cvar_alpha: float = Field(default=0.95, ge=0.80, le=0.995)
     risk_free_rate: Optional[float] = Field(default=None, ge=0.0, le=0.25)
+    risk_free_allocation_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     use_shrinkage: bool = True
     views: List[BlackLittermanView] = Field(default_factory=list)
     portfolio_ids: Optional[List[uuid.UUID]] = None
@@ -115,6 +124,14 @@ class OptimizationResponse(BaseModel):
     effective_num_bets: float
     weights: List[AssetWeightItem]
     efficient_frontier: List[EfficientFrontierPoint]
+    fixed_income_value: float = 0.0
+    actual_risk_free_weight: float = 0.0
+    effective_risk_free_rate: float = 0.065
+    blended_risk_free_weight: float = 0.0
+    blended_expected_return: float = 0.0
+    blended_volatility: float = 0.0
+    blended_sharpe_ratio: float = 0.0
+    capital_allocation_line: List[CapitalAllocationPoint] = Field(default_factory=list)
     excluded_assets: List[str]
     notes: List[str] = Field(default_factory=list)
 

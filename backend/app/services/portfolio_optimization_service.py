@@ -17,6 +17,7 @@ from app.models.asset import Asset
 from app.models.portfolio import Portfolio
 from app.schemas.portfolio_optimization import (
     AssetWeightItem,
+    CapitalAllocationPoint,
     CorrelationMatrixData,
     EfficientFrontierPoint,
     FactorExposureSummary,
@@ -114,10 +115,13 @@ def _aggregate_market_holdings(
     db: Session,
     portfolios: List[Portfolio],
     user_id: uuid.UUID,
-) -> Tuple[List[Dict[str, Any]], float, List[str]]:
-    """Aggregate market-linked holdings across selected portfolios, merging duplicate assets."""
+) -> Tuple[List[Dict[str, Any]], float, List[str], float, Optional[float]]:
+    """Aggregate market-linked holdings and fixed-income sleeve across selected portfolios."""
     merged: Dict[uuid.UUID, Dict[str, Any]] = {}
     total_mv = 0.0
+    fixed_income_mv = 0.0
+    fi_yield_num = 0.0
+    fi_yield_den = 0.0
     excluded: List[str] = []
 
     if len(portfolios) > 1 and len(portfolios) == len(
@@ -139,6 +143,11 @@ def _aggregate_market_holdings(
             atype = (h.asset_type or "STOCK").upper().strip()
             if atype in _EXCLUDED_FIXED_INCOME or atype.replace("_", " ") in _EXCLUDED_FIXED_INCOME:
                 excluded.append(h.ticker_symbol)
+                fixed_income_mv += mv
+                ir = getattr(h, "interest_rate", None)
+                if ir is not None and float(ir) > 0:
+                    fi_yield_num += mv * (float(ir) / 100.0)
+                    fi_yield_den += mv
                 continue
 
             if h.asset_id in merged:
@@ -156,7 +165,8 @@ def _aggregate_market_holdings(
                 }
 
     items = sorted(merged.values(), key=lambda x: x["current_value"], reverse=True)
-    return items, total_mv, sorted(set(excluded))
+    fi_yield = (fi_yield_num / fi_yield_den) if fi_yield_den > 0 else None
+    return items, total_mv, sorted(set(excluded)), fixed_income_mv, fi_yield
 
 
 def _fetch_price_history(
@@ -322,7 +332,9 @@ def _compute_portfolio_context(
     portfolios, scope_label = _resolve_portfolios(
         db, user_id, portfolio_id_or_all, portfolio_ids
     )
-    holdings, total_mv, fi_excluded = _aggregate_market_holdings(db, portfolios, user_id)
+    holdings, total_mv, fi_excluded, fixed_income_mv, fi_yield = _aggregate_market_holdings(
+        db, portfolios, user_id
+    )
     if not holdings:
         raise HTTPException(
             status_code=422,
@@ -352,6 +364,8 @@ def _compute_portfolio_context(
         "scope_label": scope_label,
         "holdings": included_holdings,
         "total_mv": total_mv,
+        "fixed_income_mv": fixed_income_mv,
+        "fi_yield": fi_yield,
         "analyzed_value": analyzed_value,
         "current_weights": cur_weights,
         "returns_df": returns_df,
@@ -575,7 +589,11 @@ def optimize_portfolio(
     holdings: List[Dict[str, Any]] = ctx["holdings"]
     cur_w: np.ndarray = ctx["current_weights"]
     n = len(holdings)
-    rf = req.risk_free_rate if req.risk_free_rate is not None else 0.065
+    rf = (
+        req.risk_free_rate
+        if req.risk_free_rate is not None
+        else (ctx["fi_yield"] if ctx["fi_yield"] is not None else 0.065)
+    )
 
     if req.min_weight * n > 1.0 + 1e-6 or req.max_weight * n < 1.0 - 1e-6:
         raise HTTPException(
@@ -667,6 +685,40 @@ def optimize_portfolio(
         for pt in frontier_raw
     ]
 
+    # Capital Allocation Line (Tobin's Separation Theorem): Risk-Free + Tangency Portfolio
+    tan_ret = float(mu_annual @ max_sharpe_w)
+    tan_vol = float(np.sqrt(max(max_sharpe_w @ cov_annual @ max_sharpe_w, 1e-12)))
+    tan_sharpe = (tan_ret - rf) / tan_vol
+
+    cal_points: List[CapitalAllocationPoint] = []
+    for w_rf in (1.0, 0.75, 0.50, 0.25, 0.0, -0.25):
+        w_risky = 1.0 - w_rf
+        cal_ret = w_rf * rf + w_risky * tan_ret
+        cal_vol = abs(w_risky) * tan_vol
+        cal_points.append(
+            CapitalAllocationPoint(
+                risk_free_weight=round(w_rf, 4),
+                risky_weight=round(w_risky, 4),
+                expected_return=round(cal_ret, 4),
+                volatility=round(cal_vol, 4),
+                sharpe_ratio=round(tan_sharpe, 3),
+            )
+        )
+
+    total_mv = max(float(ctx["total_mv"]), 1e-8)
+    fixed_income_val = float(ctx["fixed_income_mv"])
+    actual_rf_weight = min(max(fixed_income_val / total_mv, 0.0), 1.0)
+    blend_rf_w = (
+        (req.risk_free_allocation_pct / 100.0)
+        if req.risk_free_allocation_pct is not None
+        else actual_rf_weight
+    )
+    blended_ret = blend_rf_w * rf + (1.0 - blend_rf_w) * exp_ret
+    blended_vol = (1.0 - blend_rf_w) * exp_vol
+    blended_sharpe = (
+        (blended_ret - rf) / blended_vol if blended_vol > 1e-8 else sharpe
+    )
+
     return OptimizationResponse(
         model=req.model,
         expected_return=round(exp_ret, 4),
@@ -676,6 +728,14 @@ def optimize_portfolio(
         effective_num_bets=round(enb, 2),
         weights=weight_items,
         efficient_frontier=frontier_pts,
+        fixed_income_value=round(fixed_income_val, 2),
+        actual_risk_free_weight=round(actual_rf_weight, 4),
+        effective_risk_free_rate=round(rf, 4),
+        blended_risk_free_weight=round(blend_rf_w, 4),
+        blended_expected_return=round(blended_ret, 4),
+        blended_volatility=round(blended_vol, 4),
+        blended_sharpe_ratio=round(blended_sharpe, 3),
+        capital_allocation_line=cal_points,
         excluded_assets=ctx["excluded_assets"],
         notes=notes,
     )
@@ -774,7 +834,7 @@ def generate_rebalance_plan(
     portfolios, _ = _resolve_portfolios(
         db, user_id, portfolio_id_or_all, req.portfolio_ids
     )
-    holdings, _, _ = _aggregate_market_holdings(db, portfolios, user_id)
+    holdings, _, _, _, _ = _aggregate_market_holdings(db, portfolios, user_id)
     price_by_ticker = {h["ticker"]: h["current_price"] for h in holdings}
     qty_by_ticker = {h["ticker"]: h["quantity"] for h in holdings}
 
