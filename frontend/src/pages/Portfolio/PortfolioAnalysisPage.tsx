@@ -958,6 +958,9 @@ const PortfolioAnalysisPage: React.FC = () => {
                 <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500">Total Buy / Sell</p>
                   <p className="text-sm font-semibold">{inr(rebalance.total_buy_value)} / {inr(rebalance.total_sell_value)}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Net Cash: {inr(rebalance.total_buy_value - rebalance.total_sell_value)}
+                  </p>
                 </div>
                 <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500">Turnover</p>
@@ -987,7 +990,9 @@ const PortfolioAnalysisPage: React.FC = () => {
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                     {rebalance.trades.map((tr) => (
                       <tr key={tr.ticker}>
-                        <td className="py-2.5 pr-4 font-medium">{tr.ticker}</td>
+                        <td className="py-2.5 pr-4 font-medium" title={tr.name}>
+                          {shortAssetLabel(tr.ticker, tr.name)}
+                        </td>
                         <td className="py-2.5 pr-4">
                           <span
                             className={`px-2 py-0.5 rounded text-xs font-medium ${
@@ -1008,7 +1013,9 @@ const PortfolioAnalysisPage: React.FC = () => {
                           {tr.estimated_shares} ({inr(tr.trade_value)})
                         </td>
                         <td className="py-2.5 text-xs text-gray-500">
-                          {tr.tax_note || '-'}
+                          {tr.estimated_tax_drag > 0
+                            ? `Tax ${inr(tr.estimated_tax_drag)} (${tr.tax_note || ''})`
+                            : tr.tax_note || (tr.estimated_fee > 0 ? `Fee ${inr(tr.estimated_fee)}` : '-')}
                         </td>
                       </tr>
                     ))}
