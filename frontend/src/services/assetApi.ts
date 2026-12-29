@@ -7,6 +7,10 @@ import {
   AssetThesisResponse,
   AssetValuationQueryParams,
   AssetValuationResponse,
+  ExpectedReturnInput,
+  ExpectedReturnResponse,
+  ManagementQualityChecklistInput,
+  ManagementQualityChecklistResponse,
   MutualFundSearchResult,
   PriceRange,
 } from '../types/asset';
@@ -87,6 +91,48 @@ export const saveAssetThesis = async (
 ): Promise<AssetThesisResponse> => {
   const response = await apiClient.put<AssetThesisResponse>(
     `/api/v1/assets/${assetId}/thesis`,
+    payload
+  );
+  return response.data;
+};
+
+export const getManagementQuality = async (
+  assetId: string
+): Promise<ManagementQualityChecklistResponse> => {
+  const response = await apiClient.get<ManagementQualityChecklistResponse>(
+    `/api/v1/assets/${assetId}/management-quality`
+  );
+  return response.data;
+};
+
+export const saveManagementQuality = async (
+  assetId: string,
+  payload: ManagementQualityChecklistInput
+): Promise<ManagementQualityChecklistResponse> => {
+  const response = await apiClient.put<ManagementQualityChecklistResponse>(
+    `/api/v1/assets/${assetId}/management-quality`,
+    payload
+  );
+  return response.data;
+};
+
+export const getExpectedReturn = async (
+  assetId: string,
+  params?: Partial<ExpectedReturnInput>
+): Promise<ExpectedReturnResponse> => {
+  const response = await apiClient.get<ExpectedReturnResponse>(
+    `/api/v1/assets/${assetId}/expected-return`,
+    { params }
+  );
+  return response.data;
+};
+
+export const saveExpectedReturn = async (
+  assetId: string,
+  payload: ExpectedReturnInput
+): Promise<ExpectedReturnResponse> => {
+  const response = await apiClient.put<ExpectedReturnResponse>(
+    `/api/v1/assets/${assetId}/expected-return`,
     payload
   );
   return response.data;

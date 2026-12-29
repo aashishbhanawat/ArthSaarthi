@@ -26,14 +26,20 @@ from app.services.financial_excel_parser import (
     parse_screener_excel,
     parse_trendlyne_excel,
 )
-from app.services.forensics_service import calculate_asset_forensics
+from app.services.forensics_service import (
+    calculate_asset_forensics,
+    evaluate_management_quality,
+)
 from app.services.risk_service import (
     calculate_asset_risk_metrics,
     fetch_benchmark_series_1y,
     fetch_market_vix,
 )
-from app.services.valuation_service import calculate_asset_valuation
-from app.utils.pydantic_compat import model_dump_json, model_validate
+from app.services.valuation_service import (
+    calculate_asset_valuation,
+    compute_expected_return,
+)
+from app.utils.pydantic_compat import model_dump, model_dump_json, model_validate
 
 router = APIRouter()
 
@@ -1001,6 +1007,7 @@ def read_asset_thesis(
     )
 
 
+
 @router.put("/{asset_id}/thesis", response_model=schemas.AssetThesisResponse)
 def upsert_asset_thesis(
     asset_id: uuid.UUID,
@@ -1048,5 +1055,201 @@ def upsert_asset_thesis(
         target_buy_price=row.target_buy_price,
         margin_of_safety_pct=row.margin_of_safety_pct,
         thesis_notes=row.thesis_notes,
+        updated_at=row.updated_at.isoformat() if row.updated_at else None,
+    )
+
+
+def _get_or_create_valuation_row(
+    db: Session, asset_id: uuid.UUID, user_id: uuid.UUID
+) -> AssetValuation:
+    row = (
+        db.query(AssetValuation)
+        .filter(
+            AssetValuation.asset_id == asset_id,
+            AssetValuation.user_id == user_id,
+        )
+        .first()
+    )
+    if not row:
+        row = AssetValuation(asset_id=asset_id, user_id=user_id)
+        db.add(row)
+    return row
+
+
+@router.get(
+    "/{asset_id}/management-quality",
+    response_model=schemas.ManagementQualityChecklistResponse,
+)
+def read_management_quality(
+    asset_id: uuid.UUID,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Return Management Quality & Governance checklist for an asset."""
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    _, financials = _load_fundamentals_and_financials(db, current_user, asset)
+    row = (
+        db.query(AssetValuation)
+        .filter(
+            AssetValuation.asset_id == asset.id,
+            AssetValuation.user_id == current_user.id,
+        )
+        .first()
+    )
+    stored = (
+        schemas.ManagementQualityChecklistInput(**row.management_quality_json)
+        if row and row.management_quality_json
+        else schemas.ManagementQualityChecklistInput()
+    )
+    return evaluate_management_quality(
+        asset.id,
+        asset.ticker_symbol,
+        financials,
+        stored,
+        updated_at=row.updated_at.isoformat() if row and row.updated_at else None,
+    )
+
+
+@router.put(
+    "/{asset_id}/management-quality",
+    response_model=schemas.ManagementQualityChecklistResponse,
+)
+def upsert_management_quality(
+    asset_id: uuid.UUID,
+    payload: schemas.ManagementQualityChecklistInput,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Save or update Management Quality & Governance checklist inputs."""
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    row = _get_or_create_valuation_row(db, asset.id, current_user.id)
+    row.management_quality_json = model_dump(payload)
+    db.commit()
+    db.refresh(row)
+
+    _, financials = _load_fundamentals_and_financials(db, current_user, asset)
+    return evaluate_management_quality(
+        asset.id,
+        asset.ticker_symbol,
+        financials,
+        payload,
+        updated_at=row.updated_at.isoformat() if row.updated_at else None,
+    )
+
+
+@router.get(
+    "/{asset_id}/expected-return",
+    response_model=schemas.ExpectedReturnResponse,
+)
+def read_expected_return(
+    asset_id: uuid.UUID,
+    horizon_years: Optional[int] = Query(None, ge=1, le=15),
+    eps_cagr_pct: Optional[float] = Query(None, ge=-50.0, le=100.0),
+    dividend_yield_pct: Optional[float] = Query(None, ge=0.0, le=30.0),
+    target_exit_pe: Optional[float] = Query(None, ge=1.0, le=150.0),
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Compute N-year annualized Expected Return projection."""
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    asset_dict = {
+        "ticker_symbol": asset.ticker_symbol,
+        "asset_type": asset.asset_type,
+        "exchange": asset.exchange,
+        "currency": asset.currency or "INR",
+        "isin": asset.isin,
+    }
+    prices = financial_data_service.get_current_prices([asset_dict])
+    cur_price_dec = prices.get(asset.ticker_symbol, {}).get("current_price")
+    cur_price = float(cur_price_dec) if cur_price_dec is not None else None
+    fundamentals, financials = _load_fundamentals_and_financials(
+        db, current_user, asset
+    )
+
+    row = (
+        db.query(AssetValuation)
+        .filter(
+            AssetValuation.asset_id == asset.id,
+            AssetValuation.user_id == current_user.id,
+        )
+        .first()
+    )
+    saved = (
+        schemas.ExpectedReturnInput(**row.expected_return_json)
+        if row and row.expected_return_json
+        else schemas.ExpectedReturnInput()
+    )
+    effective = schemas.ExpectedReturnInput(
+        horizon_years=horizon_years if horizon_years is not None else saved.horizon_years,
+        eps_cagr_pct=eps_cagr_pct if eps_cagr_pct is not None else saved.eps_cagr_pct,
+        dividend_yield_pct=(
+            dividend_yield_pct if dividend_yield_pct is not None else saved.dividend_yield_pct
+        ),
+        target_exit_pe=(
+            target_exit_pe if target_exit_pe is not None else saved.target_exit_pe
+        ),
+    )
+    return compute_expected_return(
+        asset.id,
+        asset.ticker_symbol,
+        asset.currency or "INR",
+        cur_price,
+        fundamentals,
+        financials,
+        effective,
+        updated_at=row.updated_at.isoformat() if row and row.updated_at else None,
+    )
+
+
+@router.put(
+    "/{asset_id}/expected-return",
+    response_model=schemas.ExpectedReturnResponse,
+)
+def upsert_expected_return(
+    asset_id: uuid.UUID,
+    payload: schemas.ExpectedReturnInput,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+) -> Any:
+    """Save or update Expected Return assumptions and return updated projection."""
+    asset = crud.asset.get(db, id=str(asset_id))
+    if not asset:
+        raise HTTPException(status_code=404, detail="Asset not found")
+
+    row = _get_or_create_valuation_row(db, asset.id, current_user.id)
+    row.expected_return_json = model_dump(payload)
+    db.commit()
+    db.refresh(row)
+
+    asset_dict = {
+        "ticker_symbol": asset.ticker_symbol,
+        "asset_type": asset.asset_type,
+        "exchange": asset.exchange,
+        "currency": asset.currency or "INR",
+        "isin": asset.isin,
+    }
+    prices = financial_data_service.get_current_prices([asset_dict])
+    cur_price_dec = prices.get(asset.ticker_symbol, {}).get("current_price")
+    cur_price = float(cur_price_dec) if cur_price_dec is not None else None
+    fundamentals, financials = _load_fundamentals_and_financials(
+        db, current_user, asset
+    )
+    return compute_expected_return(
+        asset.id,
+        asset.ticker_symbol,
+        asset.currency or "INR",
+        cur_price,
+        fundamentals,
+        financials,
+        payload,
         updated_at=row.updated_at.isoformat() if row.updated_at else None,
     )

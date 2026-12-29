@@ -10,6 +10,9 @@ from app.schemas.asset_detail import (
     AssetFundamentals,
     CommonSizePeriod,
     ForensicsMetric,
+    ManagementQualityChecklistInput,
+    ManagementQualityChecklistResponse,
+    ManagementQualityItem,
     ValuationBand,
 )
 from app.services.valuation_service import detect_sector_playbook
@@ -661,4 +664,177 @@ def calculate_asset_forensics(
         ratios=ratios,
         valuation_bands=valuation_bands,
         common_size_pnl=common_size,
+    )
+
+
+def evaluate_management_quality(
+    asset_id: uuid.UUID,
+    ticker_symbol: str,
+    financials: Optional[AssetFinancialStatements],
+    inputs: ManagementQualityChecklistInput,
+    updated_at: Optional[str] = None,
+) -> ManagementQualityChecklistResponse:
+    """Evaluate 6 Screener / Annual Report management quality & governance checks."""
+    annual_pnl = financials.annual_pnl if financials else []
+    annual_bs = financials.annual_balance_sheet if financials else []
+    latest_pnl = annual_pnl[-1].metrics if annual_pnl else {}
+    latest_bs = annual_bs[-1].metrics if annual_bs else {}
+
+    pat = latest_pnl.get("net_profit")
+    revenue = latest_pnl.get("revenue")
+    net_worth = latest_bs.get("total_equity") or latest_bs.get("net_worth")
+
+    # 1. MD/CEO Remuneration / PAT (%)
+    rem_pct = inputs.md_remuneration_pct_pat
+    if rem_pct is None and inputs.md_remuneration is not None and pat and pat > 0:
+        rem_pct = round((inputs.md_remuneration / pat) * 100.0, 2)
+
+    if rem_pct is not None:
+        rem_status = "PASS" if rem_pct <= 3.0 else ("WARN" if rem_pct <= 5.0 else "FAIL")
+        rem_disp = f"{rem_pct:.2f}%"
+    elif inputs.md_remuneration is not None and (pat is None or pat <= 0):
+        rem_status = "WARN"
+        rem_disp = "N/A (PAT <= 0)"
+    else:
+        rem_status = "MISSING"
+        rem_disp = "Not entered"
+
+    # 2. Board Independence (%)
+    ind_pct = inputs.independent_directors_pct
+    if ind_pct is not None:
+        ind_status = "PASS" if ind_pct >= 50.0 else ("WARN" if ind_pct >= 33.0 else "FAIL")
+        ind_disp = f"{ind_pct:.1f}%"
+    else:
+        ind_status = "MISSING"
+        ind_disp = "Not entered"
+
+    # 3. Audit Firm Quality
+    tier = (inputs.audit_firm_tier or "").upper().strip()
+    if tier == "BIG4_REPUTED":
+        aud_status = "PASS"
+        aud_disp = inputs.audit_firm_name or "Big 4 / Reputed"
+    elif tier == "MID_TIER":
+        aud_status = "WARN"
+        aud_disp = inputs.audit_firm_name or "Mid-Tier Firm"
+    elif tier == "QUALIFIED_OR_TURNOVER":
+        aud_status = "FAIL"
+        aud_disp = inputs.audit_firm_name or "Qualified / Turnover"
+    else:
+        aud_status = "MISSING"
+        aud_disp = inputs.audit_firm_name or "Not entered"
+
+    # 4. RPT % of Sales
+    rpt_pct = inputs.rpt_pct_sales
+    if rpt_pct is None and inputs.rpt_amount is not None and revenue and revenue > 0:
+        rpt_pct = round((inputs.rpt_amount / revenue) * 100.0, 2)
+
+    if rpt_pct is not None:
+        rpt_status = "PASS" if rpt_pct <= 5.0 else ("WARN" if rpt_pct <= 10.0 else "FAIL")
+        rpt_disp = f"{rpt_pct:.2f}%"
+    else:
+        rpt_status = "MISSING"
+        rpt_disp = "Not entered"
+
+    # 5. Contingent Liabilities / Net Worth (%)
+    cl_pct = inputs.contingent_liab_pct_nw
+    if cl_pct is None and inputs.contingent_liabilities is not None and net_worth and net_worth > 0:
+        cl_pct = round((inputs.contingent_liabilities / net_worth) * 100.0, 2)
+
+    if cl_pct is not None:
+        cl_status = "PASS" if cl_pct <= 25.0 else ("WARN" if cl_pct <= 50.0 else "FAIL")
+        cl_disp = f"{cl_pct:.2f}%"
+    elif inputs.contingent_liabilities is not None and (net_worth is None or net_worth <= 0):
+        cl_status = "WARN"
+        cl_disp = "N/A (Net Worth <= 0)"
+    else:
+        cl_status = "MISSING"
+        cl_disp = "Not entered"
+
+    # 6. Subsidiaries & AGM Quality
+    agm_q = (inputs.agm_quality or "").upper().strip()
+    subs = inputs.subsidiaries_count
+    if agm_q or subs is not None:
+        if agm_q == "WEAK" or (subs is not None and subs > 50):
+            agm_status = "FAIL" if agm_q == "WEAK" else "WARN"
+        elif agm_q == "AVERAGE" or (subs is not None and subs > 20):
+            agm_status = "WARN"
+        else:
+            agm_status = "PASS"
+        parts = []
+        if subs is not None:
+            parts.append(f"{subs} subs")
+        if agm_q:
+            parts.append(f"AGM: {agm_q.title()}")
+        agm_disp = " | ".join(parts)
+    else:
+        agm_status = "MISSING"
+        agm_disp = "Not entered"
+
+    items = [
+        ManagementQualityItem(
+            key="md_remuneration_pct_pat",
+            label="MD/CEO Remuneration / PAT",
+            value_display=rem_disp,
+            threshold="<= 3.0% (Pass) | <= 5.0% (Warn)",
+            status=rem_status,
+            description="Checks whether executive compensation is reasonable relative to Net Profit.",
+        ),
+        ManagementQualityItem(
+            key="independent_directors_pct",
+            label="Board Independence",
+            value_display=ind_disp,
+            threshold=">= 50% Independent Directors",
+            status=ind_status,
+            description="Share of independent directors overseeing promoter/management decisions.",
+        ),
+        ManagementQualityItem(
+            key="audit_firm_tier",
+            label="Audit Firm Quality",
+            value_display=aud_disp,
+            threshold="Big 4 / Reputed National Firm",
+            status=aud_status,
+            description="Assesses statutory auditor reputation and continuity.",
+        ),
+        ManagementQualityItem(
+            key="rpt_pct_sales",
+            label="Related Party Transactions (RPT / Sales)",
+            value_display=rpt_disp,
+            threshold="<= 5.0% of Revenue",
+            status=rpt_status,
+            description="Flags potential value leakage via promoter/group entity transactions.",
+        ),
+        ManagementQualityItem(
+            key="contingent_liab_pct_nw",
+            label="Contingent Liabilities / Net Worth",
+            value_display=cl_disp,
+            threshold="<= 25.0% of Net Worth",
+            status=cl_status,
+            description="Measures off-balance-sheet legal, tax, and guarantee exposure.",
+        ),
+        ManagementQualityItem(
+            key="subsidiaries_agm",
+            label="Subsidiaries & AGM Quality",
+            value_display=agm_disp,
+            threshold="Clean structure & transparent AGM",
+            status=agm_status,
+            description="Tracks corporate structure complexity and minority-shareholder AGM disclosures.",
+        ),
+    ]
+
+    score_map = {"PASS": 100.0, "WARN": 50.0, "FAIL": 0.0}
+    evaluated = [score_map[i.status] for i in items if i.status in score_map]
+    gov_score = round(sum(evaluated) / len(evaluated)) if evaluated else None
+
+    return ManagementQualityChecklistResponse(
+        asset_id=asset_id,
+        ticker_symbol=ticker_symbol,
+        governance_score=gov_score,
+        evaluated_count=len(evaluated),
+        total_checks=len(items),
+        pat_used=round(pat, 2) if pat is not None else None,
+        revenue_used=round(revenue, 2) if revenue is not None else None,
+        net_worth_used=round(net_worth, 2) if net_worth is not None else None,
+        inputs=inputs,
+        items=items,
+        updated_at=updated_at,
     )

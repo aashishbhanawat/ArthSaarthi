@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Doughnut } from 'react-chartjs-2';
 import { getAssetForensics } from '../../services/assetApi';
 import { AssetForensicsResponse, ForensicsMetric } from '../../types/asset';
+import { ManagementQualityChecklistCard } from './ManagementQualityChecklistCard';
 
 interface AssetForensicsTabProps {
   assetId: string;
@@ -890,6 +891,8 @@ export const AssetForensicsTab: React.FC<AssetForensicsTabProps> = ({
           </div>
         </div>
       )}
+
+      <ManagementQualityChecklistCard assetId={assetId} />
     </div>
   );
 };

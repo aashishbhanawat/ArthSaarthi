@@ -29,6 +29,12 @@ class AssetValuation(Base):
         sa.JSON, nullable=True
     )
     sotp_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(sa.JSON, nullable=True)
+    management_quality_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        sa.JSON, nullable=True
+    )
+    expected_return_json: Mapped[Optional[Dict[str, Any]]] = mapped_column(
+        sa.JSON, nullable=True
+    )
     target_buy_price: Mapped[Optional[Decimal]] = mapped_column(
         sa.Numeric(20, 4), nullable=True
     )
