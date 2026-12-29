@@ -284,7 +284,7 @@ def _fetch_price_history(
 
             if not close_df.empty and cache is not None:
                 try:
-                    cache.set(cache_key, close_df.to_json(orient="split", date_format="iso"), expire=1800)
+                    cache.set(cache_key, close_df.to_json(orient="split", date_format="iso"), expire=86400)
                 except Exception:
                     pass
         else:
