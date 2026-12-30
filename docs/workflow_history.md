@@ -1,3 +1,14 @@
+## 2026-12-30: Implement Time-Weighted (TWR) and Money-Weighted (MWR) Returns (`FR6.1` / `#63`)
+
+**Task:** Implemented `FR6.1` (Time-weighted Return and Money-weighted Return) on branch `feat/63-twr-mwr-returns`:
+1. **Backend (`portfolio_optimization_service.py`, `portfolio_optimization.py`):** Added `_compute_twr_and_mwr` reconstructing daily holdings & external cashflows across the lookback window to compute chain-linked **True TWR** (`twr_annualized`, `twr_cumulative`) and **Period MWR** (`mwr_annualized` via `pyxirr`), exposed on `PortfolioDiagnosticsResponse`.
+2. **Frontend (`PortfolioAnalysisPage.tsx`):** Added **TWR / MWR (Ann.)** KPI card and methodology description.
+3. **Documentation (`requirements.md`):** Marked `Time-weighted Return (TWR) and Money-weighted Return (MWR)` as `✅ Done`.
+
+**Verification:** `test_portfolio_analytics.py` (`5 passed`), `ruff check`, and `tsc --noEmit && eslint`.
+
+---
+
 ## 2026-12-29: Complete Advanced Risk Metrics (`FR6.2` / `#64`)
 
 **Task:** Completed remaining `FR6.2` / `#64` items on branch `feat/64-advanced-risk-benchmark`:

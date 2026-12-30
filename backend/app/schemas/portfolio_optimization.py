@@ -72,6 +72,9 @@ class PortfolioDiagnosticsResponse(BaseModel):
     # Return & Efficiency
     annualized_return: float
     annualized_volatility: float
+    twr_annualized: Optional[float] = None
+    twr_cumulative: Optional[float] = None
+    mwr_annualized: Optional[float] = None
     sharpe_ratio: float
     sortino_ratio: float
     downside_deviation: Optional[float] = None
