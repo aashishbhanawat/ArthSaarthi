@@ -12,7 +12,8 @@ def test_read_risk_profile_not_found(client: TestClient, db: Session, get_auth_h
     headers = get_auth_headers(user.email, password)
 
     response = client.get("/api/v1/risk/", headers=headers)
-    assert response.status_code == 404
+    assert response.status_code == 200
+    assert response.json() is None
 
 
 def test_create_risk_profile(client: TestClient, db: Session, get_auth_headers):

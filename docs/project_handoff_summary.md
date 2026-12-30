@@ -1,12 +1,12 @@
 # Project Handoff & Status Summary
 
-**Last Updated:** 2026-12-29
+**Last Updated:** 2026-12-30
 
 ## 1. Current Project Status
 
 *   **Overall Status:** Release v1.6.0 Feature Development — Completed **Asset Detail Pages (`FR8.3` / [#87](https://github.com/aashishbhanawat/ArthSaarthi/issues/87), merged via [#643](https://github.com/aashishbhanawat/ArthSaarthi/pull/643))**, **Phase 1 Intrinsic Valuation Models ([#644](https://github.com/aashishbhanawat/ArthSaarthi/issues/644), merged via [#645](https://github.com/aashishbhanawat/ArthSaarthi/pull/645))**, **Phase 2 Expert Valuation & Forensics Workbench ([#646](https://github.com/aashishbhanawat/ArthSaarthi/issues/646), merged via [#651](https://github.com/aashishbhanawat/ArthSaarthi/pull/651))**, **Browser Extension Sync (`FR7.1.11` / [#652](https://github.com/aashishbhanawat/ArthSaarthi/issues/652), merged via [#654](https://github.com/aashishbhanawat/ArthSaarthi/pull/654))**, **Built-in Desktop Broker Sync ([#655](https://github.com/aashishbhanawat/ArthSaarthi/issues/655))**, **Auth & Email Flows ([#634](https://github.com/aashishbhanawat/ArthSaarthi/issues/634), [#635](https://github.com/aashishbhanawat/ArthSaarthi/issues/635), [#636](https://github.com/aashishbhanawat/ArthSaarthi/issues/636))**, **Admin Audit Log Viewer UI (`FR2.4` / [#637](https://github.com/aashishbhanawat/ArthSaarthi/issues/637), merged via [#661](https://github.com/aashishbhanawat/ArthSaarthi/pull/661))**, **Inbound Email Watcher (`FR7.1.12` / [#659](https://github.com/aashishbhanawat/ArthSaarthi/issues/659))**, **Portfolio Analysis, Risk-Return, PMPT & Convex Optimization (`FR6.8` / [#658](https://github.com/aashishbhanawat/ArthSaarthi/issues/658), merged via [#666](https://github.com/aashishbhanawat/ArthSaarthi/pull/666))**, and **FR8.3 Phase 3: Management Quality Checklist & Expected Return Model ([#650](https://github.com/aashishbhanawat/ArthSaarthi/issues/650))** on branch `feat/650-mgmt-quality-expected-return`.
 
-**Latest Achievement:** Implemented **#63 (`FR6.1`: Time-weighted Return `TWR` & Money-weighted Return `MWR`)** on branch `feat/63-twr-mwr-returns` computing chain-linked True TWR and Period MWR (`pyxirr`) across daily holdings & cashflows and displaying **TWR / MWR (Ann.)** on `PortfolioAnalysisPage`. Previously merged **#64 (`FR6.2`)** via [#668](https://github.com/aashishbhanawat/ArthSaarthi/pull/668).
+**Latest Achievement:** Fixed remaining **#629** live QA P2 findings (trade fees in portfolio XIRR & benchmark cashflows, missing-quote cost-basis fallback for all market assets, and `200 OK` `null` response for unset onboarding risk profile) on branch `fix/629-qa-p2-fixes`. Previously merged **#63 (`FR6.1`: TWR & MWR)** via [#669](https://github.com/aashishbhanawat/ArthSaarthi/pull/669) and **#64 (`FR6.2`)** via [#668](https://github.com/aashishbhanawat/ArthSaarthi/pull/668).
 
 ## 2. Test Suite Status
 

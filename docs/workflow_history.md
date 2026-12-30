@@ -1,3 +1,14 @@
+## 2026-12-30: Live QA P2 Fixes (`#629`)
+
+**Task:** Resolved remaining v1.5.0 live QA P2 findings on branch `fix/629-qa-p2-fixes`:
+1. **Trade Fees in Portfolio Performance (`crud_analytics.py`, `benchmark_service.py` — P2-01):** Included `tx.fees` (FX-adjusted) in `_get_portfolio_cash_flows` and `BenchmarkService._get_transaction_amount` (`+ fees` for buys/RSU vests, `- fees` for sells) so portfolio XIRR and benchmark comparisons align with holdings & capital gains.
+2. **Missing Quote Fallback (`crud_holding.py` — P2-03):** Extended the cost-basis fallback (`total_invested / quantity`, FX-adjusted) to all market-traded assets when live quote lookup returns `0`, preventing `₹0.00` / `-100%` false losses.
+3. **Onboarding Risk Profile 404 (`risk.py`, `riskApi.ts`, `DashboardPage.tsx` — P2-07):** Updated `GET /api/v1/risk/` to return `200 OK` with `null` when no risk profile exists yet and handled `riskProfile === null` in `DashboardPage.tsx`, eliminating onboarding 404 errors in browser and backend logs.
+
+**Verification:** `test_risk.py`, `test_analytics.py`, `test_holding_characterization.py`, `ruff check`, `eslint`, and `DashboardPage.test.tsx`.
+
+---
+
 ## 2026-12-30: Implement Time-Weighted (TWR) and Money-Weighted (MWR) Returns (`FR6.1` / `#63`)
 
 **Task:** Implemented `FR6.1` (Time-weighted Return and Money-weighted Return) on branch `feat/63-twr-mwr-returns`:

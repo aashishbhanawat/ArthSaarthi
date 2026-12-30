@@ -7552,6 +7552,15 @@ The `test_dashboard.py` test assumed Weighted Average Cost accounting for PnL (U
 **Issue**: Security scan identified 1 critical and 8 high-severity CVEs across dependencies, notably in `@capacitor/android` (<7.6.9, GHSA-rvm3-566m-v7fv), `undici` (<=6.29.0, 5 CVEs), `pyasn1` (<0.6.5, 4 GHSAs), `dnspython` (<2.9.0, GHSA-45c3-73f7-pv4m), `source-map-js` (CVE-2026-93749), and `vite` (GHSA-698v-4r3x-3vcv).
 **Fix**: Bumped backend dependencies in `requirements.in`, `requirements.txt`, and `requirements-windows.txt` (`pyasn1>=0.6.5`, `dnspython==2.9.0`, `certifi==2026.10.18`), and ran container-scoped `npm audit fix` for `package-lock.json` (`@capacitor/android` to 7.6.10, `undici` to 6.29.1, `fast-uri` to 3.1.9, `source-map-js` to 1.2.2, `postcss-selector-parser` to 6.1.5, `follow-redirects` to 1.16.2, `vite` to 8.3.5).
 
+## [2026-12-30] Live QA P2 Fixes (Issue #629)
+**Issue 1 (P2-01)**: Portfolio performance (`_get_portfolio_cash_flows` in `crud_analytics.py` and `BenchmarkService._get_transaction_amount`) excluded `tx.fees`, causing XIRR/benchmark figures to diverge from holdings and capital gains.
+**Issue 2 (P2-03)**: Non-bond market-traded holdings with missing/zero quotes rendered as `₹0.00` value and `-100%` unrealized loss because the cost-basis fallback only ran inside the `BOND` branch.
+**Issue 3 (P2-07)**: `GET /api/v1/risk/` returned HTTP `404` for new users without a risk profile, causing noisy 404 errors on every Dashboard load during onboarding.
+**Fix**:
+1. Added FX-adjusted `tx.fees` to `_get_portfolio_cash_flows` and `BenchmarkService._get_transaction_amount` (`+ fees` for buys, `- fees` for sells).
+2. Extended the cost-basis fallback (`total_invested / quantity / fx_fallback`) to all market-traded assets in `crud_holding.py` when `raw_price == 0`.
+3. Changed `GET /api/v1/risk/` to return `Optional[UserRiskProfile]` (`null` with HTTP `200`) when unset, and updated `DashboardPage.tsx` and `riskApi.ts` to handle `null`.
+
 
 
 

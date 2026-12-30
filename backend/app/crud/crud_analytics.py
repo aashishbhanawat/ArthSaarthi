@@ -495,6 +495,7 @@ def _get_portfolio_cash_flows(
         fx_rate = (
             Decimal(str(tx.details.get("fx_rate", 1))) if tx.details else Decimal(1)
         )
+        fees = tx.fees or Decimal("0")
 
         if tx.transaction_type == "CONTRIBUTION":
             # For PPF contributions, the 'quantity' is the amount.
@@ -503,9 +504,15 @@ def _get_portfolio_cash_flows(
             # For coupons, the 'quantity' is the total amount, and price is 1.
             amount = tx.quantity * fx_rate
         elif tx.transaction_type == "RSU_VEST":
-            # For RSU VEST, outflow is FMV * Quantity * FX Rate
+            # For RSU VEST, outflow is (FMV * Quantity + fees) * FX Rate
             fmv = Decimal(str(tx.details.get("fmv", 0))) if tx.details else Decimal(0)
-            amount = tx.quantity * fmv * fx_rate
+            amount = ((tx.quantity * fmv) + fees) * fx_rate
+        elif behavior["cash_flow"] == CashFlowType.OUTFLOW:
+            amount = ((tx.quantity * tx.price_per_unit) + fees) * fx_rate
+        elif tx.transaction_type == "SELL":
+            amount = max(
+                Decimal("0.0"), ((tx.quantity * tx.price_per_unit) - fees) * fx_rate
+            )
         else:
             amount = tx.quantity * tx.price_per_unit * fx_rate
 

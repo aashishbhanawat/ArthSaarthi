@@ -1,8 +1,8 @@
 import apiClient from './api';
 import { UserRiskProfile, UserRiskProfileCreate } from '../types/risk';
 
-export const getRiskProfile = async (): Promise<UserRiskProfile> => {
-    const response = await apiClient.get<UserRiskProfile>('/api/v1/risk/');
+export const getRiskProfile = async (): Promise<UserRiskProfile | null> => {
+    const response = await apiClient.get<UserRiskProfile | null>('/api/v1/risk/');
     return response.data;
 };
 

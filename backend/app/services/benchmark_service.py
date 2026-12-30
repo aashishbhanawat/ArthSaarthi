@@ -199,11 +199,18 @@ class BenchmarkService:
         )
 
     def _get_transaction_amount(self, txn: Any, tx_type: str) -> float:
-        """Helper to compute txn amount, handling special cases like RSU_VEST."""
+        """Helper to compute net txn amount including trade fees."""
         if tx_type == "RSU_VEST" and txn.details:
             fmv = Decimal(str(txn.details.get("fmv", 0)))
-            return float(txn.quantity * fmv)
-        return float(txn.quantity * txn.price_per_unit)
+            base = float(txn.quantity * fmv)
+        else:
+            base = float(txn.quantity * txn.price_per_unit)
+        fees = float(getattr(txn, "fees", None) or 0)
+        if tx_type in BUY_TYPES:
+            return base + fees
+        if tx_type == "SELL":
+            return max(0.0, base - fees)
+        return base
 
     def _calculate_risk_free_values(
         self,
