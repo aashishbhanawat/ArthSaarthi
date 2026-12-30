@@ -469,50 +469,52 @@ def _compute_twr_and_mwr(
                     qty_by_tkr[tkr] += q
 
     daily_values: List[float] = [0.0] * len(dates)
+    daily_qty: List[List[float]] = [[] for _ in dates]
     daily_cf: List[float] = [0.0] * len(dates)
     price_mat = prices_df[tickers].values
 
     for idx in range(len(dates) - 1, -1, -1):
         d = dates[idx]
+        q_snap = [max(0.0, qty_by_tkr[tkr]) for tkr in tickers]
+        daily_qty[idx] = q_snap
         # End-of-day value on date d
-        val = sum(max(0.0, qty_by_tkr[tkr]) * float(price_mat[idx, j]) for j, tkr in enumerate(tickers))
-        daily_values[idx] = val
+        daily_values[idx] = sum(q_snap[j] * float(price_mat[idx, j]) for j in range(len(tickers)))
 
-        # Cashflow on date d & undo transactions to get start-of-day / prior-day quantities
-        cf_d = 0.0
+        # Undo transactions on date d to reconstruct prior-day quantities
         for tx in tx_by_date.get(d, []):
             tkr = aid_to_ticker.get(tx.asset_id)
             if not tkr:
                 continue
             ttype = str(tx.transaction_type or "").upper()
             q = float(tx.quantity or 0.0)
-            px = float(tx.price_per_unit or 0.0)
-            fees = float(tx.fees or 0.0)
-            if ttype in ("BUY", "ESPP_PURCHASE", "RSU_VEST"):
-                cf_d += q * px + fees
-                qty_by_tkr[tkr] = max(0.0, qty_by_tkr[tkr] - q)
-            elif ttype == "BONUS":
+            if ttype in ("BUY", "ESPP_PURCHASE", "RSU_VEST", "BONUS"):
                 qty_by_tkr[tkr] = max(0.0, qty_by_tkr[tkr] - q)
             elif ttype == "SELL":
-                cf_d -= max(0.0, q * px - fees)
                 qty_by_tkr[tkr] += q
-            elif ttype in ("DIVIDEND", "COUPON"):
-                cf_d -= q * px
-        daily_cf[idx] = cf_d
 
-    # Chain-link sub-period returns starting from first day with V_{t-1} > 0
+    # Chain-link sub-period returns using start-of-day quantities at market prices
+    # (immune to deposit/withdrawal timing, execution slippage, and split price bases)
     twr_factor = 1.0
     active_start_idx: Optional[int] = None
     for idx in range(1, len(dates)):
         v_prev = daily_values[idx - 1]
-        v_cur = daily_values[idx]
         if v_prev <= 1e-6:
             continue
         if active_start_idx is None:
             active_start_idx = idx - 1
-        sub_ret = (v_cur - daily_cf[idx]) / v_prev - 1.0
+        q_prev = daily_qty[idx - 1]
+        v_cur_on_prev_q = sum(
+            q_prev[j] * float(price_mat[idx, j]) for j in range(len(tickers))
+        )
+        sub_ret = v_cur_on_prev_q / v_prev - 1.0
         sub_ret = max(-0.99, min(sub_ret, 5.0))
         twr_factor *= 1.0 + sub_ret
+
+        # Consistent split-adjusted external cashflow on day idx for Period MWR
+        daily_cf[idx] = sum(
+            (daily_qty[idx][j] - q_prev[j]) * float(price_mat[idx, j])
+            for j in range(len(tickers))
+        )
 
     if active_start_idx is None:
         return None, None, None
