@@ -76,6 +76,7 @@ class PortfolioDiagnosticsResponse(BaseModel):
     sortino_ratio: float
     downside_deviation: Optional[float] = None
     omega_ratio: Optional[float] = None
+    tracking_error: Optional[float] = None
     information_ratio: Optional[float] = None
     active_return: Optional[float] = None
     beta: Optional[float] = None

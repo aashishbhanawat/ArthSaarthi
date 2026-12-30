@@ -333,6 +333,7 @@ def _compute_portfolio_context(
     portfolio_id_or_all: str,
     lookback_days: int,
     portfolio_ids: Optional[List[uuid.UUID]] = None,
+    benchmark_ticker: str = "^NSEI",
 ) -> Dict[str, Any]:
     portfolios, scope_label = _resolve_portfolios(
         db, user_id, portfolio_id_or_all, portfolio_ids
@@ -347,7 +348,7 @@ def _compute_portfolio_context(
         )
 
     prices_df, bench_series, price_excluded = _fetch_price_history(
-        db, holdings, lookback_days
+        db, holdings, lookback_days, benchmark_ticker=benchmark_ticker
     )
     excluded_all = sorted(set(fi_excluded + price_excluded))
 
@@ -421,9 +422,10 @@ def get_diagnostics(
     portfolio_id_or_all: str,
     lookback_days: int = 365,
     portfolio_ids: Optional[List[uuid.UUID]] = None,
+    benchmark_ticker: str = "^NSEI",
 ) -> PortfolioDiagnosticsResponse:
     ctx = _compute_portfolio_context(
-        db, user_id, portfolio_id_or_all, lookback_days, portfolio_ids
+        db, user_id, portfolio_id_or_all, lookback_days, portfolio_ids, benchmark_ticker
     )
     returns_df: pd.DataFrame = ctx["returns_df"]
     w: np.ndarray = ctx["current_weights"]
@@ -498,7 +500,7 @@ def get_diagnostics(
         stress_corr = 1.0
 
     # Benchmark comparison
-    info_ratio = active_ret = beta = alpha = up_cap = down_cap = None
+    tracking_error = info_ratio = active_ret = beta = alpha = up_cap = down_cap = None
     bench_series: Optional[pd.Series] = ctx["bench_series"]
     if bench_series is not None and len(bench_series) > 20:
         b_ret = bench_series.pct_change().dropna()
@@ -512,6 +514,7 @@ def get_diagnostics(
             diff = p_arr - b_arr
             active_ret = float(np.mean(diff) * TRADING_DAYS)
             te = float(np.std(diff, ddof=1) * np.sqrt(TRADING_DAYS))
+            tracking_error = te
             info_ratio = active_ret / max(te, 1e-8)
             b_var = float(np.var(b_arr, ddof=1))
             if b_var > 1e-12:
@@ -545,7 +548,7 @@ def get_diagnostics(
     return PortfolioDiagnosticsResponse(
         portfolio_scope=ctx["scope_label"],
         lookback_days=lookback_days,
-        benchmark_ticker="^NSEI",
+        benchmark_ticker=benchmark_ticker,
         risk_free_rate=rf,
         total_market_value=round(ctx["total_mv"], 2),
         analyzed_value=round(ctx["analyzed_value"], 2),
@@ -557,6 +560,7 @@ def get_diagnostics(
         sortino_ratio=round(sortino, 3),
         downside_deviation=round(compute_downside_deviation(port_daily, rf), 4),
         omega_ratio=round(compute_omega_ratio(port_daily, rf), 3),
+        tracking_error=round(tracking_error, 4) if tracking_error is not None else None,
         information_ratio=round(info_ratio, 3) if info_ratio is not None else None,
         active_return=round(active_ret, 4) if active_ret is not None else None,
         beta=round(beta, 3) if beta is not None else None,

@@ -148,7 +148,11 @@ class NseBhavcopyProvider(FinancialDataProvider):
                     for symbol, prices in cached_data.items()
                 }
 
-        fresh_data = self._fetch_and_parse_bhavcopy(for_date=today)
+        try:
+            fresh_data = self._fetch_and_parse_bhavcopy(for_date=today)
+        except Exception as e:
+            logger.warning("Failed to fetch NSE bhavcopy for %s: %s", today, e)
+            return {}
         if fresh_data and self.cache_client:
             # Serialize Decimal to string for JSON compatibility
             serializable_data = {

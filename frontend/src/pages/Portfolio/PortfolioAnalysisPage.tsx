@@ -62,6 +62,7 @@ interface DiagnosticsData {
   sortino_ratio: number;
   downside_deviation?: number | null;
   omega_ratio?: number | null;
+  tracking_error?: number | null;
   information_ratio?: number | null;
   active_return?: number | null;
   beta?: number | null;
@@ -189,6 +190,7 @@ const PortfolioAnalysisPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TabKey>('diagnostics');
   const [lookbackDays, setLookbackDays] = useState(365);
+  const [benchmarkTicker, setBenchmarkTicker] = useState('^NSEI');
   const [loading, setLoading] = useState(false);
 
   const [diagnostics, setDiagnostics] = useState<DiagnosticsData | null>(null);
@@ -217,7 +219,7 @@ const PortfolioAnalysisPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await apiClient.get<DiagnosticsData>(
-        `/api/v1/portfolios/${id}/analytics/diagnostics?lookback_days=${lookbackDays}`
+        `/api/v1/portfolios/${id}/analytics/diagnostics?lookback_days=${lookbackDays}&benchmark_ticker=${encodeURIComponent(benchmarkTicker)}`
       );
       setDiagnostics(res.data);
       if (res.data.included_assets.length > 0 && !viewTicker) {
@@ -228,7 +230,7 @@ const PortfolioAnalysisPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [id, lookbackDays, addToast, viewTicker]);
+  }, [id, lookbackDays, benchmarkTicker, addToast, viewTicker]);
 
   useEffect(() => {
     void loadDiagnostics();
@@ -369,6 +371,19 @@ const PortfolioAnalysisPage: React.FC = () => {
           </select>
 
           <select
+            value={benchmarkTicker}
+            onChange={(e) => setBenchmarkTicker(e.target.value)}
+            aria-label="Benchmark Index"
+            className="input text-sm"
+          >
+            <option value="^NSEI">Benchmark: Nifty 50</option>
+            <option value="^BSESN">Benchmark: BSE Sensex</option>
+            <option value="^NSEBANK">Benchmark: Nifty Bank</option>
+            <option value="^GSPC">Benchmark: S&amp;P 500</option>
+            <option value="^IXIC">Benchmark: NASDAQ 100</option>
+          </select>
+
+          <select
             value={lookbackDays}
             onChange={(e) => setLookbackDays(Number(e.target.value))}
             className="input text-sm"
@@ -425,7 +440,8 @@ const PortfolioAnalysisPage: React.FC = () => {
               { label: 'Sharpe / Sortino / Omega', val: `${diagnostics.sharpe_ratio} / ${diagnostics.sortino_ratio} / ${diagnostics.omega_ratio ?? '-'}` },
               { label: 'Max Drawdown (TUW)', val: `${pct(diagnostics.max_drawdown)} (${diagnostics.time_under_water_days}d)` },
               { label: 'Daily VaR / CVaR (95%)', val: `${pct(diagnostics.var_95_daily)} / ${pct(diagnostics.cvar_95_daily)}` },
-              { label: 'Beta / Info Ratio', val: `${diagnostics.beta ?? '-'} / ${diagnostics.information_ratio ?? '-'}` },
+              { label: 'Beta / Alpha', val: `${diagnostics.beta ?? '-'} / ${diagnostics.alpha != null ? pct(diagnostics.alpha) : '-'}` },
+              { label: 'Tracking Error / Info Ratio', val: `${diagnostics.tracking_error != null ? pct(diagnostics.tracking_error) : '-'} / ${diagnostics.information_ratio ?? '-'}` },
               { label: 'Effective Bets (HHI)', val: `${diagnostics.effective_num_bets} (HHI ${diagnostics.hhi_concentration})` },
               { label: 'Corr (Normal / Stress)', val: `${diagnostics.normal_avg_correlation} / ${diagnostics.stress_avg_correlation}` },
             ].map((kpi) => (

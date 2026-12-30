@@ -1,3 +1,14 @@
+## 2026-12-29: Complete Advanced Risk Metrics (`FR6.2` / `#64`)
+
+**Task:** Completed remaining `FR6.2` / `#64` items on branch `feat/64-advanced-risk-benchmark`:
+1. **Selectable Benchmark (`portfolio_analytics.py`, `portfolio_optimization_service.py`):** Added `benchmark_ticker` query parameter (default `^NSEI`) to `GET /api/v1/portfolios/{portfolio_id}/analytics/diagnostics` and exposed `tracking_error` on `PortfolioDiagnosticsResponse`.
+2. **Frontend UI (`PortfolioAnalysisPage.tsx`):** Added Benchmark Index selector (`Nifty 50`, `BSE Sensex`, `Nifty Bank`, `S&P 500`, `NASDAQ 100`) and displayed **Beta / Alpha** and **Tracking Error / Info Ratio** KPI cards.
+3. **Documentation (`requirements.md`):** Marked `FR6.2` as `✅ Done`.
+
+**Verification:** `test_portfolio_analytics.py` (`4 passed` including custom `^BSESN` benchmark and `tracking_error` assertions), `ruff check`, and `tsc --noEmit && eslint`.
+
+---
+
 ## 2026-12-29: Implement Management Quality Checklist & Expected Return Model (`FR8.3 Phase 3` / `#650`)
 
 **Task:** Implemented `FR8.3 Phase 3` on branch `feat/650-mgmt-quality-expected-return`:
