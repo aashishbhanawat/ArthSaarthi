@@ -84,7 +84,7 @@ This document outlines the functional and non-functional requirements for the Ar
     -   Annualised Return (XIRR) for any asset, asset class, or portfolio, correctly including income from dividends and coupons. `✅ Done`
     -   **FR6.1.1: Foreign Asset Analytics.** Correctly calculate XIRR and P&L for foreign assets (including RSU/ESPP) by factoring in currency fluctuations and FMV at vesting. `✅ Done`
     -   Sharpe Ratio for any portfolio. `✅ Done`
-    -   Time-weighted Return (TWR) and Money-weighted Return (MWR). `📝 Planned`
+    -   Time-weighted Return (TWR) and Money-weighted Return (MWR). `✅ Done`
 -   **FR6.2: Advanced Risk Analytics.** The system must calculate and display advanced risk metrics including:
     -   Volatility (Standard Deviation), Beta, Alpha, Tracking Error, and Maximum Drawdown. `✅ Done`
 -   **FR6.3: Benchmarking.** Users must be able to compare their portfolio's performance against standard market benchmarks (e.g., Nifty 50, S&P 500) over a rolling 12-month period. `✅ Done`

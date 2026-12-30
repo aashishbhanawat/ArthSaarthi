@@ -106,6 +106,9 @@ def test_portfolio_analytics_single_and_consolidated(
         assert d_body["omega_ratio"] is not None
         assert d_body["downside_deviation"] is not None
         assert d_body["tracking_error"] is not None
+        assert d_body["twr_annualized"] is not None
+        assert d_body["twr_cumulative"] is not None
+        assert d_body["mwr_annualized"] is not None
 
         # Consolidated "all" portfolios merges RELIANCE across p1 + p2
         diag_all = client.get(

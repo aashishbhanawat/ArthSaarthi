@@ -58,6 +58,9 @@ interface DiagnosticsData {
   excluded_assets: string[];
   annualized_return: number;
   annualized_volatility: number;
+  twr_annualized?: number | null;
+  twr_cumulative?: number | null;
+  mwr_annualized?: number | null;
   sharpe_ratio: number;
   sortino_ratio: number;
   downside_deviation?: number | null;
@@ -436,6 +439,10 @@ const PortfolioAnalysisPage: React.FC = () => {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: 'Annualized Return', val: pct(diagnostics.annualized_return) },
+              {
+                label: 'TWR / MWR (Ann.)',
+                val: `${diagnostics.twr_annualized != null ? pct(diagnostics.twr_annualized) : '-'} / ${diagnostics.mwr_annualized != null ? pct(diagnostics.mwr_annualized) : '-'}`,
+              },
               { label: 'Annualized Volatility', val: pct(diagnostics.annualized_volatility) },
               { label: 'Sharpe / Sortino / Omega', val: `${diagnostics.sharpe_ratio} / ${diagnostics.sortino_ratio} / ${diagnostics.omega_ratio ?? '-'}` },
               { label: 'Max Drawdown (TUW)', val: `${pct(diagnostics.max_drawdown)} (${diagnostics.time_under_water_days}d)` },
@@ -1053,6 +1060,7 @@ const PortfolioAnalysisPage: React.FC = () => {
             <p className="font-semibold text-gray-800 dark:text-gray-200">1. Risk &amp; Return Diagnostics</p>
             <ul className="list-disc pl-4 mt-1 space-y-1">
               <li><strong>Annualized Return / Vol:</strong> Daily mean &times; 252; Daily std &times; &radic;252 (constant-weight trailing window; differs from all-time money-weighted XIRR).</li>
+              <li><strong>TWR vs. MWR:</strong> Time-Weighted Return chain-links daily sub-period returns stripping out deposit/withdrawal timing; Money-Weighted Return (Period XIRR) reflects actual cashflow timing.</li>
               <li><strong>Sharpe / Sortino:</strong> (R<sub>p</sub> &minus; R<sub>f</sub>) / &sigma;<sub>p</sub> and (R<sub>p</sub> &minus; R<sub>f</sub>) / &sigma;<sub>downside</sub> (default R<sub>f</sub> = 6.5% or weighted FD yield).</li>
               <li><strong>VaR / CVaR (95%):</strong> 5th-percentile historical daily loss and expected loss beyond that threshold.</li>
               <li><strong>Effective Bets (HHI):</strong> 1 / &Sigma; w<sub>i</sub><sup>2</sup>; <strong>Ledoit-Wolf Shrinkage:</strong> regularizes sample covariance toward constant-correlation target.</li>

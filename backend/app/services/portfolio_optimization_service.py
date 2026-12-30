@@ -1,6 +1,7 @@
 """Portfolio Analysis, Risk-Return Diagnostics, Convex Optimization, Simulation & Rebalancing."""
 
 import logging
+import math
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -9,12 +10,14 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException
+from pyxirr import xirr
 from sqlalchemy.orm import Session
 
 from app import crud
 from app.cache.factory import get_cache_client
 from app.models.asset import Asset
 from app.models.portfolio import Portfolio
+from app.models.transaction import Transaction
 from app.schemas.portfolio_optimization import (
     AssetWeightItem,
     CapitalAllocationPoint,
@@ -374,6 +377,7 @@ def _compute_portfolio_context(
         "fi_yield": fi_yield,
         "analyzed_value": analyzed_value,
         "current_weights": cur_weights,
+        "prices_df": prices_df[[h["ticker"] for h in included_holdings]],
         "returns_df": returns_df,
         "bench_series": bench_series,
         "excluded_assets": excluded_all,
@@ -416,6 +420,131 @@ def _resolve_display_labels(holdings: List[Dict[str, Any]]) -> List[str]:
     return final_labels
 
 
+def _compute_twr_and_mwr(
+    db: Session,
+    portfolios: List[Portfolio],
+    holdings: List[Dict[str, Any]],
+    prices_df: pd.DataFrame,
+) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """Compute True Time-Weighted Return (TWR) and Period Money-Weighted Return (MWR / XIRR)."""
+    if prices_df.empty or len(prices_df) < 2 or not holdings:
+        return None, None, None
+
+    p_ids = [p.id for p in portfolios]
+    a_ids = [h["asset_id"] for h in holdings]
+    txs = (
+        db.query(Transaction)
+        .filter(
+            Transaction.portfolio_id.in_(p_ids),
+            Transaction.asset_id.in_(a_ids),
+        )
+        .order_by(Transaction.transaction_date.asc())
+        .all()
+    )
+
+    aid_to_ticker = {h["asset_id"]: h["ticker"] for h in holdings}
+    tickers = [h["ticker"] for h in holdings]
+    dates = [pd.Timestamp(d).date() for d in prices_df.index]
+    last_dt = dates[-1]
+
+    # Walk backwards from current held quantities to reconstruct daily quantities
+    qty_by_tkr: Dict[str, float] = {h["ticker"]: float(h["quantity"]) for h in holdings}
+    tx_by_date: Dict[Any, List[Transaction]] = {}
+    for tx in txs:
+        d = tx.transaction_date.date() if isinstance(tx.transaction_date, datetime) else tx.transaction_date
+        tx_by_date.setdefault(d, []).append(tx)
+
+    # Undo any transactions strictly after last_dt if any exist
+    for d, day_txs in tx_by_date.items():
+        if d > last_dt:
+            for tx in day_txs:
+                tkr = aid_to_ticker.get(tx.asset_id)
+                if not tkr:
+                    continue
+                ttype = str(tx.transaction_type or "").upper()
+                q = float(tx.quantity or 0.0)
+                if ttype in ("BUY", "ESPP_PURCHASE", "RSU_VEST", "BONUS"):
+                    qty_by_tkr[tkr] = max(0.0, qty_by_tkr[tkr] - q)
+                elif ttype == "SELL":
+                    qty_by_tkr[tkr] += q
+
+    daily_values: List[float] = [0.0] * len(dates)
+    daily_qty: List[List[float]] = [[] for _ in dates]
+    daily_cf: List[float] = [0.0] * len(dates)
+    price_mat = prices_df[tickers].values
+
+    for idx in range(len(dates) - 1, -1, -1):
+        d = dates[idx]
+        q_snap = [max(0.0, qty_by_tkr[tkr]) for tkr in tickers]
+        daily_qty[idx] = q_snap
+        # End-of-day value on date d
+        daily_values[idx] = sum(q_snap[j] * float(price_mat[idx, j]) for j in range(len(tickers)))
+
+        # Undo transactions on date d to reconstruct prior-day quantities
+        for tx in tx_by_date.get(d, []):
+            tkr = aid_to_ticker.get(tx.asset_id)
+            if not tkr:
+                continue
+            ttype = str(tx.transaction_type or "").upper()
+            q = float(tx.quantity or 0.0)
+            if ttype in ("BUY", "ESPP_PURCHASE", "RSU_VEST", "BONUS"):
+                qty_by_tkr[tkr] = max(0.0, qty_by_tkr[tkr] - q)
+            elif ttype == "SELL":
+                qty_by_tkr[tkr] += q
+
+    # Chain-link sub-period returns using start-of-day quantities at market prices
+    # (immune to deposit/withdrawal timing, execution slippage, and split price bases)
+    twr_factor = 1.0
+    active_start_idx: Optional[int] = None
+    for idx in range(1, len(dates)):
+        v_prev = daily_values[idx - 1]
+        if v_prev <= 1e-6:
+            continue
+        if active_start_idx is None:
+            active_start_idx = idx - 1
+        q_prev = daily_qty[idx - 1]
+        v_cur_on_prev_q = sum(
+            q_prev[j] * float(price_mat[idx, j]) for j in range(len(tickers))
+        )
+        sub_ret = v_cur_on_prev_q / v_prev - 1.0
+        sub_ret = max(-0.99, min(sub_ret, 5.0))
+        twr_factor *= 1.0 + sub_ret
+
+        # Consistent split-adjusted external cashflow on day idx for Period MWR
+        daily_cf[idx] = sum(
+            (daily_qty[idx][j] - q_prev[j]) * float(price_mat[idx, j])
+            for j in range(len(tickers))
+        )
+
+    if active_start_idx is None:
+        return None, None, None
+
+    twr_cum = twr_factor - 1.0
+    span_days = max((dates[-1] - dates[active_start_idx]).days, 1)
+    twr_ann = (twr_factor ** (365.0 / float(span_days)) - 1.0) if span_days >= 15 else twr_cum
+
+    # Period MWR (XIRR) over [active_start_idx, last_dt]
+    mwr_ann: Optional[float] = None
+    cf_dates: List[Any] = [dates[active_start_idx]]
+    cf_amounts: List[float] = [-daily_values[active_start_idx]]
+    for idx in range(active_start_idx + 1, len(dates)):
+        if abs(daily_cf[idx]) > 1e-6:
+            cf_dates.append(dates[idx])
+            cf_amounts.append(-daily_cf[idx])
+    cf_dates.append(dates[-1])
+    cf_amounts.append(daily_values[-1])
+
+    if any(a < 0 for a in cf_amounts) and any(a > 0 for a in cf_amounts) and span_days >= 15:
+        try:
+            x = xirr(cf_dates, cf_amounts)
+            if x is not None and math.isfinite(float(x)):
+                mwr_ann = float(x)
+        except Exception:
+            mwr_ann = None
+
+    return twr_ann, twr_cum, mwr_ann
+
+
 def get_diagnostics(
     db: Session,
     user_id: uuid.UUID,
@@ -434,6 +563,9 @@ def get_diagnostics(
 
     port_daily = returns_df.values @ w
     ann_ret = float(np.mean(port_daily) * TRADING_DAYS)
+    twr_ann, twr_cum, mwr_ann = _compute_twr_and_mwr(
+        db, ctx["portfolios"], holdings, ctx["prices_df"]
+    )
     ann_vol = float(np.std(port_daily, ddof=1) * np.sqrt(TRADING_DAYS))
     ann_vol = max(ann_vol, 1e-8)
     sharpe = (ann_ret - rf) / ann_vol
@@ -556,6 +688,9 @@ def get_diagnostics(
         excluded_assets=ctx["excluded_assets"],
         annualized_return=round(ann_ret, 4),
         annualized_volatility=round(ann_vol, 4),
+        twr_annualized=round(twr_ann, 4) if twr_ann is not None else None,
+        twr_cumulative=round(twr_cum, 4) if twr_cum is not None else None,
+        mwr_annualized=round(mwr_ann, 4) if mwr_ann is not None else None,
         sharpe_ratio=round(sharpe, 3),
         sortino_ratio=round(sortino, 3),
         downside_deviation=round(compute_downside_deviation(port_daily, rf), 4),
