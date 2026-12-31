@@ -209,6 +209,9 @@ class AssetValuationResponse(BaseModel):
     composite_fair_value: Optional[float] = None
     composite_upside_pct: Optional[float] = None
     verdict: str = "INSUFFICIENT_DATA"  # UNDERVALUED | FAIRLY_VALUED | OVERVALUED | INSUFFICIENT_DATA
+    dcf_status: str = "OK"  # OK | CAPEX_UNAVAILABLE | NOT_APPLICABLE
+    dcf_status_reason: Optional[str] = None
+    dcf_inputs_note: Optional[str] = None
 
 
 class ForensicsMetric(BaseModel):

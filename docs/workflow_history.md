@@ -1,3 +1,13 @@
+## 2026-12-31: Fix DCF Missing-Capex Handling & yfinance `financialCurrency` FX Conversion
+
+**Task:** Resolved two valuation & financial statement P2 bugs from v1.6.0 live QA on branch `fix/qa-v160-dcf-capex-yfinance-units`:
+1. **DCF Missing-Capex Guard (`valuation_service.py`, `asset_detail.py`, `assets.py`, `AssetValuationCard.tsx`):** Distinguished missing `capex` from explicit `0.0`. When neither `free_cash_flow` nor `capex` is present in the latest cash-flow statement, default DCF, SSGR DCF, Reverse DCF (FCFF), Sensitivity, and Monte Carlo are withheld with `dcf_status="CAPEX_UNAVAILABLE"` and an explanatory banner; added optional `capex_override` query parameter and UI input plus `dcf_inputs_note` basis disclosure.
+2. **yfinance `financialCurrency` FX Conversion (`yfinance_provider.py`):** Used `info["financialCurrency"]` (e.g. `USD` for `INFY.BO`/`INFY.NS`) vs trading `currency` (`INR`) and converted monetary statement fields using live FX (`USDINR=X`), bumping cache key to `asset_financials:v4:{yf_ticker}` so pre-import INFY financials, EPS, Graham, DCF, and Altman Z align with INR share price & market cap.
+
+**Verification:** `tsc --noEmit`, `eslint`, `AssetDetailPage.test.tsx`, `ruff check`, `test_asset_valuation.py`, and `test_valuation_phase2.py`.
+
+---
+
 ## 2026-12-31: Fix v1.6.0 Live QA UI & Portfolio Analysis P2/P3 Issues
 
 **Task:** Fixed 6 UI, Portfolio Analysis, and labeling bugs from v1.6.0 live QA on branch `fix/qa-v160-ui-analysis-p2`:

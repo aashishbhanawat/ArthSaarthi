@@ -410,6 +410,7 @@ def calculate_asset_valuation(
     target_pe: Optional[float] = None,
     target_ev_ebitda: Optional[float] = None,
     holding_discount_pct: float = 40.0,
+    capex_override: Optional[float] = None,
 ) -> AssetValuationResponse:
     """Compute sector-aware intrinsic valuation models, CAPM WACC, Reverse DCF, and Monte Carlo."""
     unit_mult = 1e7 if (financials and financials.unit == "INR_CR") else 1.0
@@ -428,9 +429,13 @@ def calculate_asset_valuation(
     playbook = playbook_override or detect_sector_playbook(sector, industry, latest_bs)
     is_financial = playbook in ("BANK_NBFC", "INSURANCE")
 
+    share_source = "unavailable"
     shares = fundamentals.shares_outstanding if fundamentals else None
-    if (not shares or shares <= 0) and fundamentals and fundamentals.market_cap and current_price and current_price > 0:
+    if shares and shares > 0:
+        share_source = "fundamentals.shares_outstanding"
+    elif fundamentals and fundamentals.market_cap and current_price and current_price > 0:
         shares = fundamentals.market_cap / current_price
+        share_source = "fundamentals.market_cap / current_price"
 
     total_debt = (
         latest_bs["total_debt"] * unit_mult
@@ -479,14 +484,66 @@ def calculate_asset_valuation(
     if bvps is None and latest_bs.get("equity") is not None and shares and shares > 0:
         bvps = (latest_bs["equity"] * unit_mult) / shares
 
+    cf_source = financials.source if financials else "fundamentals"
+    cf_period = (
+        financials.annual_cash_flow[-1].label
+        if (financials and financials.annual_cash_flow)
+        else "N/A"
+    )
+    unit_label = "Cr" if (financials and financials.unit == "INR_CR") else currency
+    dcf_status = "NOT_APPLICABLE" if is_financial else "OK"
+    dcf_status_reason: Optional[str] = None
+    dcf_inputs_note: Optional[str] = None
+
     base_fcf: Optional[float] = None
-    if latest_cf.get("free_cash_flow") is not None:
-        base_fcf = latest_cf["free_cash_flow"] * unit_mult
-    elif latest_cf.get("operating_cash_flow") is not None:
-        capex = abs(latest_cf.get("capex") or 0.0)
-        base_fcf = (latest_cf["operating_cash_flow"] - capex) * unit_mult
-    elif fundamentals and fundamentals.free_cash_flow is not None:
-        base_fcf = fundamentals.free_cash_flow
+    if not is_financial:
+        if capex_override is not None and latest_cf.get("operating_cash_flow") is not None:
+            cfo_val = latest_cf["operating_cash_flow"]
+            capex_val = abs(capex_override)
+            base_fcf = (cfo_val - capex_val) * unit_mult
+            dcf_inputs_note = (
+                f"Source: {cf_source} ({cf_period}) CFO {cfo_val:,.2f} {unit_label} "
+                f"- User Capex {capex_val:,.2f} {unit_label} = {base_fcf / unit_mult:,.2f} {unit_label} | "
+                f"Shares: {shares:,.0f} ({share_source})"
+                if shares
+                else None
+            )
+        elif latest_cf.get("free_cash_flow") is not None:
+            base_fcf = latest_cf["free_cash_flow"] * unit_mult
+            dcf_inputs_note = (
+                f"Source: {cf_source} ({cf_period}) Reported FCF {latest_cf['free_cash_flow']:,.2f} {unit_label} | "
+                f"Shares: {shares:,.0f} ({share_source})"
+                if shares
+                else None
+            )
+        elif latest_cf.get("operating_cash_flow") is not None and latest_cf.get("capex") is not None:
+            cfo_val = latest_cf["operating_cash_flow"]
+            capex_val = abs(latest_cf["capex"])
+            base_fcf = (cfo_val - capex_val) * unit_mult
+            dcf_inputs_note = (
+                f"Source: {cf_source} ({cf_period}) CFO {cfo_val:,.2f} {unit_label} "
+                f"- Capex {capex_val:,.2f} {unit_label} = {base_fcf / unit_mult:,.2f} {unit_label} | "
+                f"Shares: {shares:,.0f} ({share_source})"
+                if shares
+                else None
+            )
+        elif latest_cf.get("operating_cash_flow") is not None:
+            # Missing capex must not be silently treated as 0.0
+            dcf_status = "CAPEX_UNAVAILABLE"
+            dcf_status_reason = (
+                f"Capex unavailable in {cf_source} ({cf_period}) cash-flow statement "
+                f"(CFO {latest_cf['operating_cash_flow']:,.2f} {unit_label} present, but Capex and FCF are missing). "
+                "Default DCF, Reverse DCF (FCFF), Sensitivity, and Monte Carlo are withheld. "
+                "Enter a Capex override to run a scenario."
+            )
+        elif not latest_cf and fundamentals and fundamentals.free_cash_flow is not None:
+            base_fcf = fundamentals.free_cash_flow
+            dcf_inputs_note = (
+                f"Source: yfinance fundamentals FCF {base_fcf / unit_mult:,.2f} {unit_label} | "
+                f"Shares: {shares:,.0f} ({share_source})"
+                if shares
+                else None
+            )
 
     ebitda: Optional[float] = (
         latest_pnl["ebitda"] * unit_mult
@@ -823,6 +880,9 @@ def calculate_asset_valuation(
         composite_fair_value=composite,
         composite_upside_pct=comp_upside,
         verdict=verdict,
+        dcf_status=dcf_status,
+        dcf_status_reason=dcf_status_reason,
+        dcf_inputs_note=dcf_inputs_note,
     )
 
 

@@ -88,6 +88,7 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
   const [draft, setDraft] = useState<Partial<ValuationAssumptions>>({});
   const [playbookOverride, setPlaybookOverride] = useState<string>('');
   const [holdingDiscount, setHoldingDiscount] = useState<number>(40);
+  const [capexOverride, setCapexOverride] = useState<string>('');
 
   // Thesis state
   const [targetBuyPrice, setTargetBuyPrice] = useState<string>('');
@@ -131,19 +132,27 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedCapex = capexOverride.trim() !== '' ? Number(capexOverride) : undefined;
     loadValuation({
       ...draft,
       ...(playbookOverride ? { playbook_override: playbookOverride } : {}),
       holding_discount_pct: holdingDiscount,
+      ...(parsedCapex !== undefined && !Number.isNaN(parsedCapex)
+        ? { capex_override: parsedCapex }
+        : {}),
     });
   };
 
   const handlePlaybookChange = (nextPlaybook: string) => {
     setPlaybookOverride(nextPlaybook);
+    const parsedCapex = capexOverride.trim() !== '' ? Number(capexOverride) : undefined;
     loadValuation({
       ...draft,
       ...(nextPlaybook ? { playbook_override: nextPlaybook } : {}),
       holding_discount_pct: holdingDiscount,
+      ...(parsedCapex !== undefined && !Number.isNaN(parsedCapex)
+        ? { capex_override: parsedCapex }
+        : {}),
     });
   };
 
@@ -286,6 +295,20 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
             </span>
           </div>
         </div>
+
+        {/* DCF Capex Unavailable / Input Basis Disclosure */}
+        {data.dcf_status === 'CAPEX_UNAVAILABLE' && data.dcf_status_reason && (
+          <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200">
+            <span className="font-semibold">Capex unavailable — Default DCF withheld: </span>
+            {data.dcf_status_reason}
+          </div>
+        )}
+        {data.dcf_inputs_note && (
+          <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-900/30 px-3 py-2 text-[11px] text-gray-600 dark:text-gray-300">
+            <span className="font-semibold">DCF Basis: </span>
+            {data.dcf_inputs_note}
+          </div>
+        )}
 
         {/* CAPM WACC Breakdown & Reverse DCF */}
         {(data.wacc_breakdown || data.reverse_dcf) && (
@@ -619,7 +642,7 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
           <div className="text-xs font-medium text-gray-600 dark:text-gray-300 mb-3">
             Stress-Test Assumptions
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
+          <div className="grid grid-cols-2 sm:grid-cols-7 gap-3 items-end">
             <label className="text-xs text-gray-500 dark:text-gray-400">
               Growth % (5Y)
               <input
@@ -669,6 +692,18 @@ export const AssetValuationCard: React.FC<AssetValuationCardProps> = ({
                 max="90"
                 value={holdingDiscount}
                 onChange={(e) => setHoldingDiscount(Number(e.target.value))}
+                className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100"
+              />
+            </label>
+            <label className="text-xs text-gray-500 dark:text-gray-400">
+              Capex Override
+              <input
+                type="number"
+                step="1"
+                min="0"
+                placeholder="Auto"
+                value={capexOverride}
+                onChange={(e) => setCapexOverride(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 px-2.5 py-1.5 text-sm text-gray-900 dark:text-gray-100"
               />
             </label>

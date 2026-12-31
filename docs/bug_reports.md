@@ -7571,6 +7571,12 @@ The `test_dashboard.py` test assumed Weighted Average Cost accounting for PnL (U
 6. App displayed `v1.5.0` in `MorePage.tsx` and `package.json`.
 **Fix**: Stabilized `loadDiagnostics` deps & added empty-state banner, auto-adjusted `maxWeight` for small portfolios + surfaced actionable 422 details, updated XIRR label to `"Includes trade fees"`, added `Asset Details →` links to `HoldingCard` and `HoldingDetailModal`, used composite search result keys, and bumped version to `1.6.0`.
 
+## [2026-12-31] DCF Missing-Capex & yfinance `financialCurrency` Mismatch
+**Issues**:
+1. When a statement (e.g. Screener Excel) provided CFO without `capex` or `free_cash_flow`, DCF silently treated missing `capex` as `0.0` (overstating INFY DCF at `₹2,345.18` vs `₹2,159.58` with `₹2,727 Cr` net capex).
+2. `yfinance_provider.get_financial_statements()` read `info["currency"]` (`INR`) instead of `info["financialCurrency"]` (`USD` for INFY), labeling USD figures as `INR` and causing pre-import Revenue (`₹2,036.7 Cr`), EPS (`₹0.82`), and Altman Z (`410.78`) discrepancies.
+**Fix**: Withheld default DCF/MC/Sensitivity when `capex` and `free_cash_flow` are missing (`CAPEX_UNAVAILABLE`) with optional `capex_override` + basis disclosure; converted `yfinance` statements from `financialCurrency` to trading `currency` via live FX and bumped cache key to `asset_financials:v4`.
+
 
 
 

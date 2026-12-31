@@ -843,7 +843,7 @@ class YFinanceProvider(FinancialDataProvider):
     ) -> Optional[Dict[str, Any]]:
         """Fetch canonical Annual & Quarterly P&L, Balance Sheet, and Cash Flow."""
         yf_ticker = self._get_yfinance_ticker(ticker_symbol, exchange)
-        cache_key = f"asset_financials:v3:{yf_ticker}"
+        cache_key = f"asset_financials:v4:{yf_ticker}"
         if self.cache_client:
             cached = self.cache_client.get_json(cache_key)
             if cached is not None:
@@ -890,9 +890,17 @@ class YFinanceProvider(FinancialDataProvider):
         try:
             t = yf.Ticker(yf_ticker)
             info = t.info or {}
-            currency = info.get("currency") or (
+            trading_currency = info.get("currency") or (
                 "INR" if yf_ticker.endswith((".NS", ".BO")) else "USD"
             )
+            fin_currency = info.get("financialCurrency") or trading_currency
+            fx_mult = 1.0
+            if fin_currency != trading_currency:
+                fx_ticker = f"{fin_currency}{trading_currency}=X"
+                fx_price = self.get_price(fx_ticker)
+                if fx_price and float(fx_price) > 0:
+                    fx_mult = float(fx_price)
+            currency = trading_currency if fx_mult != 1.0 else fin_currency
             bs_df = t.balance_sheet
             annual_pnl = self._extract_statement_periods(t.income_stmt, pnl_map)
             quarterly_pnl = self._extract_statement_periods(
@@ -930,14 +938,24 @@ class YFinanceProvider(FinancialDataProvider):
                     )
                 annual_pnl.append(ttm_p)
 
+            annual_bs = self._extract_statement_periods(bs_df, bs_map)
+            annual_cf = self._extract_statement_periods(t.cashflow, cf_map)
+
+            if fx_mult != 1.0:
+                for period_list in (annual_pnl, quarterly_pnl, annual_bs, annual_cf):
+                    for p in period_list:
+                        for k, v in list(p["metrics"].items()):
+                            if v is not None:
+                                p["metrics"][k] = round(float(v) * fx_mult, 2)
+
             result = {
                 "source": "yfinance",
                 "unit": "RAW",
                 "currency": currency,
                 "annual_pnl": annual_pnl,
                 "quarterly_pnl": quarterly_pnl,
-                "annual_balance_sheet": self._extract_statement_periods(bs_df, bs_map),
-                "annual_cash_flow": self._extract_statement_periods(t.cashflow, cf_map),
+                "annual_balance_sheet": annual_bs,
+                "annual_cash_flow": annual_cf,
             }
             if self.cache_client:
                 self.cache_client.set_json(cache_key, result, expire=86400)

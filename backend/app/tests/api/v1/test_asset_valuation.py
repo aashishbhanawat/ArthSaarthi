@@ -143,3 +143,104 @@ def test_get_asset_valuation_endpoint_with_overrides(
     assert body["assumptions"]["discount_rate_pct"] == 11.0
     assert body["assumptions"]["target_pe"] == 22.0
     assert len(body["models"]) >= 3
+
+
+def test_dcf_withholds_when_capex_missing_and_accepts_override():
+    """Missing capex must withhold default DCF (CAPEX_UNAVAILABLE); override=2727 yields 2159.58."""
+    import uuid
+
+    from app.schemas.asset_detail import (
+        AssetFinancialStatements,
+        AssetFundamentals,
+        FinancialStatementPeriod,
+    )
+    from app.services.valuation_service import calculate_asset_valuation
+
+    fundamentals = AssetFundamentals(
+        shares_outstanding=4_050_660_035.0,
+        market_cap=4_403_067_617_280.0,
+        beta=0.02,
+    )
+    financials = AssetFinancialStatements(
+        source="SCREENER_EXCEL",
+        unit="INR_CR",
+        currency="INR",
+        annual_pnl=[
+            FinancialStatementPeriod(
+                period_end="2026-03-31",
+                label="Mar 2026",
+                metrics={"revenue": 178650.0, "net_profit": 29440.0, "ebitda": 42280.0},
+            )
+        ],
+        annual_balance_sheet=[
+            FinancialStatementPeriod(
+                period_end="2026-03-31",
+                label="Mar 2026",
+                metrics={"total_debt": 9176.0, "cash_and_equivalents": 22201.0, "equity": 97000.0},
+            )
+        ],
+        annual_cash_flow=[
+            FinancialStatementPeriod(
+                period_end="2026-03-31",
+                label="Mar 2026",
+                metrics={"operating_cash_flow": 33986.0, "investing_cash_flow": 3546.0},
+            )
+        ],
+    )
+
+    # 1. Missing capex => CAPEX_UNAVAILABLE, no DCF/Monte Carlo/Sensitivity
+    res_missing = calculate_asset_valuation(
+        asset_id=uuid.uuid4(),
+        ticker_symbol="INFY",
+        currency="INR",
+        sector="Technology",
+        current_price=1088.0,
+        fundamentals=fundamentals,
+        financials=financials,
+        growth_rate_pct=11.2,
+        discount_rate_pct=10.04,
+        terminal_growth_pct=4.5,
+    )
+    assert res_missing.dcf_status == "CAPEX_UNAVAILABLE"
+    assert res_missing.dcf_status_reason is not None
+    assert not any("DCF" in m.model_name for m in res_missing.models)
+    assert res_missing.monte_carlo is None
+    assert res_missing.sensitivity_matrix == []
+
+    # 2. Explicit capex_override=2727 => 33986 - 2727 = 31259 Cr => 2159.58
+    res_override = calculate_asset_valuation(
+        asset_id=uuid.uuid4(),
+        ticker_symbol="INFY",
+        currency="INR",
+        sector="Technology",
+        current_price=1088.0,
+        fundamentals=fundamentals,
+        financials=financials,
+        growth_rate_pct=11.2,
+        discount_rate_pct=10.04,
+        terminal_growth_pct=4.5,
+        capex_override=2727.0,
+    )
+    assert res_override.dcf_status == "OK"
+    dcf_model = next(m for m in res_override.models if m.model_name == "2-Stage DCF (10Y FCFF)")
+    assert dcf_model.intrinsic_value == 2159.58
+    assert res_override.monte_carlo is not None
+    assert len(res_override.sensitivity_matrix) == 9
+
+    # 3. Explicit capex=0.0 in statement => runs DCF normally
+    financials.annual_cash_flow[0].metrics["capex"] = 0.0
+    res_zero = calculate_asset_valuation(
+        asset_id=uuid.uuid4(),
+        ticker_symbol="INFY",
+        currency="INR",
+        sector="Technology",
+        current_price=1088.0,
+        fundamentals=fundamentals,
+        financials=financials,
+        growth_rate_pct=11.2,
+        discount_rate_pct=10.04,
+        terminal_growth_pct=4.5,
+    )
+    assert res_zero.dcf_status == "OK"
+    dcf_zero = next(m for m in res_zero.models if m.model_name == "2-Stage DCF (10Y FCFF)")
+    assert dcf_zero.intrinsic_value == 2345.18

@@ -809,6 +809,7 @@ def read_asset_valuation(
     target_pe: Optional[float] = Query(None, ge=1.0, le=100.0),
     target_ev_ebitda: Optional[float] = Query(None, ge=1.0, le=60.0),
     holding_discount_pct: float = Query(40.0, ge=0.0, le=90.0),
+    capex_override: Optional[float] = Query(None, ge=0.0),
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.get_current_user),
 ) -> Any:
@@ -864,6 +865,7 @@ def read_asset_valuation(
         target_pe=target_pe,
         target_ev_ebitda=target_ev_ebitda,
         holding_discount_pct=holding_discount_pct,
+        capex_override=capex_override,
     )
 
 
