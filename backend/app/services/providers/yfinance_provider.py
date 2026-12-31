@@ -315,7 +315,10 @@ class YFinanceProvider(FinancialDataProvider):
             ]
             for a in assets_to_fetch
         }
-        yfinance_tickers_str = " ".join(yfinance_tickers_map.keys())
+        if not yfinance_tickers_map:
+            return historical_data
+
+        yfinance_tickers_str = " ".join(sorted(yfinance_tickers_map.keys()))
         cache_key = f"history:{yfinance_tickers_str}:{start_date.isoformat()}:{end_date.isoformat()}"
 
         if self.cache_client:

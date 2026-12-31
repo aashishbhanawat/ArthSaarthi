@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
@@ -253,15 +254,23 @@ class AmfiIndiaProvider(FinancialDataProvider):
             if mf_data.get("status", "").lower() == "fail":
                 return
 
+            full_history: Dict[str, str] = {}
             for nav_point in mf_data.get("data", []):
                 try:
                     nav_date = datetime.strptime(nav_point["date"], "%d-%m-%Y").date()
+                    nav_val = Decimal(nav_point["nav"])
+                    full_history[nav_date.isoformat()] = str(nav_val)
                     if start_date <= nav_date <= end_date:
-                        historical_data[scheme_code][nav_date] = Decimal(
-                            nav_point["nav"]
-                        )
-                except (ValueError, KeyError):
+                        historical_data[scheme_code][nav_date] = nav_val
+                except (ValueError, KeyError, InvalidOperation):
                     continue
+
+            if full_history and self.cache_client:
+                self.cache_client.set_json(
+                    f"mf_history:scheme:{scheme_code}",
+                    full_history,
+                    expire=CACHE_TTL_HISTORICAL_PRICE,
+                )
         except (httpx.RequestError, httpx.HTTPStatusError, KeyError, ValueError):
             return
 
@@ -284,42 +293,54 @@ class AmfiIndiaProvider(FinancialDataProvider):
 
         return historical_data
 
+    def _fetch_single_scheme_sync(
+        self, scheme_code: str
+    ) -> Dict[str, str]:
+        """Synchronously fetch full NAV history for a single scheme."""
+        scheme_history: Dict[str, str] = {}
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                response = client.get(f"https://api.mfapi.in/mf/{scheme_code}")
+                response.raise_for_status()
+                mf_data = response.json()
+            if mf_data.get("status", "").lower() == "fail":
+                return scheme_history
+            for nav_point in mf_data.get("data", []):
+                try:
+                    nav_date = datetime.strptime(
+                        nav_point["date"], "%d-%m-%Y"
+                    ).date()
+                    scheme_history[nav_date.isoformat()] = str(
+                        Decimal(nav_point["nav"])
+                    )
+                except (ValueError, KeyError, InvalidOperation):
+                    continue
+        except (httpx.RequestError, httpx.HTTPStatusError, KeyError, ValueError):
+            pass
+        return scheme_history
+
     def _fetch_historical_prices_sync(
         self, assets: List[Dict[str, Any]], start_date: date, end_date: date
     ) -> Dict[str, Dict[date, Decimal]]:
-        """Synchronously fetches historical NAV for a list of assets (Fallback)."""
+        """Concurrently fetch historical NAV for schemes using a thread pool."""
         historical_data: Dict[str, Dict[date, Decimal]] = defaultdict(dict)
-        with httpx.Client() as client:
-            for asset in assets:
-                scheme_code = asset["ticker_symbol"]
-                try:
-                    response = client.get(
-                        f"https://api.mfapi.in/mf/{scheme_code}", timeout=10.0
+        codes = list(dict.fromkeys(a["ticker_symbol"] for a in assets))
+        if not codes:
+            return historical_data
+
+        with ThreadPoolExecutor(max_workers=min(8, len(codes))) as pool:
+            results = pool.map(self._fetch_single_scheme_sync, codes)
+            for scheme_code, scheme_history in zip(codes, results):
+                if scheme_history and self.cache_client:
+                    self.cache_client.set_json(
+                        f"mf_history:scheme:{scheme_code}",
+                        scheme_history,
+                        expire=CACHE_TTL_HISTORICAL_PRICE,
                     )
-                    response.raise_for_status()
-                    mf_data = response.json()
-
-                    if mf_data.get("status", "").lower() == "fail":
-                        continue
-
-                    for nav_point in mf_data.get("data", []):
-                        try:
-                            nav_date = datetime.strptime(
-                                nav_point["date"], "%d-%m-%Y"
-                            ).date()
-                            if start_date <= nav_date <= end_date:
-                                historical_data[scheme_code][nav_date] = Decimal(
-                                    nav_point["nav"]
-                                )
-                        except (ValueError, KeyError):
-                            continue
-                except (
-                    httpx.RequestError,
-                    httpx.HTTPStatusError,
-                    KeyError,
-                    ValueError,
-                ):
-                    continue
+                for dt_str, price_str in scheme_history.items():
+                    nav_date = date.fromisoformat(dt_str)
+                    if start_date <= nav_date <= end_date:
+                        historical_data[scheme_code][nav_date] = Decimal(price_str)
         return historical_data
 
     def get_historical_prices(
@@ -327,47 +348,46 @@ class AmfiIndiaProvider(FinancialDataProvider):
     ) -> Dict[str, Dict[date, Decimal]]:
         """Fetches historical NAV for a list of mutual fund assets from mfapi.in."""
         historical_data: Dict[str, Dict[date, Decimal]] = defaultdict(dict)
-        if not self.cache_client:
-            pass
+        uncached_assets: List[Dict[str, Any]] = []
 
-        mf_tickers_str = ",".join(sorted([a["ticker_symbol"] for a in assets]))
-        cache_key = (
-            f"mf_history:{mf_tickers_str}:{start_date.isoformat()}:"
-            f"{end_date.isoformat()}"
-        )
-
+        # 1. Check per-scheme cache first so range switches (7d/30d/1y/all)
+        # reuse the same cached NAV history without re-fetching mfapi.in.
         if self.cache_client:
-            cached_data = self.cache_client.get_json(cache_key)
-            if cached_data:
-                for ticker, date_prices in cached_data.items():
-                    for date_str, price_str in date_prices.items():
-                        historical_data[ticker][
-                            datetime.fromisoformat(date_str).date()
-                        ] = Decimal(price_str)
-                return historical_data
+            for asset in assets:
+                scheme_code = asset["ticker_symbol"]
+                cached_scheme = self.cache_client.get_json(
+                    f"mf_history:scheme:{scheme_code}"
+                )
+                if cached_scheme:
+                    for dt_str, price_str in cached_scheme.items():
+                        nav_date = date.fromisoformat(dt_str)
+                        if start_date <= nav_date <= end_date:
+                            historical_data[scheme_code][nav_date] = Decimal(price_str)
+                else:
+                    uncached_assets.append(asset)
+        else:
+            uncached_assets = assets
+
+        if not uncached_assets:
+            return historical_data
 
         try:
             # Check if an event loop is already running
             asyncio.get_running_loop()
-            # If so, fallback to synchronous execution to avoid
-            # "asyncio.run() cannot be called from a running event loop"
-            historical_data = self._fetch_historical_prices_sync(
-                assets, start_date, end_date
+            # If so, fallback to concurrent thread-pool execution
+            fetched = self._fetch_historical_prices_sync(
+                uncached_assets, start_date, end_date
             )
         except RuntimeError:
             # No event loop is running, so we can safely use asyncio.run
-            historical_data = asyncio.run(
-                self._fetch_historical_prices_async(assets, start_date, end_date)
+            fetched = asyncio.run(
+                self._fetch_historical_prices_async(
+                    uncached_assets, start_date, end_date
+                )
             )
 
-        if self.cache_client and historical_data:
-            serializable_data = {
-                t: {d.isoformat(): str(p) for d, p in dp.items()}
-                for t, dp in historical_data.items()
-            }
-            self.cache_client.set_json(
-                cache_key, serializable_data, expire=CACHE_TTL_HISTORICAL_PRICE
-            )
+        for scheme_code, dp in fetched.items():
+            historical_data[scheme_code].update(dp)
 
         return historical_data
 

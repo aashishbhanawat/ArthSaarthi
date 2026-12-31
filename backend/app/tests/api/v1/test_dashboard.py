@@ -473,3 +473,41 @@ def test_get_dashboard_history_empty_user_does_not_leak_other_users_fds(
     )
     assert response.status_code == 200
     assert response.json()["history"] == []
+
+
+def test_dashboard_history_uses_snapshot_fast_path(
+    client: TestClient, db: Session, get_auth_headers, mocker
+):
+    """When snapshots cover all past days in range, skip external historical price fetches."""
+    from app.models.portfolio_snapshot import DailyPortfolioSnapshot
+
+    user, password = create_random_user(db)
+    headers = get_auth_headers(user.email, password)
+    portfolio = create_test_portfolio(db, user_id=user.id, name="Snapshot Portfolio")
+
+    today = date.today()
+    for offset in range(1, 8):
+        db.add(
+            DailyPortfolioSnapshot(
+                portfolio_id=portfolio.id,
+                snapshot_date=today - timedelta(days=offset),
+                total_value=Decimal("10000.00") + Decimal(offset * 100),
+            )
+        )
+    db.commit()
+
+    hist_spy = mocker.patch.object(
+        financial_data_service, "get_historical_prices", return_value={}
+    )
+    mocker.patch.object(
+        financial_data_service, "get_current_prices", return_value={}
+    )
+
+    response = client.get(
+        f"{settings.API_V1_STR}/dashboard/history?range=7d",
+        headers=headers,
+    )
+    assert response.status_code == 200
+    history = response.json()["history"]
+    assert len(history) == 8
+    hist_spy.assert_not_called()
