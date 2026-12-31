@@ -102,6 +102,7 @@ class PortfolioDiagnosticsResponse(BaseModel):
     correlation_matrix: CorrelationMatrixData
     factor_attribution: Optional[FactorExposureSummary] = None
     current_weights: List[AssetWeightItem]
+    insufficient_data_reason: Optional[str] = None
 
 
 class BlackLittermanView(BaseModel):

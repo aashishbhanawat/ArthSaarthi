@@ -292,3 +292,25 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         assert pmpt_body["sortino_ratio"] is not None
         assert pmpt_body["omega_ratio"] is not None
         assert pmpt_body["downside_deviation"] is not None
+
+
+def test_empty_portfolio_diagnostics_returns_200_with_reason(
+    client: TestClient, db: Session, get_auth_headers
+):
+    """Empty portfolio diagnostics should return HTTP 200 with insufficient_data_reason (no 422)."""
+    from app.tests.utils.portfolio import create_test_portfolio
+    from app.tests.utils.user import create_random_user
+
+    user, pw = create_random_user(db)
+    headers = get_auth_headers(user.email, pw)
+    empty_p = create_test_portfolio(db, user_id=user.id, name="Empty Analysis")
+
+    res = client.get(
+        f"/api/v1/portfolios/{empty_p.id}/analytics/diagnostics",
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["portfolio_scope"] == "Empty Analysis"
+    assert body["insufficient_data_reason"]
+    assert body["included_assets"] == []

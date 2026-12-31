@@ -84,6 +84,7 @@ interface DiagnosticsData {
   stress_avg_correlation: number;
   correlation_matrix: { labels: string[]; matrix: number[][] };
   current_weights: AssetWeightItem[];
+  insufficient_data_reason?: string | null;
 }
 
 interface FrontierPoint {
@@ -230,6 +231,11 @@ const PortfolioAnalysisPage: React.FC = () => {
       const res = await apiClient.get<DiagnosticsData>(
         `/api/v1/portfolios/${id}/analytics/diagnostics?lookback_days=${lookbackDays}&benchmark_ticker=${encodeURIComponent(benchmarkTicker)}`
       );
+      if (res.data.insufficient_data_reason) {
+        setDiagnostics(null);
+        setDiagnosticsError(res.data.insufficient_data_reason);
+        return;
+      }
       setDiagnostics(res.data);
       const count = res.data.included_assets.length;
       if (count > 0) {
@@ -340,6 +346,7 @@ const PortfolioAnalysisPage: React.FC = () => {
 
   const handleTabChange = (tab: TabKey) => {
     setActiveTab(tab);
+    if (!diagnostics || diagnosticsError) return;
     if (tab === 'optimize' && !optimization) void runOptimize();
     if (tab === 'simulate' && !simulation) void runSimulate();
     if (tab === 'rebalance' && !rebalance) void runRebalance();
