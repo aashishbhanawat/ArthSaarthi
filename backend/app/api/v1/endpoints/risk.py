@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
@@ -9,22 +9,16 @@ from app.core import dependencies
 router = APIRouter()
 
 
-@router.get("", response_model=schemas.UserRiskProfile)
-@router.get("/", response_model=schemas.UserRiskProfile)
+@router.get("", response_model=Optional[schemas.UserRiskProfile])
+@router.get("/", response_model=Optional[schemas.UserRiskProfile])
 def read_risk_profile(
     db: Session = Depends(dependencies.get_db),
     current_user: models.User = Depends(dependencies.get_current_user),
 ) -> Any:
     """
-    Retrieve the current user's risk profile.
+    Retrieve the current user's risk profile (returns null if not yet completed).
     """
-    profile = crud.risk_profile.get_by_user(db=db, user_id=current_user.id)
-    if not profile:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Risk profile not found. Please complete the questionnaire.",
-        )
-    return profile
+    return crud.risk_profile.get_by_user(db=db, user_id=current_user.id)
 
 
 @router.post("", response_model=schemas.UserRiskProfile, status_code=201)

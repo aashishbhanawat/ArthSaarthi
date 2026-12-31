@@ -117,3 +117,25 @@ def test_holding_calculation_characterization(
     assert summary.days_pnl == pytest.approx(Decimal("750.00"))
     assert summary.total_unrealized_pnl == pytest.approx(Decimal("6750.00"))
     assert summary.total_realized_pnl == pytest.approx(Decimal("0.0"))
+
+
+def test_missing_quote_falls_back_to_cost_basis(
+    db: Session, setup_portfolio_with_assets: Portfolio
+):
+    """Missing quotes (0/absent) should fall back to cost basis instead of -100% loss."""
+    portfolio = setup_portfolio_with_assets
+
+    with patch("app.crud.crud_holding.financial_data_service") as mock_fds:
+        mock_fds.get_current_prices.return_value = {}
+        mock_fds.yfinance_provider.get_enrichment_data.return_value = None
+        mock_fds.amfi_provider.get_all_nav_data.return_value = {}
+
+        result = crud.holding.get_portfolio_holdings_and_summary(
+            db, portfolio_id=portfolio.id
+        )
+
+    assert result.summary.total_value == pytest.approx(Decimal("47500.00"))
+    assert result.summary.total_unrealized_pnl == pytest.approx(Decimal("0.00"))
+    for holding in result.holdings:
+        assert holding.current_price > Decimal("0")
+        assert holding.unrealized_pnl_percentage == pytest.approx(0.0)

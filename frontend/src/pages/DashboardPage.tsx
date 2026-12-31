@@ -25,7 +25,7 @@ const DashboardPage = () => {
     localStorage.getItem('skip_risk_redirect') === 'true'
   );
 
-  const { error: riskError } = useRiskProfile(!skipRiskRedirect);
+  const { data: riskProfile, isFetched: isRiskFetched, error: riskError } = useRiskProfile(!skipRiskRedirect);
 
   useEffect(() => {
     if (skipRiskRedirect) {
@@ -33,10 +33,13 @@ const DashboardPage = () => {
     }
     const axiosError = riskError as AxiosError | null;
     const status = axiosError?.response?.status;
-    if (riskError && (status === 404 || String(riskError).includes('404'))) {
+    if (
+      (isRiskFetched && !riskError && riskProfile === null) ||
+      (riskError && (status === 404 || String(riskError).includes('404')))
+    ) {
       navigate('/profile?tab=risk', { replace: true });
     }
-  }, [riskError, navigate, skipRiskRedirect]);
+  }, [riskProfile, isRiskFetched, riskError, navigate, skipRiskRedirect]);
 
   if (isLoading) {
     return <div className="text-center p-8">Loading dashboard data...</div>;

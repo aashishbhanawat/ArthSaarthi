@@ -837,6 +837,19 @@ def _process_market_traded_assets(
                 raw_prev = current_price.quantize(Decimal("0.01"))
         else:
             current_price = raw_price
+            # Fall back to cost basis when a market quote is unavailable so
+            # holdings do not render as ₹0.00 / -100% unrealized loss.
+            if current_price == 0 and quantity > 0:
+                fx_fallback = (
+                    _to_finite_decimal(fx_rates.get(asset.currency), Decimal(1))
+                    if asset.currency != "INR"
+                    else Decimal(1)
+                )
+                if fx_fallback <= 0:
+                    fx_fallback = Decimal(1)
+                current_price = total_invested / quantity / fx_fallback
+                if raw_prev == 0:
+                    raw_prev = current_price.quantize(Decimal("0.01"))
 
         previous_close = (
             raw_prev if raw_prev > 0 and not raw_prev.is_nan() else current_price

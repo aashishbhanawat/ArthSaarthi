@@ -724,3 +724,39 @@ def test_asset_analytics_espp_linked_and_fifo_fallback(
     data = response.json()
     assert data["xirr_current"] > 0.2
     assert data["xirr_historical"] > 0.2
+
+
+def test_portfolio_cash_flows_and_benchmark_include_trade_fees():
+    """Portfolio analytics cash flows and benchmark amounts should include trade fees."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from app.crud.crud_analytics import _get_portfolio_cash_flows
+    from app.services.benchmark_service import BenchmarkService
+
+    buy_tx = SimpleNamespace(
+        transaction_type="BUY",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("100"),
+        fees=Decimal("50"),
+        transaction_date=datetime(2026, 1, 10),
+        details={},
+    )
+    sell_tx = SimpleNamespace(
+        transaction_type="SELL",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("120"),
+        fees=Decimal("30"),
+        transaction_date=datetime(2026, 6, 10),
+        details={},
+    )
+
+    cash_flows = _get_portfolio_cash_flows([buy_tx, sell_tx], [], [])
+    assert cash_flows == [
+        (datetime(2026, 1, 10).date(), Decimal("-1050")),
+        (datetime(2026, 6, 10).date(), Decimal("1170")),
+    ]
+
+    svc = BenchmarkService(None, None)  # type: ignore[arg-type]
+    assert svc._get_transaction_amount(buy_tx, "BUY") == pytest.approx(1050.0)
+    assert svc._get_transaction_amount(sell_tx, "SELL") == pytest.approx(1170.0)
