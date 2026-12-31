@@ -390,3 +390,22 @@ This guide documents common setup and runtime issues and their solutions.
 
 *   **Solution:** `EncryptedString` decorator in `backend/app/db/custom_types.py` uses dynamic UTF-8 string decoding (`bytes.decode('utf-8')`) when `DEPLOYMENT_MODE != "desktop"`, converting SQLite byte payloads to standard strings before schema serialization.
 
+---
+
+### 21. Inbound Email Sync / OAuth2 Fails with `400 Bad Request` (`https://oauth2.googleapis.com/token`)
+
+*   **Symptom:** Clicking **Sync Now** or connecting Gmail OAuth2 in **Import → Email Import** fails with:
+    `Client error '400 Bad Request' for url 'https://oauth2.googleapis.com/token'`
+
+*   **Causes:**
+    1. **7-Day Refresh Token Expiry (Most Common):** Google Cloud OAuth apps in **Testing** publishing status automatically expire refresh tokens after **7 days**. Subsequent syncs fail with `400 Bad Request` (`invalid_grant`: Token has been expired or revoked).
+    2. **Initial OAuth Connect Errors:**
+       - `invalid_grant`: The authorization `code` was already used or expired (OAuth codes are single-use).
+       - `redirect_uri_mismatch`: The Redirect URI sent by ArthSaarthi does not exactly match an **Authorized redirect URI** in Google Cloud Console.
+       - `invalid_client`: Missing or mismatched `client_secret`.
+
+*   **Solution:**
+    1. **Re-authorize Gmail:** Open **Import → Email Import** and re-connect / re-authorize your Gmail mailbox to obtain a fresh token.
+    2. **Prevent 7-Day Expiry (Permanent Fix):** In Google Cloud Console → **Google Auth Platform / OAuth consent screen → Audience**, click **Publish App** (move from *Testing* to *In production*) so refresh tokens remain valid beyond 7 days. *(For personal/self-hosted use without Google verification, click **Advanced → Go to <app> (unsafe)** once during sign-in.)*
+    3. **Verify Redirect URI & Secret:** Ensure the **Authorized redirect URI** in Google Cloud Console matches `<YOUR_APP_ORIGIN>/import/email` (for example `https://your-domain.example/import/email`) and that both `Client ID` and `Client Secret` are entered accurately.
+

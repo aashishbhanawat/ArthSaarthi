@@ -69,9 +69,13 @@
 
 ## 7. Documentation Updates
 - [docs/FR7.1.12_inbound_email_watcher.md](FR7.1.12_inbound_email_watcher.md) (this FR)
+- [docs/troubleshooting.md](troubleshooting.md) (Section 21: Gmail OAuth2 `400 Bad Request` / 7-day Testing token expiry)
 - [docs/requirements.md](requirements.md) (`FR7.1.12`)
 - [docs/workflow_history.md](workflow_history.md)
 - [docs/project_handoff_summary.md](project_handoff_summary.md)
+
+### OAuth2 Troubleshooting Note (Gmail `400 Bad Request`)
+- If Gmail sync fails after 7 days with `Client error '400 Bad Request' for url 'https://oauth2.googleapis.com/token'`, the Google Cloud OAuth app is still in **Testing** mode (refresh tokens expire every 7 days). Re-authorize the connection in **Import → Email Import**, or set the OAuth consent screen to **In production (Publish App)** in Google Cloud Console. See [troubleshooting.md](troubleshooting.md#21-inbound-email-sync--oauth2-fails-with-400-bad-request-httpsoauth2googleapiscomtoken).
 
 ---
 
