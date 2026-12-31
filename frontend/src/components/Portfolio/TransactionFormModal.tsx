@@ -1023,8 +1023,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
                                                         {isSearching && <div className="absolute z-20 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md mt-1 p-2 shadow-lg dark:text-gray-200">Searching...</div>}
                                                         {!isSearching && searchResults.length > 0 && !selectedAsset && (
                                                             <ul className="absolute z-20 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md mt-1 max-h-40 overflow-y-auto shadow-lg">
-                                                                {searchResults.map(asset => (
-                                                                    <li key={asset.id} onClick={() => handleSelectAsset(asset)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer dark:text-gray-200">
+                                                                {searchResults.map((asset, idx) => (
+                                                                    <li key={asset.id || `${asset.ticker_symbol}-${asset.exchange || idx}`} onClick={() => handleSelectAsset(asset)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer dark:text-gray-200">
                                                                         {asset.name} ({asset.ticker_symbol})
                                                                     </li>
                                                                 ))}
@@ -1141,8 +1141,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
                                                         {isSearching && <div className="absolute z-20 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md mt-1 p-2 shadow-lg dark:text-gray-200">Searching...</div>}
                                                         {!isSearching && searchResults.length > 0 && !selectedAsset && (
                                                             <ul className="absolute z-20 w-full bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md mt-1 max-h-40 overflow-y-auto shadow-lg" data-testid="bond-search-results">
-                                                                {searchResults.map(asset => (
-                                                                    <li key={asset.id} onClick={() => handleSelectAsset(asset)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer dark:text-gray-200">
+                                                                {searchResults.map((asset, idx) => (
+                                                                    <li key={asset.id || `${asset.ticker_symbol}-${asset.exchange || idx}`} onClick={() => handleSelectAsset(asset)} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer dark:text-gray-200">
                                                                         {asset.name} ({asset.ticker_symbol})
                                                                     </li>
                                                                 ))}
@@ -1626,8 +1626,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
                                             {isSearchingNewAsset && <p className="text-xs text-gray-500">Searching...</p>}
                                             {newAssetResults.length > 0 && (
                                                 <ul className="absolute z-10 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto mt-1">
-                                                    {newAssetResults.map((asset) => (
-                                                        <li key={asset.id} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
+                                                    {newAssetResults.map((asset, idx) => (
+                                                        <li key={asset.id || `${asset.ticker_symbol}-${asset.exchange || idx}`} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
                                                             <span className="font-semibold">{asset.ticker_symbol}</span> - {asset.name}
                                                         </li>
                                                     ))}
@@ -1684,8 +1684,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
                                                 {isSearchingNewAsset && <p className="text-xs text-gray-500">Searching...</p>}
                                                 {newAssetResults.length > 0 && (
                                                     <ul className="absolute z-10 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto mt-1">
-                                                        {newAssetResults.map((asset) => (
-                                                            <li key={asset.id} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
+                                                        {newAssetResults.map((asset, idx) => (
+                                                            <li key={asset.id || `${asset.ticker_symbol}-${asset.exchange || idx}`} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
                                                                 <span className="font-semibold">{asset.ticker_symbol}</span> - {asset.name}
                                                             </li>
                                                         ))}
@@ -1731,8 +1731,8 @@ const TransactionFormModal: React.FC<TransactionFormModalProps> = ({ portfolioId
                                                 {isSearchingNewAsset && <p className="text-xs text-gray-500">Searching...</p>}
                                                 {newAssetResults.length > 0 && (
                                                     <ul className="absolute z-10 w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto mt-1">
-                                                        {newAssetResults.map((asset) => (
-                                                            <li key={asset.id} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
+                                                        {newAssetResults.map((asset, idx) => (
+                                                            <li key={asset.id || `${asset.ticker_symbol}-${asset.exchange || idx}`} onClick={() => handleSelectNewAsset(asset)} className="px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer">
                                                                 <span className="font-semibold">{asset.ticker_symbol}</span> - {asset.name}
                                                             </li>
                                                         ))}

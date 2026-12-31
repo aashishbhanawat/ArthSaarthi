@@ -7561,6 +7561,16 @@ The `test_dashboard.py` test assumed Weighted Average Cost accounting for PnL (U
 2. Extended the cost-basis fallback (`total_invested / quantity / fx_fallback`) to all market-traded assets in `crud_holding.py` when `raw_price == 0`.
 3. Changed `GET /api/v1/risk/` to return `Optional[UserRiskProfile]` (`null` with HTTP `200`) when unset, and updated `DashboardPage.tsx` and `riskApi.ts` to handle `null`.
 
+## [2026-12-31] v1.6.0 Live QA UI & Portfolio Analysis Fixes
+**Issues**:
+1. Empty portfolio on Analysis & Optimizer triggered repeated 422 diagnostics calls & 32+ toast notifications.
+2. Default `max_weight = 0.40` on 2-asset portfolios caused HTTP 422 on Optimize and Rebalance without explanation.
+3. Portfolio Detail XIRR card displayed `"Excludes trade fees"` despite fee-inclusive calculation.
+4. Holdings below `lg` (`~903px`) had no visible link to Asset Detail pages.
+5. `TransactionFormModal` search results logged duplicate React key `null` warnings.
+6. App displayed `v1.5.0` in `MorePage.tsx` and `package.json`.
+**Fix**: Stabilized `loadDiagnostics` deps & added empty-state banner, auto-adjusted `maxWeight` for small portfolios + surfaced actionable 422 details, updated XIRR label to `"Includes trade fees"`, added `Asset Details →` links to `HoldingCard` and `HoldingDetailModal`, used composite search result keys, and bumped version to `1.6.0`.
+
 
 
 

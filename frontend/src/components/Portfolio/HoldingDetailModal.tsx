@@ -185,7 +185,18 @@ const HoldingDetailModal: React.FC<HoldingDetailModalProps> = ({ holding, portfo
                         <h2 className="text-2xl font-bold dark:text-gray-100">
                             {holding.asset_name} {holding.asset_type !== 'Mutual Fund' && `(${holding.ticker_symbol})`}
                         </h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Current Holdings Breakdown</p>
+                        <div className="flex items-center gap-3">
+                            <p className="text-sm text-gray-500 dark:text-gray-400">Current Holdings Breakdown</p>
+                            {holding.group === 'EQUITIES' && holding.asset_id && (
+                                <a
+                                    href={`#/assets/${holding.asset_id}`}
+                                    onClick={onClose}
+                                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                                >
+                                    View Asset Details →
+                                </a>
+                            )}
+                        </div>
                     </div>
                     <button aria-label="Close" onClick={onClose} className="text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:hover:text-gray-200 dark:hover:bg-gray-700 rounded-full w-8 h-8 flex items-center justify-center transition-colors -mr-2 -mt-2">
                         <XMarkIcon className="h-6 w-6" aria-hidden="true" />

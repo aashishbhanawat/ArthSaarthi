@@ -32,7 +32,7 @@ const AnalyticsCard: React.FC<AnalyticsCardProps> = ({ analytics, isLoading, err
                         XIRR
                     </p>
                     <p className="text-xl font-bold">{analytics.xirr != null ? `${(analytics.xirr * 100).toFixed(2)}%` : 'N/A'}</p>
-                    <p className="text-[11px] text-gray-400 dark:text-gray-500">Excludes trade fees</p>
+                    <p className="text-[11px] text-gray-400 dark:text-gray-500">Includes trade fees</p>
                 </div>
                 <div>
                     <p className="text-sm text-gray-500 dark:text-gray-400">Sharpe Ratio</p>

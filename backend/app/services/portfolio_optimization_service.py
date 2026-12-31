@@ -742,9 +742,14 @@ def optimize_portfolio(
     )
 
     if req.min_weight * n > 1.0 + 1e-6 or req.max_weight * n < 1.0 - 1e-6:
+        min_feasible_max = math.ceil((1.0 / max(n, 1)) * 100.0) / 100.0
         raise HTTPException(
             status_code=422,
-            detail=f"Infeasible weight bounds [{req.min_weight}, {req.max_weight}] for {n} assets.",
+            detail=(
+                f"Infeasible weight bounds [{req.min_weight}, {req.max_weight}] for {n} asset(s): "
+                f"max weights sum to at most {req.max_weight * n * 100:.0f}% (< 100%). "
+                f"Increase max_weight to at least {min_feasible_max:.2f}."
+            ),
         )
 
     ret_mat = returns_df.values
