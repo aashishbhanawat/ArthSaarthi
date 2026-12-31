@@ -1,3 +1,14 @@
+## 2026-12-31: Optimize `/api/v1/dashboard/history` Latency (`#631`)
+
+**Task:** Optimized `/api/v1/dashboard/history` latency for `7D` and `All` ranges on branch `perf/631-dashboard-history-latency`:
+1. **Snapshot-First Fast Path (`crud_dashboard.py`):** `_get_portfolio_history` now checks `DailyPortfolioSnapshot` coverage before querying fixed-income tables, transactions, or external price providers. When all past days in the range are snapshotted, it skips external historical price lookups entirely and computes only today's live value. When partial gaps exist, it fetches historical prices only for `[min(missing_past_days) - 7d, max(missing_past_days)]` and pre-groups PPF transactions outside the daily loop.
+2. **Per-Scheme AMFI Caching & Concurrent Sync (`amfi_provider.py`):** Cached full scheme NAV history under `mf_history:scheme:{scheme_code}` and sliced `[start_date, end_date]` in memory so range switches (`7d`/`30d`/`1y`/`all`) reuse cached NAVs without re-downloading `api.mfapi.in`. Replaced sequential sync fallback with `ThreadPoolExecutor(max_workers=8)`.
+3. **Concurrent Upstox Candle Fetching & Deterministic YFinance Keys (`upstox_provider.py`, `yfinance_provider.py`):** Parallelized uncached Upstox historical candle fetches with `ThreadPoolExecutor(max_workers=6)`, sorted yfinance cache keys, and guarded empty ticker lists.
+
+**Verification:** `test_dashboard.py` (including `test_dashboard_history_uses_snapshot_fast_path`), `test_amfi_provider.py`, and `ruff check`.
+
+---
+
 ## 2026-12-30: Live QA P2 Fixes (`#629`)
 
 **Task:** Resolved remaining v1.5.0 live QA P2 findings on branch `fix/629-qa-p2-fixes`:

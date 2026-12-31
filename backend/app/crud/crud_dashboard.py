@@ -146,11 +146,78 @@ def _get_portfolio_history(
             first_transaction.transaction_date.date() if first_transaction else end_date
         )
 
+    # Fetch snapshots first so we can skip heavy historical price lookups &
+    # fixed-income simulations when snapshots already cover all past days.
+    snapshot_query = (
+        db.query(
+            DailyPortfolioSnapshot.snapshot_date,
+            func.sum(DailyPortfolioSnapshot.total_value).label("total_value"),
+        )
+        .join(models.Portfolio)
+        .filter(
+            models.Portfolio.user_id == user.id,
+            DailyPortfolioSnapshot.snapshot_date >= start_date,
+            DailyPortfolioSnapshot.snapshot_date <= end_date,
+        )
+    )
+    if portfolio_id:
+        snapshot_query = snapshot_query.filter(models.Portfolio.id == portfolio_id)
+
+    snapshot_query = snapshot_query.group_by(DailyPortfolioSnapshot.snapshot_date)
+
+    snapshot_data = {row.snapshot_date: row.total_value for row in snapshot_query.all()}
+
+    missing_past_days: List[date] = []
+    probe_day = start_date
+    while probe_day < end_date:
+        if probe_day not in snapshot_data:
+            missing_past_days.append(probe_day)
+        probe_day += timedelta(days=1)
+
+    if not missing_past_days:
+        history_points = []
+        curr = start_date
+        while curr < end_date:
+            history_points.append({"date": curr, "value": snapshot_data[curr]})
+            curr += timedelta(days=1)
+
+        today_val = Decimal("0.0")
+        try:
+            portfolio_data = (
+                crud.holding.get_portfolio_holdings_and_summary(
+                    db, portfolio_id=portfolio_id
+                )
+                if portfolio_id
+                else None
+            )
+            if portfolio_data:
+                today_val = portfolio_data.summary.total_value
+            else:
+                p_data = crud.holding.get_all_portfolios_holdings_and_summary(
+                    db, user_id=user.id
+                )
+                today_val = p_data.summary.total_value
+        except Exception as e:
+            logger.error(f"Error calculating live holdings for today: {e}")
+            if end_date in snapshot_data:
+                today_val = snapshot_data[end_date]
+
+        history_points.append({"date": end_date, "value": today_val})
+        logger.info(
+            "Portfolio history (%s) for user %s served from snapshots in %.4f seconds. %d data points.",
+            range_str,
+            user.id,
+            time.time() - start_time,
+            len(history_points),
+        )
+        return history_points
+
     # --- Pre-fetch Non-Market Assets for Historical Calculation ---
     from app.crud.crud_holding import (
         _calculate_fd_current_value,
         _calculate_rd_value_at_date,
     )
+    from app.crud.crud_ppf import process_ppf_holding
     from app.models.asset import Asset
     from app.models.fixed_deposit import FixedDeposit
     from app.models.historical_interest_rate import HistoricalInterestRate
@@ -207,7 +274,7 @@ def _get_portfolio_history(
         )
 
     # Pre-fetch PPF transactions if we have PPF assets
-    ppf_transactions = []
+    ppf_txns_by_asset: Dict[uuid.UUID, List[models.Transaction]] = defaultdict(list)
     if ppf_assets:
         ppf_asset_ids = [a.id for a in ppf_assets]
         ppf_tx_query = db.query(models.Transaction).filter(
@@ -219,27 +286,8 @@ def _get_portfolio_history(
             ppf_tx_query = ppf_tx_query.filter(
                 models.Transaction.portfolio_id == portfolio_id
             )
-        ppf_transactions = ppf_tx_query.all()
-
-    # Fetch snapshots
-    snapshot_query = (
-        db.query(
-            DailyPortfolioSnapshot.snapshot_date,
-            func.sum(DailyPortfolioSnapshot.total_value).label("total_value"),
-        )
-        .join(models.Portfolio)
-        .filter(
-            models.Portfolio.user_id == user.id,
-            DailyPortfolioSnapshot.snapshot_date >= start_date,
-            DailyPortfolioSnapshot.snapshot_date <= end_date,
-        )
-    )
-    if portfolio_id:
-        snapshot_query = snapshot_query.filter(models.Portfolio.id == portfolio_id)
-
-    snapshot_query = snapshot_query.group_by(DailyPortfolioSnapshot.snapshot_date)
-
-    snapshot_data = {row.snapshot_date: row.total_value for row in snapshot_query.all()}
+        for tx in ppf_tx_query.order_by(models.Transaction.transaction_date.asc()).all():
+            ppf_txns_by_asset[tx.asset_id].append(tx)
 
     # Build asset query with optional portfolio filter
     asset_query = (
@@ -283,8 +331,15 @@ def _get_portfolio_history(
         for asset in market_traded_assets
     ]
 
-    historical_prices = financial_data_service.get_historical_prices(
-        assets=asset_details_list, start_date=start_date, end_date=end_date
+    hist_start_date = min(missing_past_days) - timedelta(days=7)
+    hist_end_date = max(missing_past_days)
+
+    historical_prices = (
+        financial_data_service.get_historical_prices(
+            assets=asset_details_list, start_date=hist_start_date, end_date=hist_end_date
+        )
+        if asset_details_list
+        else {}
     )
 
     # --- FX Rate Handling ---
@@ -302,7 +357,7 @@ def _get_portfolio_history(
             for curr in foreign_currencies
         ]
         fx_rates_history = financial_data_service.get_historical_prices(
-            assets=fx_tickers_list, start_date=start_date, end_date=end_date
+            assets=fx_tickers_list, start_date=hist_start_date, end_date=hist_end_date
         )
 
     # Build transactions query with optional portfolio filter
@@ -518,19 +573,12 @@ def _get_portfolio_history(
                     day_total_value += rd_val
 
                 # 4. PPF (Simulated for this historical day)
-                from app.crud.crud_ppf import process_ppf_holding
-
                 if ppf_assets:
-                    # Filter PPF transactions up to the current historical day
-                    day_ppf_txns = [
-                        tx
-                        for tx in ppf_transactions
-                        if tx.transaction_date.date() <= current_day
-                    ]
-
                     for asset in ppf_assets:
                         asset_txns = [
-                            tx for tx in day_ppf_txns if tx.asset_id == asset.id
+                            tx
+                            for tx in ppf_txns_by_asset.get(asset.id, [])
+                            if tx.transaction_date.date() <= current_day
                         ]
                         if not asset_txns:
                             continue

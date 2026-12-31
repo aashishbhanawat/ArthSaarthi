@@ -10,6 +10,7 @@ import time
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
@@ -201,6 +202,9 @@ class UpstoxProvider(FinancialDataProvider):
         Fetches historical prices for a list of assets over a date range.
         """
         historical_data: Dict[str, Dict[date, Decimal]] = defaultdict(dict)
+        s_iso = start_date.isoformat()
+        e_iso = end_date.isoformat()
+        pending: List[tuple[str, str, str]] = []
 
         for asset in assets:
             ticker = asset.get("ticker_symbol", "")
@@ -210,8 +214,6 @@ class UpstoxProvider(FinancialDataProvider):
             if not inst_key:
                 continue
 
-            s_iso = start_date.isoformat()
-            e_iso = end_date.isoformat()
             cache_key = f"history:upstox:{inst_key}:{s_iso}:{e_iso}"
             if self.cache_client:
                 cached_data = self.cache_client.get_json(cache_key)
@@ -220,26 +222,38 @@ class UpstoxProvider(FinancialDataProvider):
                         c_dt = date.fromisoformat(dt_str)
                         historical_data[ticker][c_dt] = Decimal(price_str)
                     continue
+            pending.append((ticker, inst_key, cache_key))
 
-            # Respect rate limits: 20ms sleep
-            time.sleep(0.02)
+        if not pending:
+            return historical_data
+
+        def _fetch_one(item: tuple[str, str, str]):
+            ticker, inst_key, cache_key = item
             candles = self._fetch_upstox_candles(
                 inst_key, "days", "1", end_date, start_date
             )
+            return ticker, cache_key, candles
 
-            if candles:
-                asset_history = {}
-                for candle in candles:
-                    dt_str = candle[0].split("T")[0]
-                    c_date = date.fromisoformat(dt_str)
-                    close_price = Decimal(str(candle[4]))
-                    historical_data[ticker][c_date] = close_price
-                    asset_history[dt_str] = str(close_price)
+        with ThreadPoolExecutor(max_workers=min(6, len(pending))) as pool:
+            futures = [pool.submit(_fetch_one, item) for item in pending]
+            for fut in as_completed(futures):
+                try:
+                    ticker, cache_key, candles = fut.result()
+                except Exception:
+                    continue
+                if candles:
+                    asset_history = {}
+                    for candle in candles:
+                        dt_str = candle[0].split("T")[0]
+                        c_date = date.fromisoformat(dt_str)
+                        close_price = Decimal(str(candle[4]))
+                        historical_data[ticker][c_date] = close_price
+                        asset_history[dt_str] = str(close_price)
 
-                if self.cache_client:
-                    self.cache_client.set_json(
-                        cache_key, asset_history, expire=CACHE_TTL_HISTORICAL_PRICE
-                    )
+                    if self.cache_client:
+                        self.cache_client.set_json(
+                            cache_key, asset_history, expire=CACHE_TTL_HISTORICAL_PRICE
+                        )
 
         return historical_data
 
