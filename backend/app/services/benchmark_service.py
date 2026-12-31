@@ -205,7 +205,8 @@ class BenchmarkService:
             base = float(txn.quantity * fmv)
         else:
             base = float(txn.quantity * txn.price_per_unit)
-        fees = float(getattr(txn, "fees", None) or 0)
+        raw_fees = getattr(txn, "fees", None)
+        fees = float(raw_fees) if isinstance(raw_fees, (int, float, Decimal)) else 0.0
         if tx_type in BUY_TYPES:
             return base + fees
         if tx_type == "SELL":

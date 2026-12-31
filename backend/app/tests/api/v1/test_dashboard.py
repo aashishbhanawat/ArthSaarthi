@@ -165,12 +165,12 @@ def test_get_dashboard_summary_with_failing_price_lookup(
     assert response.status_code == 200
     data = response.json()
 
-    # For stocks, if price lookup fails, the value is 0. The fallback to book
-    # value only applies to non-market-traded assets like bonds.
-    assert Decimal(data["total_value"]).quantize(Decimal("0.01")) == Decimal("0.00")
-    # Unrealized P&L = current_value (0) - total_invested (1000) = -1000
+    # P2-03: When a stock price lookup fails (0/missing), fall back to cost
+    # basis so missing quotes do not render as ₹0.00 / -100% total losses.
+    assert Decimal(data["total_value"]).quantize(Decimal("0.01")) == Decimal("1000.00")
+    # Unrealized P&L = current_value (1000) - total_invested (1000) = 0
     assert Decimal(data["total_unrealized_pnl"]).quantize(Decimal("0.01")) == Decimal(
-        "-1000.00"
+        "0.00"
     )
 
 

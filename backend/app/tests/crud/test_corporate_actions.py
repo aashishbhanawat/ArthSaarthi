@@ -1168,4 +1168,5 @@ def test_p2_01_and_p2_03_holding_fees_and_missing_quote_fallback(db: Session) ->
     assert h is not None
     assert h.realized_pnl == Decimal("1066.80")
     assert h.total_invested_amount == Decimal("481.80")
-    assert h.current_price == Decimal("0")
+    assert h.current_price == pytest.approx(Decimal("160.60"))
+    assert h.unrealized_pnl == pytest.approx(Decimal("0.00"))
