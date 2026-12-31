@@ -197,6 +197,7 @@ const PortfolioAnalysisPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   const [diagnostics, setDiagnostics] = useState<DiagnosticsData | null>(null);
+  const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null);
   const [optimization, setOptimization] = useState<OptimizationData | null>(null);
   const [simulation, setSimulation] = useState<SimulationData | null>(null);
   const [rebalance, setRebalance] = useState<RebalanceData | null>(null);
@@ -218,22 +219,36 @@ const PortfolioAnalysisPage: React.FC = () => {
   const [driftThreshold, setDriftThreshold] = useState(2.0);
   const [feeBps, setFeeBps] = useState(15);
 
+  // Keep addToast in a ref so unstable toast context callbacks never retrigger loadDiagnostics
+  const addToastRef = React.useRef(addToast);
+  addToastRef.current = addToast;
+
   const loadDiagnostics = useCallback(async () => {
     setLoading(true);
+    setDiagnosticsError(null);
     try {
       const res = await apiClient.get<DiagnosticsData>(
         `/api/v1/portfolios/${id}/analytics/diagnostics?lookback_days=${lookbackDays}&benchmark_ticker=${encodeURIComponent(benchmarkTicker)}`
       );
       setDiagnostics(res.data);
-      if (res.data.included_assets.length > 0 && !viewTicker) {
-        setViewTicker(res.data.included_assets[0]);
+      const count = res.data.included_assets.length;
+      if (count > 0) {
+        setViewTicker((prev) => prev || res.data.included_assets[0]);
+        // Ensure default maxWeight is feasible for small portfolios (e.g. 2 assets => >= 0.50)
+        setMaxWeight((prev) =>
+          count * prev < 1 ? Math.min(1, Math.ceil((1 / count) * 20) / 20) : prev
+        );
       }
-    } catch {
-      addToast('Could not load portfolio risk diagnostics.', 'error');
+    } catch (err: unknown) {
+      setDiagnostics(null);
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Insufficient market-linked holdings or price history to compute diagnostics.';
+      setDiagnosticsError(detail);
     } finally {
       setLoading(false);
     }
-  }, [id, lookbackDays, benchmarkTicker, addToast, viewTicker]);
+  }, [id, lookbackDays, benchmarkTicker]);
 
   useEffect(() => {
     void loadDiagnostics();
@@ -265,8 +280,11 @@ const PortfolioAnalysisPage: React.FC = () => {
         }
       );
       setOptimization(res.data);
-    } catch {
-      addToast('Optimization failed. Check weight bounds or history.', 'error');
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Optimization failed. Check weight bounds or history.';
+      addToastRef.current(detail, 'error');
     } finally {
       setLoading(false);
     }
@@ -284,8 +302,11 @@ const PortfolioAnalysisPage: React.FC = () => {
         }
       );
       setSimulation(res.data);
-    } catch {
-      addToast('Monte Carlo simulation failed.', 'error');
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Monte Carlo simulation failed.';
+      addToastRef.current(detail, 'error');
     } finally {
       setLoading(false);
     }
@@ -307,8 +328,11 @@ const PortfolioAnalysisPage: React.FC = () => {
         }
       );
       setRebalance(res.data);
-    } catch {
-      addToast('Could not generate rebalancing plan.', 'error');
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Could not generate rebalancing plan.';
+      addToastRef.current(detail, 'error');
     } finally {
       setLoading(false);
     }
@@ -432,6 +456,14 @@ const PortfolioAnalysisPage: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {/* Empty / Insufficient-data State */}
+      {diagnosticsError && !loading && !diagnostics && (
+        <div className="card p-6 border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 text-sm text-amber-900 dark:text-amber-200">
+          <p className="font-semibold mb-1">Insufficient Portfolio Data for Analysis</p>
+          <p className="text-xs opacity-90">{diagnosticsError}</p>
+        </div>
+      )}
 
       {/* TAB 1: Risk & Diagnostics */}
       {activeTab === 'diagnostics' && diagnostics && (
@@ -581,6 +613,19 @@ const PortfolioAnalysisPage: React.FC = () => {
                 />
               </div>
             </div>
+
+            {diagnostics &&
+              diagnostics.included_assets.length > 0 &&
+              diagnostics.included_assets.length * maxWeight < 1 && (
+                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+                  Infeasible constraints: {diagnostics.included_assets.length} assets ×{' '}
+                  {(maxWeight * 100).toFixed(0)}% max weight ={' '}
+                  {(diagnostics.included_assets.length * maxWeight * 100).toFixed(0)}% (&lt; 100%).
+                  Increase Max Weight to at least{' '}
+                  {Math.ceil(100 / diagnostics.included_assets.length)}% (
+                  {(Math.ceil((1 / diagnostics.included_assets.length) * 20) / 20).toFixed(2)}).
+                </div>
+              )}
 
             {(model === 'max_sortino' || model === 'min_downside_dev' || model === 'max_omega') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-lg bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60">

@@ -1,3 +1,17 @@
+## 2026-12-31: Fix v1.6.0 Live QA UI & Portfolio Analysis P2/P3 Issues
+
+**Task:** Fixed 6 UI, Portfolio Analysis, and labeling bugs from v1.6.0 live QA on branch `fix/qa-v160-ui-analysis-p2`:
+1. **Empty Portfolio Analysis 422 Loop (`PortfolioAnalysisPage.tsx`):** Stabilized `loadDiagnostics` dependencies (`addToastRef` + functional `setViewTicker`) so 422 responses no longer re-trigger infinite toast/fetch loops; added clean insufficient-data state card while keeping **Refresh** enabled.
+2. **Small-Portfolio Optimizer Bounds (`PortfolioAnalysisPage.tsx`, `portfolio_optimization_service.py`):** Auto-adjusted default `maxWeight` to `>= ceil(1/N)` for small portfolios (e.g. `0.50` for 2 assets), added inline infeasibility guidance, and surfaced backend 422 `detail` messages.
+3. **XIRR Fee Label (`AnalyticsCard.tsx`):** Updated `"Excludes trade fees"` to `"Includes trade fees"` to match net fee-inclusive XIRR.
+4. **Tablet/Mobile Asset Detail Link (`HoldingCard.tsx`, `HoldingDetailModal.tsx`):** Added visible `Asset Details →` / `View Asset Details →` links for `EQUITIES` holdings below `1440px` (e.g. `903px`).
+5. **Add Transaction Duplicate Key (`TransactionFormModal.tsx`):** Used fallback composite keys when `asset.id` is `null`.
+6. **Version String (`MorePage.tsx`, `package.json`):** Updated displayed app version from `1.5.0` to `1.6.0`.
+
+**Verification:** `tsc --noEmit`, `eslint`, `HoldingDetailModal.test.tsx`, `ruff check`, and `test_portfolio_analytics.py`.
+
+---
+
 ## 2026-12-31: Optimize `/api/v1/dashboard/history` Latency (`#631`)
 
 **Task:** Optimized `/api/v1/dashboard/history` latency for `7D` and `All` ranges on branch `perf/631-dashboard-history-latency`:

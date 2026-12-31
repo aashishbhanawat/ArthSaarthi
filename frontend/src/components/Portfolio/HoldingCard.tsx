@@ -180,14 +180,25 @@ const HoldingCard: React.FC<HoldingCardProps> = ({ holding, onClick }) => {
             {holding.group === 'BONDS' && renderBondsInfo()}
             {holding.group === 'GOVERNMENT_SCHEMES' && renderSchemesInfo()}
 
-            <div className="mt-3 flex gap-2">
-                <span className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-[9px] font-bold text-gray-600 dark:text-gray-400">
-                    {holding.asset_type}
-                </span>
-                {holding.investment_style && (
-                    <span className="px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/30 rounded text-[9px] font-bold text-blue-600 dark:text-blue-400">
-                        {holding.investment_style}
+            <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="flex gap-2">
+                    <span className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-[9px] font-bold text-gray-600 dark:text-gray-400">
+                        {holding.asset_type}
                     </span>
+                    {holding.investment_style && (
+                        <span className="px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/30 rounded text-[9px] font-bold text-blue-600 dark:text-blue-400">
+                            {holding.investment_style}
+                        </span>
+                    )}
+                </div>
+                {holding.group === 'EQUITIES' && holding.asset_id && (
+                    <a
+                        href={`#/assets/${holding.asset_id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                    >
+                        Asset Details →
+                    </a>
                 )}
             </div>
         </div>
