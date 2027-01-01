@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Callable, Dict
 from unittest.mock import patch
@@ -187,8 +187,8 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         account_number="60113051501",
         principal_amount=50000,
         interest_rate=7.0,
-        start_date=date(2026, 1, 1),
-        maturity_date=date(2027, 1, 1),
+        start_date=date.today() - timedelta(days=180),
+        maturity_date=date.today() + timedelta(days=185),
         portfolio_id=p.id,
         user_id=user.id,
     )
