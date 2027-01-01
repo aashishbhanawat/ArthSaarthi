@@ -553,9 +553,42 @@ def get_diagnostics(
     portfolio_ids: Optional[List[uuid.UUID]] = None,
     benchmark_ticker: str = "^NSEI",
 ) -> PortfolioDiagnosticsResponse:
-    ctx = _compute_portfolio_context(
-        db, user_id, portfolio_id_or_all, lookback_days, portfolio_ids, benchmark_ticker
-    )
+    try:
+        ctx = _compute_portfolio_context(
+            db, user_id, portfolio_id_or_all, lookback_days, portfolio_ids, benchmark_ticker
+        )
+    except HTTPException as exc:
+        if exc.status_code == 422 and "Invalid portfolio_id" not in str(exc.detail):
+            _, scope_label = _resolve_portfolios(db, user_id, portfolio_id_or_all, portfolio_ids)
+            return PortfolioDiagnosticsResponse(
+                portfolio_scope=scope_label,
+                lookback_days=lookback_days,
+                benchmark_ticker=benchmark_ticker,
+                risk_free_rate=0.065,
+                total_market_value=0.0,
+                analyzed_value=0.0,
+                included_assets=[],
+                excluded_assets=[],
+                annualized_return=0.0,
+                annualized_volatility=0.0,
+                sharpe_ratio=0.0,
+                sortino_ratio=0.0,
+                max_drawdown=0.0,
+                time_under_water_days=0,
+                var_95_daily=0.0,
+                var_99_daily=0.0,
+                cvar_95_daily=0.0,
+                cvar_99_daily=0.0,
+                hhi_concentration=0.0,
+                effective_num_bets=0.0,
+                pca_effective_bets=0.0,
+                normal_avg_correlation=0.0,
+                stress_avg_correlation=0.0,
+                correlation_matrix=CorrelationMatrixData(labels=[], matrix=[]),
+                current_weights=[],
+                insufficient_data_reason=str(exc.detail),
+            )
+        raise
     returns_df: pd.DataFrame = ctx["returns_df"]
     w: np.ndarray = ctx["current_weights"]
     holdings: List[Dict[str, Any]] = ctx["holdings"]

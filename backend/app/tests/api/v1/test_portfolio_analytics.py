@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Callable, Dict
 from unittest.mock import patch
@@ -187,8 +187,8 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         account_number="60113051501",
         principal_amount=50000,
         interest_rate=7.0,
-        start_date=date(2026, 1, 1),
-        maturity_date=date(2027, 1, 1),
+        start_date=date.today() - timedelta(days=180),
+        maturity_date=date.today() + timedelta(days=185),
         portfolio_id=p.id,
         user_id=user.id,
     )
@@ -292,3 +292,25 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         assert pmpt_body["sortino_ratio"] is not None
         assert pmpt_body["omega_ratio"] is not None
         assert pmpt_body["downside_deviation"] is not None
+
+
+def test_empty_portfolio_diagnostics_returns_200_with_reason(
+    client: TestClient, db: Session, get_auth_headers
+):
+    """Empty portfolio diagnostics should return HTTP 200 with insufficient_data_reason (no 422)."""
+    from app.tests.utils.portfolio import create_test_portfolio
+    from app.tests.utils.user import create_random_user
+
+    user, pw = create_random_user(db)
+    headers = get_auth_headers(user.email, pw)
+    empty_p = create_test_portfolio(db, user_id=user.id, name="Empty Analysis")
+
+    res = client.get(
+        f"/api/v1/portfolios/{empty_p.id}/analytics/diagnostics",
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["portfolio_scope"] == "Empty Analysis"
+    assert body["insufficient_data_reason"]
+    assert body["included_assets"] == []
