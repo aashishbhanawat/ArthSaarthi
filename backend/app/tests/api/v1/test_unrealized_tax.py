@@ -249,3 +249,79 @@ def test_unrealized_gains_api_endpoint_handles_error(
         "Failed to calculate unrealized capital gains due to an internal error."
     )
     assert "Sensitive internal database detail" not in response.json()["detail"]
+
+
+def test_unrealized_gains_prorates_buy_fees_on_partial_lot(db: Session, mocker):
+    """Acquisition fees on BUY lots should be prorated into buy_price and total_cost."""
+    from datetime import datetime, timedelta
+    from decimal import Decimal
+
+    from app.models import Asset, Portfolio, Transaction, TransactionLink
+    from app.services.financial_data_service import financial_data_service
+    from app.services.unrealized_tax_service import UnrealizedTaxService
+
+    user = create_test_user(db, "TestPassword123!")
+    portfolio = Portfolio(user_id=user.id, name="Fees Tax Portfolio")
+    db.add(portfolio)
+    db.flush()
+
+    asset = Asset(
+        ticker_symbol="FEESTAX",
+        name="Fees Tax Fund",
+        asset_type="MUTUAL_FUND",
+        currency="INR",
+        exchange="AMFI",
+    )
+    db.add(asset)
+    db.flush()
+
+    buy_dt = datetime.utcnow() - timedelta(days=500)
+    buy_tx = Transaction(
+        user_id=user.id,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="BUY",
+        quantity=Decimal("10"),
+        price_per_unit=Decimal("1200"),
+        fees=Decimal("240"),
+        transaction_date=buy_dt,
+    )
+    db.add(buy_tx)
+    db.flush()
+
+    # Partial sell of 4 units => 6 units remaining, fee-inclusive basis = 1224/unit
+    sell_tx = Transaction(
+        user_id=user.id,
+        portfolio_id=portfolio.id,
+        asset_id=asset.id,
+        transaction_type="SELL",
+        quantity=Decimal("4"),
+        price_per_unit=Decimal("2000"),
+        fees=Decimal("0"),
+        transaction_date=datetime.utcnow() - timedelta(days=10),
+    )
+    db.add(sell_tx)
+    db.flush()
+    db.add(
+        TransactionLink(
+            buy_transaction_id=buy_tx.id,
+            sell_transaction_id=sell_tx.id,
+            quantity=Decimal("4"),
+        )
+    )
+    db.commit()
+
+    mocker.patch.object(
+        financial_data_service,
+        "get_current_prices",
+        return_value={"FEESTAX": {"current_price": Decimal("2430.255")}},
+    )
+
+    svc = UnrealizedTaxService(db)
+    res = svc.calculate_unrealized_gains(user_id=user.id, portfolio_id=portfolio.id)
+    assert len(res.lots) == 1
+    lot = res.lots[0]
+    assert lot.quantity == Decimal("6")
+    assert lot.buy_price == Decimal("1224")
+    assert lot.total_cost == Decimal("7344")
+    assert lot.unrealized_gain == (Decimal("2430.255") - Decimal("1224")) * Decimal("6")
