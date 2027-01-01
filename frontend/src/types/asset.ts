@@ -151,6 +151,7 @@ export interface ValuationAssumptions {
 export interface AssetValuationQueryParams extends Partial<ValuationAssumptions> {
     playbook_override?: string;
     holding_discount_pct?: number;
+    capex_override?: number;
 }
 
 export interface ValuationModelResult {
@@ -227,6 +228,9 @@ export interface AssetValuationResponse {
     composite_fair_value?: number | null;
     composite_upside_pct?: number | null;
     verdict: 'UNDERVALUED' | 'FAIRLY_VALUED' | 'OVERVALUED' | 'INSUFFICIENT_DATA';
+    dcf_status?: 'OK' | 'CAPEX_UNAVAILABLE' | 'NOT_APPLICABLE' | string;
+    dcf_status_reason?: string | null;
+    dcf_inputs_note?: string | null;
 }
 
 export interface ForensicsMetric {
