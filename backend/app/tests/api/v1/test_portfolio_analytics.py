@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Callable, Dict
 from unittest.mock import patch
@@ -187,8 +187,8 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         account_number="60113051501",
         principal_amount=50000,
         interest_rate=7.0,
-        start_date=date(2026, 1, 1),
-        maturity_date=date(2027, 1, 1),
+        start_date=date.today() - timedelta(days=180),
+        maturity_date=date.today() + timedelta(days=185),
         portfolio_id=p.id,
         user_id=user.id,
     )
@@ -292,3 +292,32 @@ def test_fd_excluded_and_mf_routed_to_amfi(
         assert pmpt_body["sortino_ratio"] is not None
         assert pmpt_body["omega_ratio"] is not None
         assert pmpt_body["downside_deviation"] is not None
+
+        # Rebalance with whole_share_equities & cash breakdown
+        reb = client.post(
+            f"/api/v1/portfolios/{p.id}/analytics/rebalance",
+            headers=headers,
+            json={
+                "model": "max_sharpe",
+                "min_weight": 0.1,
+                "max_weight": 0.9,
+                "whole_share_equities": True,
+            },
+        )
+        assert reb.status_code == 200
+        reb_body = reb.json()
+        assert reb_body["whole_share_equities"] is True
+        assert "gross_trade_cash" in reb_body
+        assert "cash_after_fees" in reb_body
+        assert "cash_after_fees_and_tax_reserve" in reb_body
+        assert (
+            abs(
+                reb_body["cash_after_fees"]
+                - (reb_body["gross_trade_cash"] - reb_body["total_estimated_fees"])
+            )
+            <= 0.02
+        )
+        for tr in reb_body["trades"]:
+            if tr["ticker"] == "INFY" and tr["action"] != "HOLD":
+                assert tr["is_fractional_estimate"] is False
+                assert tr["estimated_shares"] == float(int(tr["estimated_shares"]))
