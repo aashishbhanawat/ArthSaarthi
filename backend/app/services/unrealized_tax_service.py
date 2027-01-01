@@ -155,6 +155,9 @@ class UnrealizedTaxService:
             ).upper()
 
             buy_price = _safe_decimal(tx.price_per_unit)
+            buy_fees = _safe_decimal(getattr(tx, "fees", None))
+            if buy_qty > Decimal("0") and buy_fees > Decimal("0"):
+                buy_price = buy_price + (buy_fees / buy_qty)
             current_price = buy_price
 
             # Determine current market price
