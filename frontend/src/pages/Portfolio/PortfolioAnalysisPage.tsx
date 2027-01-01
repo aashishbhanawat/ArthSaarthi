@@ -144,11 +144,15 @@ interface SimulationData {
 
 interface RebalanceData {
   model: string;
+  whole_share_equities?: boolean;
   total_analyzed_value: number;
   total_buy_value: number;
   total_sell_value: number;
+  gross_trade_cash?: number;
   total_estimated_fees: number;
+  cash_after_fees?: number;
   total_estimated_tax_drag: number;
+  cash_after_fees_and_tax_reserve?: number;
   turnover_pct: number;
   trades: {
     ticker: string;
@@ -159,6 +163,7 @@ interface RebalanceData {
     drift_pct: number;
     trade_value: number;
     estimated_shares: number;
+    is_fractional_estimate?: boolean;
     estimated_fee: number;
     estimated_tax_drag: number;
     tax_note?: string | null;
@@ -218,6 +223,7 @@ const PortfolioAnalysisPage: React.FC = () => {
   // Rebalance controls
   const [driftThreshold, setDriftThreshold] = useState(2.0);
   const [feeBps, setFeeBps] = useState(15);
+  const [wholeShareEquities, setWholeShareEquities] = useState(false);
 
   // Keep addToast in a ref so unstable toast context callbacks never retrigger loadDiagnostics
   const addToastRef = React.useRef(addToast);
@@ -325,6 +331,7 @@ const PortfolioAnalysisPage: React.FC = () => {
           mar: marPct / 100,
           drift_threshold_pct: driftThreshold,
           transaction_fee_bps: feeBps,
+          whole_share_equities: wholeShareEquities,
         }
       );
       setRebalance(res.data);
@@ -1010,6 +1017,15 @@ const PortfolioAnalysisPage: React.FC = () => {
                 className="input w-24 text-sm"
               />
             </div>
+            <label className="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300 self-end pb-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={wholeShareEquities}
+                onChange={(e) => setWholeShareEquities(e.target.checked)}
+                className="rounded border-gray-300"
+              />
+              Whole-share equity sizing
+            </label>
             <button
               type="button"
               onClick={() => void runRebalance()}
@@ -1027,20 +1043,29 @@ const PortfolioAnalysisPage: React.FC = () => {
                   <p className="text-xs text-gray-500">Total Buy / Sell</p>
                   <p className="text-sm font-semibold">{inr(rebalance.total_buy_value)} / {inr(rebalance.total_sell_value)}</p>
                   <p className="text-[11px] text-gray-500 mt-0.5">
-                    Net Cash: {inr(rebalance.total_buy_value - rebalance.total_sell_value)}
+                    Gross Trade Cash: {inr(rebalance.gross_trade_cash ?? (rebalance.total_sell_value - rebalance.total_buy_value))}
                   </p>
                 </div>
                 <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500">Turnover</p>
                   <p className="text-lg font-semibold">{rebalance.turnover_pct}%</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    {rebalance.whole_share_equities ? 'Whole-share equities' : 'Allocation estimate'}
+                  </p>
                 </div>
                 <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
                   <p className="text-xs text-gray-500">Est. Fees</p>
                   <p className="text-lg font-semibold">{inr(rebalance.total_estimated_fees)}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Cash After Fees: {inr(rebalance.cash_after_fees ?? ((rebalance.total_sell_value - rebalance.total_buy_value) - rebalance.total_estimated_fees))}
+                  </p>
                 </div>
                 <div className="p-4 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
-                  <p className="text-xs text-gray-500">Est. Tax Drag</p>
+                  <p className="text-xs text-gray-500">Est. Tax Reserve</p>
                   <p className="text-lg font-semibold">{inr(rebalance.total_estimated_tax_drag)}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    After Fees &amp; Tax Reserve: {inr(rebalance.cash_after_fees_and_tax_reserve ?? ((rebalance.total_sell_value - rebalance.total_buy_value) - rebalance.total_estimated_fees - rebalance.total_estimated_tax_drag))}
+                  </p>
                 </div>
               </div>
 
@@ -1079,6 +1104,11 @@ const PortfolioAnalysisPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 pr-4">
                           {tr.estimated_shares} ({inr(tr.trade_value)})
+                          {tr.action !== 'HOLD' && (
+                            <span className="ml-1.5 text-[10px] text-gray-500">
+                              {tr.is_fractional_estimate === false ? '(Whole)' : '(Alloc. est.)'}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 text-xs text-gray-500">
                           {tr.estimated_tax_drag > 0

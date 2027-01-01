@@ -1,3 +1,13 @@
+## 2027-01-01: Rebalance Cash Breakdown & Whole-Share Equity Sizing
+
+**Task:** Enhanced Portfolio Rebalance Plan on branch `feat/rebalance-cash-and-whole-share-sizing`:
+1. **Explicit Cash Breakdown (`portfolio_optimization.py`, `portfolio_optimization_service.py`, `PortfolioAnalysisPage.tsx`):** Added `gross_trade_cash` (`sell - buy`), `cash_after_fees`, and `cash_after_fees_and_tax_reserve` (keeping estimated tax clearly labeled as a planning reserve).
+2. **Whole-Share Equity Sizing & Allocation Labels:** Added `whole_share_equities` toggle (`RebalanceRequest` + UI checkbox) to floor `STOCK`/`ETF` trade quantities to whole shares and recompute trade values, fees, tax, turnover, and cash balances; labeled fractional rows as `(Alloc. est.)` and whole-share rows as `(Whole)`.
+
+**Verification:** `tsc --noEmit`, `eslint`, `ruff check`, and `test_portfolio_analytics.py`.
+
+---
+
 ## 2026-12-31: Fix v1.6.0 Live QA UI & Portfolio Analysis P2/P3 Issues
 
 **Task:** Fixed 6 UI, Portfolio Analysis, and labeling bugs from v1.6.0 live QA on branch `fix/qa-v160-ui-analysis-p2`:

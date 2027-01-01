@@ -1005,6 +1005,9 @@ def generate_rebalance_plan(
     holdings, _, _, _, _ = _aggregate_market_holdings(db, portfolios, user_id)
     price_by_ticker = {h["ticker"]: h["current_price"] for h in holdings}
     qty_by_ticker = {h["ticker"]: h["quantity"] for h in holdings}
+    asset_type_by_ticker = {
+        h["ticker"]: str(h.get("asset_type", "")).upper() for h in holdings
+    }
 
     # Fetch unrealized tax lots to estimate STCG/LTCG drag on SELLs
     tax_svc = UnrealizedTaxService(db)
@@ -1028,6 +1031,9 @@ def generate_rebalance_plan(
         unit_price = max(price_by_ticker.get(item.ticker, 0.0), 1e-6)
         held_qty = qty_by_ticker.get(item.ticker, 0.0)
 
+        is_equity = asset_type_by_ticker.get(item.ticker, "") in ("STOCK", "ETF")
+        is_fractional = not (req.whole_share_equities and is_equity)
+
         if abs(drift_pct) < req.drift_threshold_pct:
             action = "HOLD"
             trade_val = 0.0
@@ -1037,41 +1043,62 @@ def generate_rebalance_plan(
             tax_note = "Within drift band"
         elif diff_val > 0:
             action = "BUY"
-            trade_val = diff_val
-            est_shares = trade_val / unit_price
-            fee = trade_val * (req.transaction_fee_bps / 10000.0)
-            tax_drag = 0.0
-            tax_note = None
-            total_buy += trade_val
+            raw_shares = diff_val / unit_price
+            est_shares = (
+                float(math.floor(raw_shares))
+                if (req.whole_share_equities and is_equity)
+                else raw_shares
+            )
+            trade_val = est_shares * unit_price
+            if est_shares <= 0:
+                action = "HOLD"
+                fee = 0.0
+                tax_drag = 0.0
+                tax_note = "Below 1 whole share"
+            else:
+                fee = trade_val * (req.transaction_fee_bps / 10000.0)
+                tax_drag = 0.0
+                tax_note = None
+                total_buy += trade_val
         else:
             action = "SELL"
-            trade_val = abs(diff_val)
-            est_shares = min(held_qty, trade_val / unit_price)
-            trade_val = est_shares * unit_price
-            fee = trade_val * (req.transaction_fee_bps / 10000.0)
-            total_sell += trade_val
-
-            # Estimate FIFO tax drag from unrealized lots
-            rem_shares = est_shares
-            stcg_gain = 0.0
-            ltcg_gain = 0.0
-            for lot in lots_by_ticker.get(item.ticker, []):
-                if rem_shares <= 0:
-                    break
-                take = min(rem_shares, float(lot.quantity))
-                gain_per_unit = (float(lot.current_price) - float(lot.buy_price))
-                if gain_per_unit > 0:
-                    if str(lot.gain_type).upper() == "LTCG":
-                        ltcg_gain += take * gain_per_unit
-                    else:
-                        stcg_gain += take * gain_per_unit
-                rem_shares -= take
-            tax_drag = stcg_gain * req.stcg_tax_rate + ltcg_gain * req.ltcg_tax_rate
-            tax_note = (
-                f"Est. STCG ₹{stcg_gain:,.0f} / LTCG ₹{ltcg_gain:,.0f}"
-                if (stcg_gain > 0 or ltcg_gain > 0)
-                else "No taxable gain"
+            raw_shares = min(held_qty, abs(diff_val) / unit_price)
+            est_shares = (
+                min(held_qty, float(math.floor(raw_shares)))
+                if (req.whole_share_equities and is_equity)
+                else raw_shares
             )
+            trade_val = est_shares * unit_price
+            if est_shares <= 0:
+                action = "HOLD"
+                fee = 0.0
+                tax_drag = 0.0
+                tax_note = "Below 1 whole share"
+            else:
+                fee = trade_val * (req.transaction_fee_bps / 10000.0)
+                total_sell += trade_val
+
+                # Estimate FIFO tax drag from unrealized lots
+                rem_shares = est_shares
+                stcg_gain = 0.0
+                ltcg_gain = 0.0
+                for lot in lots_by_ticker.get(item.ticker, []):
+                    if rem_shares <= 0:
+                        break
+                    take = min(rem_shares, float(lot.quantity))
+                    gain_per_unit = float(lot.current_price) - float(lot.buy_price)
+                    if gain_per_unit > 0:
+                        if str(lot.gain_type).upper() == "LTCG":
+                            ltcg_gain += take * gain_per_unit
+                        else:
+                            stcg_gain += take * gain_per_unit
+                    rem_shares -= take
+                tax_drag = stcg_gain * req.stcg_tax_rate + ltcg_gain * req.ltcg_tax_rate
+                tax_note = (
+                    f"Est. STCG ₹{stcg_gain:,.0f} / LTCG ₹{ltcg_gain:,.0f}"
+                    if (stcg_gain > 0 or ltcg_gain > 0)
+                    else "No taxable gain"
+                )
 
         total_fees += fee
         total_tax += tax_drag
@@ -1088,6 +1115,7 @@ def generate_rebalance_plan(
                 target_value=round(item.target_value, 2),
                 trade_value=round(trade_val, 2),
                 estimated_shares=round(est_shares, 4),
+                is_fractional_estimate=is_fractional,
                 estimated_fee=round(fee, 2),
                 estimated_tax_drag=round(tax_drag, 2),
                 tax_note=tax_note,
@@ -1098,14 +1126,21 @@ def generate_rebalance_plan(
     turnover_pct = (
         ((total_buy + total_sell) / 2.0) / max(analyzed_val, 1e-6)
     ) * 100.0
+    gross_trade_cash = total_sell - total_buy
+    cash_after_fees = gross_trade_cash - total_fees
+    cash_after_fees_and_tax_reserve = cash_after_fees - total_tax
 
     return RebalanceResponse(
         model=req.model,
+        whole_share_equities=req.whole_share_equities,
         total_analyzed_value=round(analyzed_val, 2),
         total_buy_value=round(total_buy, 2),
         total_sell_value=round(total_sell, 2),
+        gross_trade_cash=round(gross_trade_cash, 2),
         total_estimated_fees=round(total_fees, 2),
+        cash_after_fees=round(cash_after_fees, 2),
         total_estimated_tax_drag=round(total_tax, 2),
+        cash_after_fees_and_tax_reserve=round(cash_after_fees_and_tax_reserve, 2),
         turnover_pct=round(turnover_pct, 2),
         trades=trades,
     )

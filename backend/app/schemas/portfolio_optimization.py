@@ -195,6 +195,7 @@ class RebalanceRequest(BaseModel):
     mar: Optional[float] = Field(default=None, ge=-0.5, le=1.0)
     views: List[BlackLittermanView] = Field(default_factory=list)
     portfolio_ids: Optional[List[uuid.UUID]] = None
+    whole_share_equities: bool = False
 
 
 class RebalanceTradeItem(BaseModel):
@@ -208,6 +209,7 @@ class RebalanceTradeItem(BaseModel):
     target_value: float
     trade_value: float
     estimated_shares: float
+    is_fractional_estimate: bool = True
     estimated_fee: float
     estimated_tax_drag: float
     tax_note: Optional[str] = None
@@ -216,10 +218,14 @@ class RebalanceTradeItem(BaseModel):
 
 class RebalanceResponse(BaseModel):
     model: OptimizationModelType
+    whole_share_equities: bool = False
     total_analyzed_value: float
     total_buy_value: float
     total_sell_value: float
+    gross_trade_cash: float = 0.0
     total_estimated_fees: float
+    cash_after_fees: float = 0.0
     total_estimated_tax_drag: float
+    cash_after_fees_and_tax_reserve: float = 0.0
     turnover_pct: float
     trades: List[RebalanceTradeItem]
