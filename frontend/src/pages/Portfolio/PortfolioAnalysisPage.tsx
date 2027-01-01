@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   BarElement,
   CategoryScale,
@@ -220,45 +221,53 @@ const PortfolioAnalysisPage: React.FC = () => {
   const [driftThreshold, setDriftThreshold] = useState(2.0);
   const [feeBps, setFeeBps] = useState(15);
 
-  // Keep addToast in a ref so unstable toast context callbacks never retrigger loadDiagnostics
+  // Keep addToast in a ref so unstable toast context callbacks never retrigger effects
   const addToastRef = React.useRef(addToast);
   addToastRef.current = addToast;
 
-  const loadDiagnostics = useCallback(async () => {
-    setLoading(true);
-    setDiagnosticsError(null);
-    try {
+  // TanStack Query deduplicates identical mounts (including React StrictMode double-mount)
+  const {
+    data: diagQueryData,
+    isFetching: isDiagFetching,
+    error: diagQueryError,
+    refetch: refetchDiagnostics,
+  } = useQuery({
+    queryKey: ['portfolioDiagnostics', id, lookbackDays, benchmarkTicker],
+    queryFn: async () => {
       const res = await apiClient.get<DiagnosticsData>(
         `/api/v1/portfolios/${id}/analytics/diagnostics?lookback_days=${lookbackDays}&benchmark_ticker=${encodeURIComponent(benchmarkTicker)}`
       );
-      if (res.data.insufficient_data_reason) {
-        setDiagnostics(null);
-        setDiagnosticsError(res.data.insufficient_data_reason);
-        return;
-      }
-      setDiagnostics(res.data);
-      const count = res.data.included_assets.length;
-      if (count > 0) {
-        setViewTicker((prev) => prev || res.data.included_assets[0]);
-        // Ensure default maxWeight is feasible for small portfolios (e.g. 2 assets => >= 0.50)
-        setMaxWeight((prev) =>
-          count * prev < 1 ? Math.min(1, Math.ceil((1 / count) * 20) / 20) : prev
-        );
-      }
-    } catch (err: unknown) {
-      setDiagnostics(null);
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
-        'Insufficient market-linked holdings or price history to compute diagnostics.';
-      setDiagnosticsError(detail);
-    } finally {
-      setLoading(false);
-    }
-  }, [id, lookbackDays, benchmarkTicker]);
+      return res.data;
+    },
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   useEffect(() => {
-    void loadDiagnostics();
-  }, [loadDiagnostics]);
+    if (diagQueryError) {
+      setDiagnostics(null);
+      const detail =
+        (diagQueryError as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        'Insufficient market-linked holdings or price history to compute diagnostics.';
+      setDiagnosticsError(detail);
+      return;
+    }
+    if (!diagQueryData) return;
+    if (diagQueryData.insufficient_data_reason) {
+      setDiagnostics(null);
+      setDiagnosticsError(diagQueryData.insufficient_data_reason);
+      return;
+    }
+    setDiagnosticsError(null);
+    setDiagnostics(diagQueryData);
+    const count = diagQueryData.included_assets.length;
+    if (count > 0) {
+      setViewTicker((prev) => prev || diagQueryData.included_assets[0]);
+      setMaxWeight((prev) =>
+        count * prev < 1 ? Math.min(1, Math.ceil((1 / count) * 20) / 20) : prev
+      );
+    }
+  }, [diagQueryData, diagQueryError]);
 
   const runOptimize = async () => {
     setLoading(true);
@@ -430,8 +439,8 @@ const PortfolioAnalysisPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => void loadDiagnostics()}
-            disabled={loading}
+            onClick={() => void refetchDiagnostics()}
+            disabled={loading || isDiagFetching}
             className="btn btn-secondary text-sm inline-flex items-center gap-1"
           >
             <ArrowPathIcon className="h-4 w-4" />
@@ -465,7 +474,7 @@ const PortfolioAnalysisPage: React.FC = () => {
       </div>
 
       {/* Empty / Insufficient-data State */}
-      {diagnosticsError && !loading && !diagnostics && (
+      {diagnosticsError && !loading && !isDiagFetching && !diagnostics && (
         <div className="card p-6 border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 text-sm text-amber-900 dark:text-amber-200">
           <p className="font-semibold mb-1">Insufficient Portfolio Data for Analysis</p>
           <p className="text-xs opacity-90">{diagnosticsError}</p>
